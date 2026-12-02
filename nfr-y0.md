@@ -209,7 +209,8 @@ i32 z = 200;
 | `u8` `u16` `u32` `u64` `u128` `u256` | 无符号整数 |
 | `f32` `f64` | 浮点数 |
 | `true` `false` | 布尔值 |
-| `struct` `class` `enum` `type` | 定义类型。`struct` 是值，`class` 是堆上的对象 |
+| `struct` `class` `enum` | 定义类型。`struct` 是值，`class` 是堆上的对象 |
+| `using` | 给已有类型再起一个名字。不创造新类型 |
 | `const` | 不可赋值的变量 |
 | `if` `else` `while` `for` | 条件与循环 |
 | `switch` `case` `default` | 分支 |
@@ -366,7 +367,7 @@ enum Next {
 
 ## 6. 用户自定义类型
 
-四种定义：`struct`、`class`、`enum`、`type`。引导词只在定义时写一次。之后使用类型名本身。
+三种定义：`struct`、`class`、`enum`。引导词只在定义时写一次。之后使用类型名本身。`using` 只是别名，不增加一种类型，见第 6.4 节。
 
 `struct` 修饰值类型。变量里放的是字段本身。赋值复制字段。
 
@@ -565,13 +566,21 @@ class Link {
 
 `class` 没有父类，不能继承，不能在类体内写函数。
 
-### 6.4 类型别名
+### 6.4 别名
+
+别名不是新类型。它给已经存在的类型再起一个名字，写法和 C++ 的 `using` 一样：
 
 ```c
-type Meters = i32;
+using Meters = i32;
 ```
 
-别名和原类型是同一个类型，可以互相赋值。别名不得直接或间接指向自己。
+`Meters` 和 `i32` 是同一个类型。两边可以互相赋值。需要写类型的地方，两个名字都能用。
+
+`using` 不创造类型。新的值类型、引用类型、枚举，仍分别写 `struct`、`class`、`enum`。
+
+右边必须是一个类型。别名不得直接或间接指回自己。`using A = B; using B = A;` 是编译错误。
+
+没有 `using namespace`，也没有 `using std::name` 这种导入。导入仍用 `import`、`from`、`as`。
 
 ### 6.5 大小必须有限
 
