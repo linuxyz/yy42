@@ -1,2 +1,2 @@
-# yy42
-YiYi is the final answer - Programming Language
+# YY42
+YY42 is Yet Your final answer
