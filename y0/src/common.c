@@ -487,20 +487,45 @@ static size_t line_span(const unsigned char *s, size_t n, size_t i, size_t *next
     return end;
 }
 
-static int blank_or_comment(const unsigned char *s, size_t b, size_t e) {
-    size_t i = b;
-    while (i < e && (s[i] == ' ' || s[i] == '\t' || s[i] == '\f')) {
-        i++;
+static size_t skip_line_ws(const unsigned char *s, size_t b, size_t e) {
+    while (b < e && (s[b] == ' ' || s[b] == '\t' || s[b] == '\f')) {
+        b++;
     }
-    return i >= e || s[i] == '#';
+    return b;
 }
 
-static int cookie_on_line(const unsigned char *s, size_t b, size_t e, char *out, size_t outn) {
-    size_t i = b;
-    while (i < e && (s[i] == ' ' || s[i] == '\t' || s[i] == '\f')) {
-        i++;
+static int is_shebang_line(const unsigned char *s, size_t b, size_t e) {
+    size_t i = skip_line_ws(s, b, e);
+    return i + 1 < e && s[i] == '#' && s[i + 1] == '!';
+}
+
+/* A line that may precede a cookie on the next line: blank, //, block comment, or shebang. */
+static int opening_line(const unsigned char *s, size_t b, size_t e) {
+    size_t i = skip_line_ws(s, b, e);
+    if (i >= e) {
+        return 1;
     }
-    if (i >= e || s[i] != '#') {
+    if (is_shebang_line(s, b, e)) {
+        return 1;
+    }
+    if (i + 1 < e && s[i] == '/' && (s[i + 1] == '/' || s[i + 1] == '*')) {
+        return 1;
+    }
+    return 0;
+}
+
+/* Cookie on an opening line: hash coding, slash-slash coding, or a block comment. A hash-bang shebang is not a cookie. */
+static int cookie_on_line(const unsigned char *s, size_t b, size_t e, char *out, size_t outn) {
+    size_t i = skip_line_ws(s, b, e);
+    if (i >= e) {
+        return 0;
+    }
+    if (s[i] == '#' && i + 1 < e && s[i + 1] == '!') {
+        return 0;
+    }
+    int hash = s[i] == '#';
+    int slash = i + 1 < e && s[i] == '/' && (s[i + 1] == '/' || s[i + 1] == '*');
+    if (!hash && !slash) {
         return 0;
     }
     for (; i + 6 <= e; i++) {
@@ -534,6 +559,39 @@ static int cookie_on_line(const unsigned char *s, size_t b, size_t e, char *out,
         return 1;
     }
     return 0;
+}
+
+/* Drop opening lines after decoding. Cookie and shebang lines are ASCII, so line breaks survive. */
+static char *drop_lines(char *s, size_t n, int drop1, int drop2, size_t *out_n) {
+    if (!drop1 && !drop2) {
+        *out_n = n;
+        return s;
+    }
+    char *dst = ymalloc(n + 1);
+    size_t w = 0;
+    size_t i = 0;
+    int line = 1;
+    while (i < n) {
+        size_t next = 0;
+        line_span((const unsigned char *)s, n, i, &next);
+        if (next < i) {
+            break;
+        }
+        int drop = (line == 1 && drop1) || (line == 2 && drop2);
+        if (!drop) {
+            memcpy(dst + w, s + i, next - i);
+            w += next - i;
+        }
+        if (next == i) {
+            break;
+        }
+        i = next;
+        line++;
+    }
+    dst[w] = 0;
+    yfree(s);
+    *out_n = w;
+    return dst;
 }
 
 static void norm_enc(char *s) {
@@ -722,16 +780,25 @@ char *source_decode(const char *path, const char *bytes, size_t n, size_t *out_n
     char cookie[64];
     cookie[0] = 0;
     int have = 0;
+    int drop1 = 0;
+    int drop2 = 0;
     if (n) {
         size_t next = 0;
         size_t end = line_span(s, n, 0, &next);
         if (cookie_on_line(s, 0, end, cookie, sizeof cookie)) {
             have = 1;
-        } else if (blank_or_comment(s, 0, end) && next < n) {
-            size_t next2 = 0;
-            size_t end2 = line_span(s, n, next, &next2);
-            if (cookie_on_line(s, next, end2, cookie, sizeof cookie)) {
-                have = 1;
+            drop1 = 1;
+        } else if (opening_line(s, 0, end)) {
+            if (is_shebang_line(s, 0, end)) {
+                drop1 = 1;
+            }
+            if (next < n) {
+                size_t next2 = 0;
+                size_t end2 = line_span(s, n, next, &next2);
+                if (cookie_on_line(s, next, end2, cookie, sizeof cookie)) {
+                    have = 1;
+                    drop2 = 1;
+                }
             }
         }
     }
@@ -758,5 +825,5 @@ char *source_decode(const char *path, const char *bytes, size_t n, size_t *out_n
         fprintf(stderr, "%s:1:1: error: source is not valid %s\n", path, charset);
         return NULL;
     }
-    return out;
+    return drop_lines(out, *out_n, drop1, drop2, out_n);
 }

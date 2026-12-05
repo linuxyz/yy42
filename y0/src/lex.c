@@ -552,16 +552,6 @@ int lex_source(const char *file, const char *src, size_t n, Arena *ar, Diag *dia
             push_tok(&L, t);
             continue;
         }
-        if (c == '#' && L.file) {
-            size_t fl = strlen(L.file);
-            if (fl >= 3 && strcmp(L.file + fl - 3, ".y1") == 0) {
-                getc_l(&L);
-                while (peekc(&L) >= 0 && peekc(&L) != '\n' && peekc(&L) != '\r') {
-                    getc_l(&L);
-                }
-                continue;
-            }
-        }
         if (c == '/' && peeki(&L, 1) == '/') {
             getc_l(&L);
             getc_l(&L);
