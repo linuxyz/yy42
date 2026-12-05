@@ -553,9 +553,21 @@ int lex_source(const char *file, const char *src, size_t n, Arena *ar, Diag *dia
             continue;
         }
         if (c == '#') {
-            /* $# is consumed in lex_dollar before this. A # after a word character is not a comment. */
-            int prev = L.i > 0 ? (int)L.s[L.i - 1] : -1;
-            if (prev < 0 || !is_ident_cont(prev)) {
+            /* $# is consumed in lex_dollar before this. A # comment is only ^[ \t]*#. */
+            size_t k = L.i;
+            int only_sp = 1;
+            while (k > 0) {
+                unsigned char p = L.s[k - 1];
+                if (p == '\n' || p == '\r') {
+                    break;
+                }
+                if (p != ' ' && p != '\t') {
+                    only_sp = 0;
+                    break;
+                }
+                k--;
+            }
+            if (only_sp) {
                 getc_l(&L);
                 while (peekc(&L) >= 0 && peekc(&L) != '\n' && peekc(&L) != '\r') {
                     getc_l(&L);
