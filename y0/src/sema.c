@@ -2425,7 +2425,7 @@ static void check_type_bodies(Sema *s, Stmt *st) {
     s->in_type = prev;
 }
 
-static char *join_yy(const char *dir, const char *rel) {
+static char *join_src(const char *dir, const char *rel) {
     size_t nd = strlen(dir);
     size_t nr = strlen(rel);
     char *s = ymalloc(nd + 1 + nr + 4);
@@ -2434,7 +2434,7 @@ static char *join_yy(const char *dir, const char *rel) {
     if (nd && dir[nd - 1] != '/') s[i++] = '/';
     memcpy(s + i, rel, nr);
     i += nr;
-    memcpy(s + i, ".yy", 4);
+    memcpy(s + i, ".y0", 4);
     return s;
 }
 
@@ -2459,7 +2459,7 @@ static char *find_syslib(void) {
     cands[2] = ".";
     for (int i = 0; i < 3; i++) {
         if (!cands[i]) continue;
-        char *probe = join_yy(cands[i], "sys/io");
+        char *probe = join_src(cands[i], "sys/io");
         int ok = file_exists(probe);
         yfree(probe);
         if (ok) {
@@ -2526,7 +2526,7 @@ static Module *load_path(Prog *pg, const char *abs, int is_system, SrcPos pos) {
     {
         char *base = last_seg(abs);
         size_t L = strlen(base);
-        if (L > 3 && strcmp(base + L - 3, ".yy") == 0) L -= 3;
+        if (L > 3 && strcmp(base + L - 3, ".y0") == 0) L -= 3;
         m->name = ystrndup(base, L);
         yfree(base);
     }
@@ -2554,22 +2554,22 @@ static void bind_import(Sema *s, Stmt *st) {
     char *abs = NULL;
     if (st->imp_rel || (path[0] == '.' && path[1] == '/')) {
         char *dir = path_dirname(s->mod->abs_path ? s->mod->abs_path : ".");
-        char *full = join_yy(dir, path[0] == '.' && path[1] == '/' ? path + 2 : path);
+        char *full = join_src(dir, path[0] == '.' && path[1] == '/' ? path + 2 : path);
         /* path may already include ./ or ../ */
         yfree(full);
         char *raw = path_join(dir, path);
         size_t L = strlen(raw);
-        char *yy = ymalloc(L + 4);
-        memcpy(yy, raw, L);
-        memcpy(yy + L, ".yy", 4);
-        abs = path_abs(yy);
-        if (!abs && file_exists(yy)) abs = ystrndup(yy, strlen(yy));
-        yfree(yy);
+        char *srcpath = ymalloc(L + 4);
+        memcpy(srcpath, raw, L);
+        memcpy(srcpath + L, ".y0", 4);
+        abs = path_abs(srcpath);
+        if (!abs && file_exists(srcpath)) abs = ystrndup(srcpath, strlen(srcpath));
+        yfree(srcpath);
         yfree(raw);
         yfree(dir);
         is_sys = 0;
     } else {
-        char *sys = join_yy(s->pg->syslib ? s->pg->syslib : ".", path);
+        char *sys = join_src(s->pg->syslib ? s->pg->syslib : ".", path);
         if (file_exists(sys)) {
             abs = path_abs(sys);
             if (!abs) abs = ystrndup(sys, strlen(sys));
@@ -2578,7 +2578,7 @@ static void bind_import(Sema *s, Stmt *st) {
         yfree(sys);
         if (!abs) {
             char *dir = path_dirname(s->mod->abs_path ? s->mod->abs_path : ".");
-            char *loc = join_yy(dir, path);
+            char *loc = join_src(dir, path);
             if (file_exists(loc)) {
                 abs = path_abs(loc);
                 if (!abs) abs = ystrndup(loc, strlen(loc));
@@ -2670,7 +2670,7 @@ static void sema_module(Sema *s, Module *m) {
                 Stmt *fn = st->body[k];
                 FnSymbol *f = build_fn(s, fn, NULL, 1);
                 if (m->is_system && f) {
-                    int is_io = m->abs_path && strstr(m->abs_path, "sys/io.yy") != NULL;
+                    int is_io = m->abs_path && strstr(m->abs_path, "sys/io.y0") != NULL;
                     if (is_io) link_builtin(s, f);
                     else err(s, fn->pos, "unimplemented system builtin");
                 }

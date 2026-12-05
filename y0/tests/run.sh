@@ -12,7 +12,7 @@ fail=0
 
 run_pass() {
     src=$1
-    base=${src%.yy}
+    base=${src%.y0}
     set --
     if [ -f "$base.args" ]; then
         # shell words in the args file, one line
@@ -45,7 +45,7 @@ run_pass() {
 
 run_fail() {
     src=$1
-    base=${src%.yy}
+    base=${src%.y0}
     "$YY0" "$src" >"$base.stdout" 2>"$base.stderr"
     rc=$?
     if [ "$rc" -eq 0 ]; then
@@ -65,10 +65,10 @@ run_fail() {
     rm -f "$base.stdout" "$base.stderr"
 }
 
-for f in y0/tests/pass/*.yy y0/examples/*.yy; do
+for f in y0/tests/pass/*.y0 y0/examples/*.y0; do
     run_pass "$f"
 done
-for f in y0/tests/fail/*.yy; do
+for f in y0/tests/fail/*.y0; do
     run_fail "$f"
 done
 

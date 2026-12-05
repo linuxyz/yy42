@@ -13,13 +13,13 @@ make -C y0
 make -C y0 test
 make -C y0 san          # AddressSanitizer and UndefinedBehaviorSanitizer
 make -C y0 win32        # requires i686-w64-mingw32-gcc
-./y0/yy0 path/to/file.yy arg1 arg2
+./y0/yy0 path/to/file.y0 arg1 arg2
 ./y0/yy0 --selftest     # integer arithmetic self-check
 ```
 
 A compile error or a runtime error stops the program. Runtime errors exit with status 1. Compile errors also exit with status 1 and do not run the program. A program that finishes the entry file exits with status 0.
 
-`./y0/yy0 file.yy a b` sets `$0` to the absolute path of `file.yy`, `$1` to `a`, `$2` to `b`, and `$#` to 2. `$*` is a compile error.
+`./y0/yy0 file.y0 a b` sets `$0` to the absolute path of `file.y0`, `$1` to `a`, `$2` to `b`, and `$#` to 2. `$*` is a compile error.
 
 ## What is implemented
 
@@ -50,7 +50,7 @@ Integer results that do not fit, division by zero, out-of-range indexes, `pop` o
 
 These are not language rules. They are isolated so the interpreter can run while the spec still says the point is unspecified.
 
-- **System library root.** The spec does not yet say where the system library lives or how a file is recognized as a system module. The interpreter looks for a root directory in this order: `$YY42_SYSLIB` if set, otherwise the first of the executable's directory, its parent, and the current directory that contains `sys/io.yy`. A module path such as `sys/io` is that root plus `sys/io.yy`. A file loaded from that root is treated as a system module, so its `extern` block is implemented by the interpreter. `import ./...` and `import ../...` never take that path. An `extern` in any other module is rejected, because C ABI linking is outside this y0 milestone.
+- **System library root.** The spec does not yet say where the system library lives or how a file is recognized as a system module. The interpreter looks for a root directory in this order: `$YY42_SYSLIB` if set, otherwise the first of the executable's directory, its parent, and the current directory that contains `sys/io.y0`. A module path such as `sys/io` is that root plus `sys/io.y0`. A file loaded from that root is treated as a system module, so its `extern` block is implemented by the interpreter. `import ./...` and `import ../...` never take that path. An `extern` in any other module is rejected, because C ABI linking is outside this y0 milestone.
 - **`io.in` at EOF.** The spec does not say what `in()` returns at end of file. This interpreter returns `""`.
 - **Host text encoding.** `str` values are UTF-16 internally, as specified. `out` / `err` write UTF-8, and `in` reads UTF-8. That is the host I/O encoding used here, not a language rule.
 - **Collection timing.** Unreachable class objects are collected at statement boundaries. Destructors in one batch run in reverse allocation order; after each destructor, references to that object become `nil`; field storage is released after the batch's destructors. Objects still reachable from globals are not destroyed when the process exits. The moment of collection for a class with no destructor is not something a program can observe.
