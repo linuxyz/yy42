@@ -28,7 +28,7 @@ Enough of y0 to run straightforward scripts:
 
 - scalars `bool`, `char`, `str`, `i8`–`i256`, `u8`–`u256`, `f32`, `f64`, with checked arithmetic (no C signed overflow)
 - variables, `const`, assignment including compound assignment and multi-value swap
-- operators, `if` / `else`, `while`, C-style `for`, `for (name : array)`, `switch` on integers, `char`, and `bool`
+- operators, `if` / `else`, `while`, C-style `for`, `for (name : array)`, `switch` on integers, `char`, and `bool`. `in` is not a keyword; it is the builtin `in()`
 - functions: definition before use, self-recursion, no nested functions, no mutual recursion
 - inferred or written return types, multiple `return` values when the call is the whole right-hand side or a discarded statement
 - arrays `T[]` and `T[N]`, `append` / `pop`, `i32` indexes, negative indexes
@@ -39,7 +39,8 @@ Enough of y0 to run straightforward scripts:
 - field-chain compatibility for a call, an assignment, or a comparison when one value can reach the other type along visible fields
 - `import` of `.y0` and `.y1` modules, and `using`
 - `sizeof` for the types the spec allows
-- script arguments `$n` and `$#` (no `$*`)
+- script arguments `$0`, `$n`, and `$#` (`$#` is one token; no `$*`)
+- comments: `//`, `/* */`, and `#` only when the line up to that `#` is empty or contains only spaces and tabs. `i32 x = 1; # ...` is a compile error. The `#` inside `$#` is not a comment
 - builtin `in() str`, `out(str)`, `out(i32)`, `err(str)`, `err(i32)`, with no import and no automatic newline
 - explicit `str` to `u8[]` and `u8[]` to `str` (UTF-8)
 
@@ -53,7 +54,7 @@ These are not language rules. They are isolated so the interpreter can run while
 
 - **System library root.** The spec does not yet say where the system library lives or how a file is recognized as a system module. This interpreter uses `$YY42_SYSLIB` when that variable is set, and otherwise the current directory. An unprefixed import that resolves inside that directory is treated as a system module. `import ./...` and `import ../...` never take that path.
 - **`in()` at EOF.** The spec does not say what `in()` returns at end of file. This interpreter returns `""`.
-- **Host text encoding for I/O.** `str` values are UTF-16 internally, as specified. `out` / `err` write UTF-8, and `in` reads UTF-8. That is the host I/O encoding used here, not a language rule. Source-file encoding is separate and follows the spec: `.y0` is UTF-8 with an optional BOM, and `.y1` uses the host codeset unless a BOM or a `coding` declaration says otherwise.
+- **Host text encoding for I/O.** `str` values are UTF-16 internally, as specified. `out` / `err` write UTF-8, and `in` reads UTF-8. That is the host I/O encoding used here, not a language rule. Source-file encoding follows the spec: a `.y0` file is UTF-8, and a BOM is skipped. A `.y1` file uses the host codeset unless a BOM or an opening encoding cookie says otherwise. The cookie is recognized only on the first line, or on the second line when the first is blank, a `//` or `/* */` comment, or a `#!` shebang. That cookie line, and a first-line shebang, are skipped before lexing.
 - **Collection timing.** Unreachable class objects are collected at statement boundaries. Destructors in one batch run in reverse allocation order; after each destructor, references to that object become `nil`; field storage is released after the batch's destructors. Objects still reachable from globals are not destroyed when the process exits. The moment of collection for a class with no destructor is not something a program can observe.
 - **Limits.** Array rank is at most 8. Call depth is at most 4096; going past that is a runtime error (the host stack limit the spec leaves to the implementation). Identifiers are ASCII. Deep class equality stops at a nesting depth of 64 and treats that pair as equal, which is coarser than the spec's "same pair already being compared" rule.
 
