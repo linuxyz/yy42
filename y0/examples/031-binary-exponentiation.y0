@@ -1,5 +1,4 @@
 // 快速幂：计算 base^exp（演示用较小结果，避免 i32 溢出）。
-import sys/io;
 
 fn ipow(i32 base, i32 exp) i32 {
     if (exp < 0) {
@@ -20,9 +19,9 @@ fn ipow(i32 base, i32 exp) i32 {
     return result;
 }
 
-io.out(ipow(2, 10));
-io.out("\n");
-io.out(ipow(3, 5));
-io.out("\n");
-io.out(ipow(5, 0));
-io.out("\n");
+out(ipow(2, 10));
+out("\n");
+out(ipow(3, 5));
+out("\n");
+out(ipow(5, 0));
+out("\n");

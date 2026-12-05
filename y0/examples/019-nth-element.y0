@@ -1,5 +1,4 @@
 // nth_element：使 a[n] 成为排序后该位置的值；左侧 <=，右侧 >=。
-import sys/io;
 
 fn partition_range(i32[] a, i32 lo, i32 hi) i32 {
     i32 pivot = a[hi - 1];
@@ -31,18 +30,18 @@ fn nth_element(i32[] a, i32 n) {
 }
 
 fn print_arr(const i32[] a) {
-    io.out("[");
+    out("[");
     for (i32 i = 0; i < a.len; i += 1) {
         if (i != 0) {
-            io.out(" ");
+            out(" ");
         }
-        io.out(a[i]);
+        out(a[i]);
     }
-    io.out("]\n");
+    out("]\n");
 }
 
 i32[] a = [9, 3, 7, 1, 8, 2, 5];
 nth_element(a, 3);
-io.out(a[3]);
-io.out("\n");
+out(a[3]);
+out("\n");
 print_arr(a);

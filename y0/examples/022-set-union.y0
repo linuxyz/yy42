@@ -1,5 +1,4 @@
 // 有序集合并集（去重）写入 out。
-import sys/io;
 
 fn clear(i32[] a) {
     while (a.len > 0) {
@@ -35,18 +34,18 @@ fn set_union(const i32[] a, const i32[] b, i32[] out) {
 }
 
 fn print_arr(const i32[] a) {
-    io.out("[");
+    out("[");
     for (i32 i = 0; i < a.len; i += 1) {
         if (i != 0) {
-            io.out(" ");
+            out(" ");
         }
-        io.out(a[i]);
+        out(a[i]);
     }
-    io.out("]\n");
+    out("]\n");
 }
 
 i32[] a = [1, 3, 5, 7];
 i32[] b = [2, 3, 6, 7, 8];
-i32[] out;
-set_union(a, b, out);
-print_arr(out);
+i32[] dst;
+set_union(a, b, dst);
+print_arr(dst);

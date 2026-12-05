@@ -1,10 +1,9 @@
-import sys/io
 i32[] xs
 xs.append(4)
 xs.append(5)
 i32 acc = 0
-for (i32 v in xs) {
+for (i32 v : xs) {
     acc = acc + v
 }
-io.out(acc)
-io.out("\n")
+out(acc)
+out("\n")

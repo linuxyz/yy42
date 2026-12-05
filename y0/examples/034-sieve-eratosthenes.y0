@@ -1,5 +1,4 @@
 // 埃氏筛：收集 <= n 的素数到 out。
-import sys/io;
 
 fn clear(i32[] a) {
     while (a.len > 0) {
@@ -35,14 +34,14 @@ fn sieve(i32 n, i32[] out) {
 }
 
 fn print_arr(const i32[] a) {
-    io.out("[");
+    out("[");
     for (i32 i = 0; i < a.len; i += 1) {
         if (i != 0) {
-            io.out(" ");
+            out(" ");
         }
-        io.out(a[i]);
+        out(a[i]);
     }
-    io.out("]\n");
+    out("]\n");
 }
 
 i32[] primes;

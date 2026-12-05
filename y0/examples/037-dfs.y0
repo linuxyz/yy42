@@ -1,5 +1,4 @@
 // DFS：递归遍历邻接表，记录发现顺序。
-import sys/io;
 
 fn dfs_visit(const i32[][] g, bool[] seen, i32[] order, i32 u) {
     seen[u] = true;
@@ -25,14 +24,14 @@ fn dfs(const i32[][] g, i32 src, i32[] order) {
 }
 
 fn print_arr(const i32[] a) {
-    io.out("[");
+    out("[");
     for (i32 i = 0; i < a.len; i += 1) {
         if (i != 0) {
-            io.out(" ");
+            out(" ");
         }
-        io.out(a[i]);
+        out(a[i]);
     }
-    io.out("]\n");
+    out("]\n");
 }
 
 i32[][] g;

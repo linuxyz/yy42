@@ -1,5 +1,4 @@
 // KMP：在 text 中查找 pattern，匹配起始下标写入 out。操作 u8[]。
-import sys/io;
 
 fn kmp_build(const u8[] pat, i32[] lps) {
     while (lps.len > 0) {
@@ -53,14 +52,14 @@ fn kmp_search(const u8[] text, const u8[] pat, i32[] out) {
 }
 
 fn print_arr(const i32[] a) {
-    io.out("[");
+    out("[");
     for (i32 i = 0; i < a.len; i += 1) {
         if (i != 0) {
-            io.out(" ");
+            out(" ");
         }
-        io.out(a[i]);
+        out(a[i]);
     }
-    io.out("]\n");
+    out("]\n");
 }
 
 // "ababcabab" 与 "abab" 的 UTF-8 字节

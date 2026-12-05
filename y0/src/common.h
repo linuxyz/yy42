@@ -44,6 +44,9 @@ void diag_warn(Diag *d, SrcPos pos, const char *fmt, ...);
 void diag_note(Diag *d, const char *fmt, ...);
 
 char *read_file_bin(const char *path, size_t *out_n);
+/* Decode a source file to UTF-8 without a BOM. .y1 follows NFR-Y1 encoding.
+   On failure prints an error and returns NULL. */
+char *source_decode(const char *path, const char *bytes, size_t n, size_t *out_n);
 bool path_is_abs(const char *p);
 char *path_dirname(const char *path);
 char *path_join(const char *dir, const char *rel);

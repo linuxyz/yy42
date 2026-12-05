@@ -5,6 +5,7 @@
 
 static void usage(void) {
     fprintf(stderr, "usage: yy0 file.y0 [args...]\n");
+    fprintf(stderr, "       yy0 file.y1 [args...]\n");
     fprintf(stderr, "       yy0 --selftest\n");
 }
 

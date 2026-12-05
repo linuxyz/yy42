@@ -88,8 +88,7 @@ static void skip_nls(P *p) {
 }
 
 static int is_name_tok(TkKind k) {
-    /* `in` is a keyword, and also the name of sys/io.in. */
-    return k == TK_IDENT || k == TK_KW_IN;
+    return k == TK_IDENT;
 }
 
 static int is_builtin_tok(TkKind k) {
@@ -1009,7 +1008,7 @@ static Stmt *parse_fn(P *p, bool extern_item) {
     need(p, TK_KW_FN, "'fn'");
     Stmt *s = st_new(p, ST_FN, pos);
     s->is_extern_item = extern_item;
-    if (!(cur(p)->kind == TK_IDENT || (extern_item && cur(p)->kind == TK_KW_IN))) {
+    if (cur(p)->kind != TK_IDENT) {
         error(p, "expected function name");
         s->name = "";
     } else {
@@ -1140,7 +1139,7 @@ static Stmt *parse_for(P *p) {
     if (cur(p)->kind == TK_IDENT && cur(p)->text && cur(p)->len == 1 && cur(p)->text[0] == '_') {
         Save sv = psave(p);
         adv(p);
-        if (cur(p)->kind == TK_KW_IN) {
+        if (cur(p)->kind == TK_COLON) {
             adv(p);
             s->for_in = true;
             s->for_in_discard = true;
@@ -1161,7 +1160,7 @@ static Stmt *parse_for(P *p) {
             AstType *ty = parse_type(p);
             if (ty && p->m->diag.spec_errors == before && cur(p)->kind == TK_IDENT) {
                 adv(p);
-                if (cur(p)->kind == TK_KW_IN) {
+                if (cur(p)->kind == TK_COLON) {
                     is_decl = 2;
                 } else {
                     is_decl = 1;
@@ -1175,7 +1174,7 @@ static Stmt *parse_for(P *p) {
             s->for_in_decl = true;
             s->for_atype = parse_type(p);
             s->for_name = adv(p)->text;
-            need(p, TK_KW_IN, "'in'");
+            need(p, TK_COLON, "':'");
             s->for_iter = parse_expr(p);
             close_paren(p);
             skip_nls(p);
@@ -1186,7 +1185,7 @@ static Stmt *parse_for(P *p) {
     if (cur(p)->kind == TK_IDENT) {
         Save sv = psave(p);
         Token *id = adv(p);
-        if (cur(p)->kind == TK_KW_IN) {
+        if (cur(p)->kind == TK_COLON) {
             s->for_in = true;
             s->for_name = id->text;
             adv(p);

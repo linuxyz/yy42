@@ -1,5 +1,4 @@
 // next_permutation：生成下一个升序排列，成功返回 true。
-import sys/io;
 
 fn reverse_range(i32[] a, i32 lo, i32 hi) {
     i32 i = lo;
@@ -33,14 +32,14 @@ fn next_permutation(i32[] a) bool {
 }
 
 fn print_arr(const i32[] a) {
-    io.out("[");
+    out("[");
     for (i32 i = 0; i < a.len; i += 1) {
         if (i != 0) {
-            io.out(" ");
+            out(" ");
         }
-        io.out(a[i]);
+        out(a[i]);
     }
-    io.out("]\n");
+    out("]\n");
 }
 
 i32[] a = [1, 2, 3];

@@ -5,7 +5,10 @@
 #ifdef _WIN32
 #include <windows.h>
 #else
+#include <iconv.h>
+#include <langinfo.h>
 #include <limits.h>
+#include <locale.h>
 #include <unistd.h>
 #endif
 
@@ -436,4 +439,324 @@ int utf8_encode(uint32_t cp, unsigned char out[4]) {
     out[2] = (unsigned char)(0x80 | ((cp >> 6) & 0x3F));
     out[3] = (unsigned char)(0x80 | (cp & 0x3F));
     return 4;
+}
+
+static int ends_with(const char *s, const char *suf) {
+    size_t n = strlen(s);
+    size_t m = strlen(suf);
+    return n >= m && strcmp(s + n - m, suf) == 0;
+}
+
+static const char *host_codeset(void) {
+    static char buf[64];
+    static int ready;
+    if (ready) {
+        return buf;
+    }
+    ready = 1;
+#ifdef _WIN32
+    snprintf(buf, sizeof buf, "cp%u", GetACP());
+#else
+    /* Read the locale codeset, then restore the C ctype so identifiers stay ASCII. */
+    char *old = setlocale(LC_CTYPE, NULL);
+    char *saved = old ? ystrndup(old, strlen(old)) : NULL;
+    setlocale(LC_CTYPE, "");
+    const char *cs = nl_langinfo(CODESET);
+    if (!cs || !cs[0]) {
+        cs = "UTF-8";
+    }
+    snprintf(buf, sizeof buf, "%s", cs);
+    if (saved) {
+        setlocale(LC_CTYPE, saved);
+        yfree(saved);
+    }
+#endif
+    return buf;
+}
+
+static size_t line_span(const unsigned char *s, size_t n, size_t i, size_t *next) {
+    size_t j = i;
+    while (j < n && s[j] != '\n') {
+        j++;
+    }
+    size_t end = j;
+    if (end > i && s[end - 1] == '\r') {
+        end--;
+    }
+    *next = j < n ? j + 1 : j;
+    return end;
+}
+
+static int blank_or_comment(const unsigned char *s, size_t b, size_t e) {
+    size_t i = b;
+    while (i < e && (s[i] == ' ' || s[i] == '\t' || s[i] == '\f')) {
+        i++;
+    }
+    return i >= e || s[i] == '#';
+}
+
+static int cookie_on_line(const unsigned char *s, size_t b, size_t e, char *out, size_t outn) {
+    size_t i = b;
+    while (i < e && (s[i] == ' ' || s[i] == '\t' || s[i] == '\f')) {
+        i++;
+    }
+    if (i >= e || s[i] != '#') {
+        return 0;
+    }
+    for (; i + 6 <= e; i++) {
+        if (memcmp(s + i, "coding", 6) != 0) {
+            continue;
+        }
+        size_t k = i + 6;
+        if (k >= e || (s[k] != ':' && s[k] != '=')) {
+            continue;
+        }
+        k++;
+        while (k < e && (s[k] == ' ' || s[k] == '\t')) {
+            k++;
+        }
+        size_t ns = 0;
+        while (k < e) {
+            unsigned char c = s[k];
+            int ok = (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '-' || c == '_' || c == '.';
+            if (!ok) {
+                break;
+            }
+            if (ns + 1 < outn) {
+                out[ns++] = (char)c;
+            }
+            k++;
+        }
+        if (!ns) {
+            return 0;
+        }
+        out[ns] = 0;
+        return 1;
+    }
+    return 0;
+}
+
+static void norm_enc(char *s) {
+    for (char *p = s; *p; p++) {
+        if (*p >= 'A' && *p <= 'Z') {
+            *p = (char)(*p - 'A' + 'a');
+        }
+        if (*p == '_') {
+            *p = '-';
+        }
+    }
+}
+
+static int is_utf8_name(const char *s) {
+    return strcmp(s, "utf-8") == 0 || strcmp(s, "utf8") == 0 || strcmp(s, "utf-8-sig") == 0;
+}
+
+#ifdef _WIN32
+static unsigned win_cp(const char *norm, int *ok) {
+    *ok = 1;
+    if (is_utf8_name(norm)) return 65001;
+    if (strcmp(norm, "latin-1") == 0 || strcmp(norm, "latin1") == 0 || strcmp(norm, "iso-8859-1") == 0 ||
+        strcmp(norm, "iso8859-1") == 0) return 28591;
+    if (strcmp(norm, "gbk") == 0 || strcmp(norm, "cp936") == 0) return 936;
+    if (strcmp(norm, "gb18030") == 0) return 54936;
+    if (strcmp(norm, "big5") == 0 || strcmp(norm, "cp950") == 0) return 950;
+    if (strcmp(norm, "cp1252") == 0 || strcmp(norm, "windows-1252") == 0) return 1252;
+    if (strcmp(norm, "ascii") == 0 || strcmp(norm, "us-ascii") == 0) return 20127;
+    /* A numeric cpNNNN name. */
+    if (norm[0] == 'c' && norm[1] == 'p') {
+        unsigned v = 0;
+        const char *p = norm + 2;
+        if (!*p) { *ok = 0; return 0; }
+        while (*p >= '0' && *p <= '9') {
+            v = v * 10u + (unsigned)(*p - '0');
+            p++;
+        }
+        if (*p) { *ok = 0; return 0; }
+        return v;
+    }
+    *ok = 0;
+    return 0;
+}
+#endif
+
+#ifndef _WIN32
+static const char *iconv_charset(const char *norm) {
+    if (is_utf8_name(norm)) {
+        return "UTF-8";
+    }
+    if (strcmp(norm, "latin-1") == 0 || strcmp(norm, "latin1") == 0 || strcmp(norm, "iso-8859-1") == 0 ||
+        strcmp(norm, "iso8859-1") == 0) {
+        return "ISO-8859-1";
+    }
+    if (strcmp(norm, "gbk") == 0 || strcmp(norm, "cp936") == 0) {
+        return "GBK";
+    }
+    if (strcmp(norm, "gb18030") == 0) {
+        return "GB18030";
+    }
+    if (strcmp(norm, "big5") == 0 || strcmp(norm, "cp950") == 0) {
+        return "BIG5";
+    }
+    if (strcmp(norm, "cp1252") == 0 || strcmp(norm, "windows-1252") == 0) {
+        return "CP1252";
+    }
+    if (strcmp(norm, "ascii") == 0 || strcmp(norm, "us-ascii") == 0) {
+        return "ASCII";
+    }
+    return norm;
+}
+#endif
+
+static int utf8_ok(const unsigned char *s, size_t n, int ascii_only) {
+    size_t i = 0;
+    while (i < n) {
+        if (ascii_only && s[i] >= 0x80) {
+            return 0;
+        }
+        size_t adv = 0;
+        if (utf8_decode(s + i, n - i, &adv) < 0 || adv == 0) {
+            return 0;
+        }
+        i += adv;
+    }
+    return 1;
+}
+
+static char *copy_bytes(const unsigned char *s, size_t n, size_t *out_n) {
+    char *o = ymalloc(n + 1);
+    memcpy(o, s, n);
+    o[n] = 0;
+    *out_n = n;
+    return o;
+}
+
+/* 0 ok, 1 bad bytes, 2 unknown charset. */
+static int convert_to_utf8(const char *charset, const unsigned char *s, size_t n, char **out, size_t *out_n) {
+    int ascii = strcmp(charset, "ASCII") == 0 || strcmp(charset, "ascii") == 0 || strcmp(charset, "us-ascii") == 0;
+    if (ascii || is_utf8_name(charset) || strcmp(charset, "UTF-8") == 0) {
+        if (!utf8_ok(s, n, ascii)) {
+            return 1;
+        }
+        *out = copy_bytes(s, n, out_n);
+        return 0;
+    }
+#ifdef _WIN32
+    int ok = 0;
+    unsigned cp = win_cp(charset, &ok);
+    if (!ok) {
+        return 2;
+    }
+    if (n > (size_t)0x7fffffff) {
+        return 1;
+    }
+    int wlen = MultiByteToWideChar(cp, MB_ERR_INVALID_CHARS, (const char *)s, (int)n, NULL, 0);
+    if (wlen < 0) {
+        return 1;
+    }
+    wchar_t *wide = ymalloc(((size_t)wlen + 1) * sizeof(wchar_t));
+    if (wlen && MultiByteToWideChar(cp, MB_ERR_INVALID_CHARS, (const char *)s, (int)n, wide, wlen) != wlen) {
+        yfree(wide);
+        return 1;
+    }
+    int ulen = WideCharToMultiByte(65001, 0, wide, wlen, NULL, 0, NULL, NULL);
+    if (ulen < 0) {
+        yfree(wide);
+        return 1;
+    }
+    char *dst = ymalloc((size_t)ulen + 1);
+    if (ulen && WideCharToMultiByte(65001, 0, wide, wlen, dst, ulen, NULL, NULL) != ulen) {
+        yfree(wide);
+        yfree(dst);
+        return 1;
+    }
+    yfree(wide);
+    dst[ulen] = 0;
+    *out = dst;
+    *out_n = (size_t)ulen;
+    return 0;
+#else
+    const char *ic = iconv_charset(charset);
+    iconv_t cd = iconv_open("UTF-8", ic);
+    if (cd == (iconv_t)-1) {
+        return 2;
+    }
+    size_t cap = n * 4 + 4;
+    char *dst = ymalloc(cap);
+    char *inbuf = ymalloc(n ? n : 1);
+    memcpy(inbuf, s, n);
+    char *ip = inbuf;
+    size_t ileft = n;
+    char *op = dst;
+    size_t oleft = cap;
+    size_t rc = iconv(cd, &ip, &ileft, &op, &oleft);
+    iconv_close(cd);
+    yfree(inbuf);
+    if (rc == (size_t)-1) {
+        yfree(dst);
+        return 1;
+    }
+    size_t got = cap - oleft;
+    dst[got] = 0;
+    *out = dst;
+    *out_n = got;
+    return 0;
+#endif
+}
+
+char *source_decode(const char *path, const char *bytes, size_t n, size_t *out_n) {
+    const unsigned char *s = (const unsigned char *)(bytes ? bytes : "");
+    int bom = 0;
+    if (n >= 3 && s[0] == 0xEF && s[1] == 0xBB && s[2] == 0xBF) {
+        bom = 1;
+        s += 3;
+        n -= 3;
+    }
+    int y1 = path && ends_with(path, ".y1");
+    if (!y1) {
+        if (!utf8_ok(s, n, 0)) {
+            fprintf(stderr, "%s:1:1: error: source is not valid UTF-8\n", path ? path : "?");
+            return NULL;
+        }
+        return copy_bytes(s, n, out_n);
+    }
+    char cookie[64];
+    cookie[0] = 0;
+    int have = 0;
+    if (n) {
+        size_t next = 0;
+        size_t end = line_span(s, n, 0, &next);
+        if (cookie_on_line(s, 0, end, cookie, sizeof cookie)) {
+            have = 1;
+        } else if (blank_or_comment(s, 0, end) && next < n) {
+            size_t next2 = 0;
+            size_t end2 = line_span(s, n, next, &next2);
+            if (cookie_on_line(s, next, end2, cookie, sizeof cookie)) {
+                have = 1;
+            }
+        }
+    }
+    const char *charset = NULL;
+    if (have) {
+        norm_enc(cookie);
+        charset = cookie;
+        if (bom && !is_utf8_name(cookie)) {
+            fprintf(stderr, "%s:1:1: error: UTF-8 BOM with a non-UTF-8 encoding declaration\n", path);
+            return NULL;
+        }
+    } else if (bom) {
+        charset = "UTF-8";
+    } else {
+        charset = host_codeset();
+    }
+    char *out = NULL;
+    int rc = convert_to_utf8(charset, s, n, &out, out_n);
+    if (rc == 2) {
+        fprintf(stderr, "%s:1:1: error: unknown encoding '%s'\n", path, have ? cookie : charset);
+        return NULL;
+    }
+    if (rc != 0) {
+        fprintf(stderr, "%s:1:1: error: source is not valid %s\n", path, charset);
+        return NULL;
+    }
+    return out;
 }

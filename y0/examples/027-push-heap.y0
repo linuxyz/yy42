@@ -1,5 +1,4 @@
 // push_heap：新元素已在末尾，向上调整以恢复最大堆。
-import sys/io;
 
 fn push_heap(i32[] a) {
     i32 i = a.len - 1;
@@ -43,14 +42,14 @@ fn make_heap(i32[] a) {
 }
 
 fn print_arr(const i32[] a) {
-    io.out("[");
+    out("[");
     for (i32 i = 0; i < a.len; i += 1) {
         if (i != 0) {
-            io.out(" ");
+            out(" ");
         }
-        io.out(a[i]);
+        out(a[i]);
     }
-    io.out("]\n");
+    out("]\n");
 }
 
 i32[] a = [9, 5, 6, 2, 3];

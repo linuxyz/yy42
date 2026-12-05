@@ -1,5 +1,4 @@
 // pop_heap：把堆顶换到末尾并缩小堆区间；调用方再 pop 去掉末尾。
-import sys/io;
 
 fn sift_down(i32[] a, i32 start, i32 end) {
     i32 root = start;
@@ -38,20 +37,20 @@ fn pop_heap(i32[] a) {
 }
 
 fn print_arr(const i32[] a) {
-    io.out("[");
+    out("[");
     for (i32 i = 0; i < a.len; i += 1) {
         if (i != 0) {
-            io.out(" ");
+            out(" ");
         }
-        io.out(a[i]);
+        out(a[i]);
     }
-    io.out("]\n");
+    out("]\n");
 }
 
 i32[] a = [9, 5, 6, 2, 3];
 make_heap(a);
 pop_heap(a);
 i32 top = a.pop();
-io.out(top);
-io.out("\n");
+out(top);
+out("\n");
 print_arr(a);

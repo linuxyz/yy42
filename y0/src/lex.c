@@ -101,7 +101,7 @@ static TkKind keyword_or_ident(const char *s, size_t n) {
         {"i32", TK_KW_I32, 0},     {"i64", TK_KW_I64, 0},
         {"i8", TK_KW_I8, 0},       {"if", TK_KW_IF, 0},
         {"impl", TK_RESERVED, 1},  {"import", TK_KW_IMPORT, 0},
-        {"in", TK_KW_IN, 0},       {"let", TK_RESERVED, 1},
+        {"let", TK_RESERVED, 1},
         {"match", TK_RESERVED, 1}, {"mut", TK_RESERVED, 1},
         {"new", TK_KW_NEW, 0},     {"nil", TK_KW_NIL, 0},
         {"or", TK_RESERVED, 1},    {"pointer", TK_RESERVED, 1},
@@ -519,18 +519,10 @@ int lex_source(const char *file, const char *src, size_t n, Arena *ar, Diag *dia
     L.col = 1;
     L.ar = ar;
     L.diag = diag;
+    /* A UTF-8 BOM is not a source character. Decoding normally strips it. */
     if (n >= 3 && (unsigned char)src[0] == 0xEF && (unsigned char)src[1] == 0xBB &&
         (unsigned char)src[2] == 0xBF) {
-        SrcPos p = here(&L);
-        diag_error(diag, p, "byte order mark is not allowed");
-        Token eof;
-        memset(&eof, 0, sizeof eof);
-        eof.kind = TK_EOF;
-        eof.pos = p;
-        push_tok(&L, eof);
-        out->toks = L.toks;
-        out->n = L.ntok;
-        return -1;
+        L.i = 3;
     }
     while (L.i < L.n) {
         int c = peekc(&L);
@@ -559,6 +551,16 @@ int lex_source(const char *file, const char *src, size_t n, Arena *ar, Diag *dia
             t.pos = pos;
             push_tok(&L, t);
             continue;
+        }
+        if (c == '#' && L.file) {
+            size_t fl = strlen(L.file);
+            if (fl >= 3 && strcmp(L.file + fl - 3, ".y1") == 0) {
+                getc_l(&L);
+                while (peekc(&L) >= 0 && peekc(&L) != '\n' && peekc(&L) != '\r') {
+                    getc_l(&L);
+                }
+                continue;
+            }
         }
         if (c == '/' && peeki(&L, 1) == '/') {
             getc_l(&L);

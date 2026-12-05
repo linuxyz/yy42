@@ -1,5 +1,4 @@
 // 并查集：路径压缩 + 按秩合并。
-import sys/io;
 
 fn uf_init(i32[] parent, i32[] rank, i32 n) {
     while (parent.len > 0) {
@@ -44,7 +43,7 @@ uf_init(parent, rank, 5);
 uf_union(parent, rank, 0, 1);
 uf_union(parent, rank, 1, 2);
 uf_union(parent, rank, 3, 4);
-io.out(i32(uf_find(parent, 0) == uf_find(parent, 2)));
-io.out("\n");
-io.out(i32(uf_find(parent, 0) == uf_find(parent, 4)));
-io.out("\n");
+out(i32(uf_find(parent, 0) == uf_find(parent, 2)));
+out("\n");
+out(i32(uf_find(parent, 0) == uf_find(parent, 4)));
+out("\n");

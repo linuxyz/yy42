@@ -1094,7 +1094,7 @@ static Val read_line(Exec *e, SrcPos pos) {
         buf[n++] = (char)c;
     }
     if (n && buf[n - 1] == '\r') n--;
-    /* TEMPORARY: at EOF, io.in returns "". The spec does not define this yet. */
+    /* TEMPORARY: at EOF, in() returns "". The spec does not define this yet. */
     (void)any;
     (void)pos;
     uint16_t *u = NULL;
@@ -2035,7 +2035,7 @@ static void exec_stmt(Exec *e, Stmt *st) {
                 gc(e);
                 return;
             }
-            if (!arr) rt(st->pos, "for-in needs an array");
+            if (!arr) rt(st->pos, "for (:) needs an array");
             int64_t n = arr->u.arr.nelems;
             for (int64_t i = 0; i < n && !e->flow; i++) {
                 if (i >= arr->u.arr.nelems) rt(st->pos, "index out of range");

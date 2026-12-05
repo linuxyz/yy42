@@ -1,5 +1,4 @@
 // 合并两个有序数组，结果写入 out（先清空 out）。
-import sys/io;
 
 fn clear(i32[] a) {
     while (a.len > 0) {
@@ -31,18 +30,18 @@ fn merge(const i32[] a, const i32[] b, i32[] out) {
 }
 
 fn print_arr(const i32[] a) {
-    io.out("[");
+    out("[");
     for (i32 i = 0; i < a.len; i += 1) {
         if (i != 0) {
-            io.out(" ");
+            out(" ");
         }
-        io.out(a[i]);
+        out(a[i]);
     }
-    io.out("]\n");
+    out("]\n");
 }
 
 i32[] a = [1, 3, 5];
 i32[] b = [2, 4, 6, 8];
-i32[] out;
-merge(a, b, out);
-print_arr(out);
+i32[] dst;
+merge(a, b, dst);
+print_arr(dst);

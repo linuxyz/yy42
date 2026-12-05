@@ -1,5 +1,4 @@
 // Dijkstra：非负权图，O(V^2) 抽最小。边用 struct Edge。
-import sys/io;
 
 struct Edge {
     i32 to;
@@ -46,14 +45,14 @@ fn dijkstra(const Edge[][] g, i32 src, i32[] dist) {
 }
 
 fn print_arr(const i32[] a) {
-    io.out("[");
+    out("[");
     for (i32 i = 0; i < a.len; i += 1) {
         if (i != 0) {
-            io.out(" ");
+            out(" ");
         }
-        io.out(a[i]);
+        out(a[i]);
     }
-    io.out("]\n");
+    out("]\n");
 }
 
 Edge[][] g;

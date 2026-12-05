@@ -1,5 +1,4 @@
 // Kadane：最大子段和。空数组不演示；允许全为负。
-import sys/io;
 
 fn kadane(const i32[] a) i32 {
     i32 best = a[0];
@@ -18,8 +17,8 @@ fn kadane(const i32[] a) i32 {
 }
 
 i32[] a = [-2, 1, -3, 4, -1, 2, 1, -5, 4];
-io.out(kadane(a));
-io.out("\n");
+out(kadane(a));
+out("\n");
 i32[] b = [-5, -1, -3];
-io.out(kadane(b));
-io.out("\n");
+out(kadane(b));
+out("\n");

@@ -1,5 +1,4 @@
 // BFS：无权图邻接表，顶点为 i32。打印从源点出发的访问顺序。
-import sys/io;
 
 fn bfs(const i32[][] g, i32 src, i32[] order) {
     while (order.len > 0) {
@@ -31,14 +30,14 @@ fn bfs(const i32[][] g, i32 src, i32[] order) {
 }
 
 fn print_arr(const i32[] a) {
-    io.out("[");
+    out("[");
     for (i32 i = 0; i < a.len; i += 1) {
         if (i != 0) {
-            io.out(" ");
+            out(" ");
         }
-        io.out(a[i]);
+        out(a[i]);
     }
-    io.out("]\n");
+    out("]\n");
 }
 
 // 0-1-2

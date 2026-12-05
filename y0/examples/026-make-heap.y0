@@ -1,5 +1,4 @@
 // make_heap：把数组建成最大堆（原地）。
-import sys/io;
 
 fn sift_down(i32[] a, i32 start, i32 end) {
     i32 root = start;
@@ -30,14 +29,14 @@ fn make_heap(i32[] a) {
 }
 
 fn print_arr(const i32[] a) {
-    io.out("[");
+    out("[");
     for (i32 i = 0; i < a.len; i += 1) {
         if (i != 0) {
-            io.out(" ");
+            out(" ");
         }
-        io.out(a[i]);
+        out(a[i]);
     }
-    io.out("]\n");
+    out("]\n");
 }
 
 i32[] a = [3, 1, 4, 1, 5, 9, 2, 6];

@@ -1,5 +1,4 @@
 // 0/1 背包：重量 weight[i]、价值 value[i]，容量 cap，返回最大价值。
-import sys/io;
 
 fn max2(i32 a, i32 b) i32 {
     if (a > b) {
@@ -28,5 +27,5 @@ fn knapsack(const i32[] weight, const i32[] value, i32 cap) i32 {
 
 i32[] weight = [2, 3, 4, 5];
 i32[] value = [3, 4, 5, 6];
-io.out(knapsack(weight, value, 5));
-io.out("\n");
+out(knapsack(weight, value, 5));
+out("\n");

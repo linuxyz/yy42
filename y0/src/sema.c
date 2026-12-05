@@ -644,6 +644,81 @@ static Symbol *find_var(Sema *s, const char *name) {
     return g;
 }
 
+static FnSymbol *io_in, *io_out_str, *io_out_i32, *io_err_str, *io_err_i32;
+
+static FnSymbol *mk_io(const char *name, Type *arg, Type *ret, int id) {
+    FnSymbol *f = ymalloc(sizeof *f);
+    memset(f, 0, sizeof *f);
+    f->name = name;
+    f->builtin = id;
+    f->is_export = 1;
+    f->result_written = 1;
+    f->seq = 0;
+    if (arg) {
+        f->nparams = 1;
+        f->nrequired = 1;
+        f->params = ymalloc(sizeof(Param));
+        memset(f->params, 0, sizeof(Param));
+        f->params[0].name = "s";
+        f->params[0].type = arg;
+    }
+    if (ret) {
+        f->nresults = 1;
+        f->results = ymalloc(sizeof(Type *));
+        f->results[0] = ret;
+    }
+    Type *t = type_new(NULL, TY_FN);
+    t->name = name;
+    t->nfn_params = f->nparams;
+    t->fn_params = ymalloc(sizeof(Type *));
+    if (f->nparams) {
+        t->fn_params[0] = arg;
+    }
+    t->nfn_results = f->nresults;
+    if (f->nresults) {
+        t->fn_results = ymalloc(sizeof(Type *));
+        t->fn_results[0] = ret;
+    }
+    f->as_type = t;
+    return f;
+}
+
+static void ensure_io_builtins(void) {
+    if (io_in) {
+        return;
+    }
+    io_in = mk_io("in", NULL, type_builtin(TY_STR), 1);
+    io_out_str = mk_io("out", type_builtin(TY_STR), NULL, 2);
+    io_out_i32 = mk_io("out", type_builtin(TY_I32), NULL, 3);
+    io_err_str = mk_io("err", type_builtin(TY_STR), NULL, 4);
+    io_err_i32 = mk_io("err", type_builtin(TY_I32), NULL, 5);
+}
+
+static int collect_io_builtins(const char *name, FnSymbol **out, int cap) {
+    ensure_io_builtins();
+    FnSymbol *all[5] = {io_in, io_out_str, io_out_i32, io_err_str, io_err_i32};
+    int n = 0;
+    for (int i = 0; i < 5; i++) {
+        if (same_name(all[i]->name, name) && n < cap) {
+            out[n++] = all[i];
+        }
+    }
+    return n;
+}
+
+static int hides_builtin(Sema *s, const char *name) {
+    if (find_var(s, name)) {
+        return 1;
+    }
+    for (int i = 0; i < s->mod->nsyms; i++) {
+        Symbol *sy = s->mod->syms[i];
+        if (same_name(sy->name, name) && sy->kind != SY_FN) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
 static int collect_fns(Sema *s, Module *mod, const char *name, int before_seq, FnSymbol *self_ok, FnSymbol **out, int cap) {
     int n = 0;
     for (int i = 0; i < mod->nfns; i++) {
@@ -1030,6 +1105,20 @@ static Type *check_expr(Sema *s, Expr *e, Type *expect) {
         }
         FnSymbol *fns[64];
         int nf = collect_fns(s, s->mod, nm, e->seq, s->fn, fns, 64);
+        if (nf == 0 && !hides_builtin(s, nm)) {
+            int method = 0;
+            if (s->fn && s->fn->is_method && s->in_type) {
+                for (int i = 0; i < s->in_type->nmethods; i++) {
+                    FnSymbol *m = s->in_type->methods[i];
+                    if (same_name(m->name, nm) && (m == s->fn || m->seq < e->seq)) {
+                        method = 1;
+                    }
+                }
+            }
+            if (!method) {
+                nf = collect_io_builtins(nm, fns, 64);
+            }
+        }
         if (nf == 1 && !expect) {
             e->fn = fns[0];
             e->type = fns[0]->as_type;
@@ -1532,6 +1621,9 @@ static Type *check_expr(Sema *s, Expr *e, Type *expect) {
                     }
                 }
             }
+            if (nc == 0 && !hides_builtin(s, nm)) {
+                nc = collect_io_builtins(nm, cands, 64);
+            }
         } else if (cal) {
             Type *ft = check_expr(s, cal, NULL);
             if (ft && ft->kind == TY_FN) {
@@ -1980,7 +2072,7 @@ static int check_stmt(Sema *s, Stmt *st, int *falls) {
             Type *it = check_expr(s, st->for_iter, NULL);
             Type *elem = NULL;
             if (!it || (it->kind != TY_ARRAY && it->kind != TY_STR)) {
-                err(s, st->pos, "for-in needs an array or a string");
+                err(s, st->pos, "for (:) needs an array or a string");
             } else if (it->kind == TY_STR) {
                 elem = type_builtin(TY_CHAR);
             } else if (it->is_rect || it->unsized_rect) {
@@ -1994,7 +2086,7 @@ static int check_stmt(Sema *s, Stmt *st, int *falls) {
                 if (s->fn && elem && ty && !type_eq(ty, elem)) {
                     int ch[8], nch = 0;
                     if (!can_pass(s, elem, ty, ch, &nch)) {
-                        err(s, st->pos, "for-in variable type does not match the element");
+                        err(s, st->pos, "for (:) variable type does not match the element");
                     }
                 }
                 if (s->fn) {
@@ -2425,17 +2517,45 @@ static void check_type_bodies(Sema *s, Stmt *st) {
     s->in_type = prev;
 }
 
-static char *join_src(const char *dir, const char *rel) {
-    size_t nd = strlen(dir);
-    size_t nr = strlen(rel);
-    char *s = ymalloc(nd + 1 + nr + 4);
-    memcpy(s, dir, nd);
-    size_t i = nd;
-    if (nd && dir[nd - 1] != '/') s[i++] = '/';
-    memcpy(s + i, rel, nr);
-    i += nr;
-    memcpy(s + i, ".y0", 4);
+static int file_exists(const char *p);
+
+static char *with_suffix(const char *raw, const char *suf) {
+    size_t L = strlen(raw);
+    size_t ns = strlen(suf);
+    char *s = ymalloc(L + ns + 1);
+    memcpy(s, raw, L);
+    memcpy(s + L, suf, ns + 1);
     return s;
+}
+
+/* One search directory: both suffixes is a compile error; one match is that file. */
+static char *pick_module_file(Sema *s, SrcPos pos, const char *dir, const char *rel, int *ambiguous) {
+    char *raw = path_join(dir, rel);
+    char *y0 = with_suffix(raw, ".y0");
+    char *y1 = with_suffix(raw, ".y1");
+    yfree(raw);
+    int e0 = file_exists(y0);
+    int e1 = file_exists(y1);
+    if (e0 && e1) {
+        err(s, pos, "both '%s' and '%s' exist", y0, y1);
+        yfree(y0);
+        yfree(y1);
+        if (ambiguous) {
+            *ambiguous = 1;
+        }
+        return NULL;
+    }
+    if (e0) {
+        yfree(y1);
+        return y0;
+    }
+    if (e1) {
+        yfree(y0);
+        return y1;
+    }
+    yfree(y0);
+    yfree(y1);
+    return NULL;
 }
 
 static int file_exists(const char *p) {
@@ -2450,29 +2570,7 @@ static char *find_syslib(void) {
     if (env && env[0]) {
         return ystrndup(env, strlen(env));
     }
-    char *exe = exe_path();
-    const char *cands[3];
-    char *dir = exe ? path_dirname(exe) : NULL;
-    char *parent = dir ? path_dirname(dir) : NULL;
-    cands[0] = dir;
-    cands[1] = parent;
-    cands[2] = ".";
-    for (int i = 0; i < 3; i++) {
-        if (!cands[i]) continue;
-        char *probe = join_src(cands[i], "sys/io");
-        int ok = file_exists(probe);
-        yfree(probe);
-        if (ok) {
-            char *r = ystrndup(cands[i], strlen(cands[i]));
-            yfree(parent);
-            yfree(dir);
-            yfree(exe);
-            return r;
-        }
-    }
-    yfree(parent);
-    yfree(dir);
-    yfree(exe);
+    /* Temporary: the spec does not say where the system library lives. */
     return ystrndup(".", 1);
 }
 
@@ -2505,17 +2603,18 @@ static Module *load_path(Prog *pg, const char *abs, int is_system, SrcPos pos) {
         }
         return exist;
     }
-    size_t n = 0;
-    char *src = read_file_bin(abs, &n);
-    if (!src) {
+    size_t nraw = 0;
+    char *raw = read_file_bin(abs, &nraw);
+    if (!raw) {
         fprintf(stderr, "error: cannot read %s\n", abs);
         pg->nerror++;
         return NULL;
     }
-    if (n >= 3 && (unsigned char)src[0] == 0xEF && (unsigned char)src[1] == 0xBB && (unsigned char)src[2] == 0xBF) {
-        fprintf(stderr, "%s:1:1: error: byte order mark is not allowed\n", abs);
+    size_t n = 0;
+    char *src = source_decode(abs, raw, nraw, &n);
+    yfree(raw);
+    if (!src) {
         pg->nerror++;
-        yfree(src);
         return NULL;
     }
     Module *m = ymalloc(sizeof *m);
@@ -2523,10 +2622,16 @@ static Module *load_path(Prog *pg, const char *abs, int is_system, SrcPos pos) {
     m->path = ystrndup(abs, strlen(abs));
     m->abs_path = ystrndup(abs, strlen(abs));
     m->is_system = is_system;
+    m->is_y1 = 0;
     {
         char *base = last_seg(abs);
         size_t L = strlen(base);
-        if (L > 3 && strcmp(base + L - 3, ".y0") == 0) L -= 3;
+        if (L > 3 && (strcmp(base + L - 3, ".y0") == 0 || strcmp(base + L - 3, ".y1") == 0)) {
+            if (strcmp(base + L - 3, ".y1") == 0) {
+                m->is_y1 = 1;
+            }
+            L -= 3;
+        }
         m->name = ystrndup(base, L);
         yfree(base);
     }
@@ -2548,45 +2653,41 @@ static Module *load_path(Prog *pg, const char *abs, int is_system, SrcPos pos) {
     return m;
 }
 
+static char *abs_file(const char *p) {
+    char *abs = path_abs(p);
+    if (!abs && file_exists(p)) {
+        abs = ystrndup(p, strlen(p));
+    }
+    return abs;
+}
+
 static void bind_import(Sema *s, Stmt *st) {
     const char *path = st->imp_path ? st->imp_path : "";
     int is_sys = 0;
-    char *abs = NULL;
+    int ambiguous = 0;
+    char *hit = NULL;
     if (st->imp_rel || (path[0] == '.' && path[1] == '/')) {
         char *dir = path_dirname(s->mod->abs_path ? s->mod->abs_path : ".");
-        char *full = join_src(dir, path[0] == '.' && path[1] == '/' ? path + 2 : path);
-        /* path may already include ./ or ../ */
-        yfree(full);
-        char *raw = path_join(dir, path);
-        size_t L = strlen(raw);
-        char *srcpath = ymalloc(L + 4);
-        memcpy(srcpath, raw, L);
-        memcpy(srcpath + L, ".y0", 4);
-        abs = path_abs(srcpath);
-        if (!abs && file_exists(srcpath)) abs = ystrndup(srcpath, strlen(srcpath));
-        yfree(srcpath);
-        yfree(raw);
+        hit = pick_module_file(s, st->pos, dir, path, &ambiguous);
         yfree(dir);
         is_sys = 0;
     } else {
-        char *sys = join_src(s->pg->syslib ? s->pg->syslib : ".", path);
-        if (file_exists(sys)) {
-            abs = path_abs(sys);
-            if (!abs) abs = ystrndup(sys, strlen(sys));
+        const char *root = s->pg->syslib ? s->pg->syslib : ".";
+        hit = pick_module_file(s, st->pos, root, path, &ambiguous);
+        if (hit) {
             is_sys = 1;
-        }
-        yfree(sys);
-        if (!abs) {
+        } else if (!ambiguous) {
             char *dir = path_dirname(s->mod->abs_path ? s->mod->abs_path : ".");
-            char *loc = join_src(dir, path);
-            if (file_exists(loc)) {
-                abs = path_abs(loc);
-                if (!abs) abs = ystrndup(loc, strlen(loc));
-            }
-            yfree(loc);
+            hit = pick_module_file(s, st->pos, dir, path, &ambiguous);
             yfree(dir);
         }
     }
+    if (ambiguous) {
+        yfree(hit);
+        return;
+    }
+    char *abs = hit ? abs_file(hit) : NULL;
+    yfree(hit);
     if (!abs) {
         err(s, st->pos, "cannot find module '%s'", path);
         return;
@@ -2600,7 +2701,7 @@ static void bind_import(Sema *s, Stmt *st) {
     if (!bind) {
         owned = last_seg(path);
         bind = owned;
-        if (!is_ident_text(bind) || strcmp(bind, "in") == 0) {
+        if (!is_ident_text(bind)) {
             err(s, st->pos, "import path needs 'as' because '%s' is not an identifier", bind);
         }
     }
@@ -2613,27 +2714,6 @@ static void bind_import(Sema *s, Stmt *st) {
     sy->mod_ref = m;
     sy->is_export = 0;
     st->sym = sy;
-}
-
-static void link_builtin(Sema *s, FnSymbol *f) {
-    int id = 0;
-    if (!f->name) f->name = "";
-    if (strcmp(f->name, "in") == 0 && f->nparams == 0 && f->nresults == 1 && f->results[0] && f->results[0]->kind == TY_STR) {
-        id = 1;
-    } else if (strcmp(f->name, "out") == 0 && f->nparams == 1 && f->nresults == 0 && f->params[0].type && f->params[0].type->kind == TY_STR) {
-        id = 2;
-    } else if (strcmp(f->name, "out") == 0 && f->nparams == 1 && f->nresults == 0 && f->params[0].type && f->params[0].type->kind == TY_I32) {
-        id = 3;
-    } else if (strcmp(f->name, "err") == 0 && f->nparams == 1 && f->nresults == 0 && f->params[0].type && f->params[0].type->kind == TY_STR) {
-        id = 4;
-    } else if (strcmp(f->name, "err") == 0 && f->nparams == 1 && f->nresults == 0 && f->params[0].type && f->params[0].type->kind == TY_I32) {
-        id = 5;
-    }
-    if (!id) {
-        err(s, f->pos, "unimplemented system builtin '%s'", f->name);
-        return;
-    }
-    f->builtin = id;
 }
 
 static void sema_module(Sema *s, Module *m) {
@@ -2663,16 +2743,16 @@ static void sema_module(Sema *s, Module *m) {
         } else if (st->kind == ST_FN) {
             build_fn(s, st, NULL, 0);
         } else if (st->kind == ST_EXTERN) {
-            if (!m->is_system) {
-                err(s, st->pos, "extern in an ordinary module is not implemented (C ABI is outside y0 v0.0.1)");
+            if (!m->is_y1) {
+                err(s, st->pos, "extern is only allowed in a .y1 file");
+            } else if (!m->is_system) {
+                err(s, st->pos, "C ABI extern is not implemented");
             }
             for (int k = 0; k < st->nbody; k++) {
                 Stmt *fn = st->body[k];
                 FnSymbol *f = build_fn(s, fn, NULL, 1);
-                if (m->is_system && f) {
-                    int is_io = m->abs_path && strstr(m->abs_path, "sys/io.y0") != NULL;
-                    if (is_io) link_builtin(s, f);
-                    else err(s, fn->pos, "unimplemented system builtin");
+                if (m->is_y1 && m->is_system && f) {
+                    err(s, fn->pos, "unimplemented system builtin");
                 }
             }
         } else if (st->kind == ST_VAR) {

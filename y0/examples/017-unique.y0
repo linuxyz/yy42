@@ -1,5 +1,4 @@
 // 去掉相邻重复（调用前应已排序）。返回新长度，多余尾部 pop 掉。
-import sys/io;
 
 fn unique(i32[] a) i32 {
     if (a.len == 0) {
@@ -19,18 +18,18 @@ fn unique(i32[] a) i32 {
 }
 
 fn print_arr(const i32[] a) {
-    io.out("[");
+    out("[");
     for (i32 i = 0; i < a.len; i += 1) {
         if (i != 0) {
-            io.out(" ");
+            out(" ");
         }
-        io.out(a[i]);
+        out(a[i]);
     }
-    io.out("]\n");
+    out("]\n");
 }
 
 i32[] a = [1, 1, 2, 2, 2, 3, 3, 4];
 i32 n = unique(a);
-io.out(n);
-io.out("\n");
+out(n);
+out("\n");
 print_arr(a);

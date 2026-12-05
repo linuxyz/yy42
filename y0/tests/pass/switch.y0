@@ -1,11 +1,10 @@
-import sys/io
 i32 k = 2
 switch (k) {
 case 1:
-    io.out("a")
+    out("a")
 case 2:
-    io.out("b")
+    out("b")
 default:
-    io.out("c")
+    out("c")
 }
-io.out("\n")
+out("\n")

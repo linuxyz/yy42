@@ -1,5 +1,4 @@
 // 有序对称差写入 out。
-import sys/io;
 
 fn clear(i32[] a) {
     while (a.len > 0) {
@@ -34,18 +33,18 @@ fn set_symmetric_difference(const i32[] a, const i32[] b, i32[] out) {
 }
 
 fn print_arr(const i32[] a) {
-    io.out("[");
+    out("[");
     for (i32 i = 0; i < a.len; i += 1) {
         if (i != 0) {
-            io.out(" ");
+            out(" ");
         }
-        io.out(a[i]);
+        out(a[i]);
     }
-    io.out("]\n");
+    out("]\n");
 }
 
 i32[] a = [1, 2, 3, 4];
 i32[] b = [3, 4, 5, 6];
-i32[] out;
-set_symmetric_difference(a, b, out);
-print_arr(out);
+i32[] dst;
+set_symmetric_difference(a, b, dst);
+print_arr(dst);

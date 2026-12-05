@@ -1,5 +1,4 @@
 // 冒泡排序：原地升序。
-import sys/io;
 
 fn bubble_sort(i32[] a) {
     i32 n = a.len;
@@ -13,14 +12,14 @@ fn bubble_sort(i32[] a) {
 }
 
 fn print_arr(const i32[] a) {
-    io.out("[");
+    out("[");
     for (i32 i = 0; i < a.len; i += 1) {
         if (i != 0) {
-            io.out(" ");
+            out(" ");
         }
-        io.out(a[i]);
+        out(a[i]);
     }
-    io.out("]\n");
+    out("]\n");
 }
 
 i32[] a = [5, 1, 4, 2, 8];

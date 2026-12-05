@@ -1,5 +1,4 @@
 // LIS 长度：最长严格上升子序列（耐心排序 / tails）。
-import sys/io;
 
 fn lower_bound(const i32[] a, i32 x) i32 {
     i32 lo = 0;
@@ -30,5 +29,5 @@ fn lis_len(const i32[] a) i32 {
 }
 
 i32[] a = [10, 9, 2, 5, 3, 7, 101, 18];
-io.out(lis_len(a));
-io.out("\n");
+out(lis_len(a));
+out("\n");

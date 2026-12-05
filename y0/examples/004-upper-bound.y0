@@ -1,5 +1,4 @@
 // upper_bound：第一个 > x 的位置；若都 <= x 则返回 a.len。
-import sys/io;
 
 fn upper_bound(const i32[] a, i32 x) i32 {
     i32 lo = 0;
@@ -16,7 +15,7 @@ fn upper_bound(const i32[] a, i32 x) i32 {
 }
 
 i32[] a = [1, 3, 3, 5, 7, 9];
-io.out(upper_bound(a, 3));
-io.out("\n");
-io.out(upper_bound(a, 9));
-io.out("\n");
+out(upper_bound(a, 3));
+out("\n");
+out(upper_bound(a, 9));
+out("\n");

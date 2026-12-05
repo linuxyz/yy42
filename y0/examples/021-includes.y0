@@ -1,5 +1,4 @@
 // includes：有序 a 是否覆盖有序 b 的全部元素（多重集意义下）。
-import sys/io;
 
 fn includes(const i32[] a, const i32[] b) bool {
     i32 i = 0;
@@ -20,7 +19,7 @@ fn includes(const i32[] a, const i32[] b) bool {
 i32[] a = [1, 2, 3, 4, 5, 6];
 i32[] b = [2, 4, 6];
 i32[] c = [2, 4, 7];
-io.out(i32(includes(a, b)));
-io.out("\n");
-io.out(i32(includes(a, c)));
-io.out("\n");
+out(i32(includes(a, b)));
+out("\n");
+out(i32(includes(a, c)));
+out("\n");

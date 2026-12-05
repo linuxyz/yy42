@@ -1,12 +1,11 @@
-import sys/io
 
 struct A {
     i32 n
 }
 
 fn hello(A a) {
-    io.out(a.n)
-    io.out("\n")
+    out(a.n)
+    out("\n")
 }
 
 struct B {

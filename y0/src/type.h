@@ -347,6 +347,7 @@ struct Module {
     const char *path;
     const char *abs_path;
     bool is_system;
+    bool is_y1;
     bool loading;
     bool sema_started;
     bool sema_done;
