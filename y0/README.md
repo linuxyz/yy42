@@ -42,7 +42,7 @@ Enough of y0 to run straightforward scripts:
 - `sys/io`: `in`, `out(str)`, `out(i32)`, `err(str)`, `err(i32)`
 - explicit `str` to `u8[]` and `u8[]` to `str` (UTF-8)
 
-Algorithm examples live in `examples-y0/` and are part of `make -C y0 test`.
+Algorithm examples live in `y0/examples/` and are part of `make -C y0 test`.
 
 Integer results that do not fit, division by zero, out-of-range indexes, `pop` of an empty array, and use of a `nil` class stop with a runtime error.
 

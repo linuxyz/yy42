@@ -65,7 +65,7 @@ run_fail() {
     rm -f "$base.stdout" "$base.stderr"
 }
 
-for f in y0/tests/pass/*.yy examples-y0/*.yy; do
+for f in y0/tests/pass/*.yy y0/examples/*.yy; do
     run_pass "$f"
 done
 for f in y0/tests/fail/*.yy; do
