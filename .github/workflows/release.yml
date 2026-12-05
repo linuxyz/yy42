@@ -1,0 +1,40 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  release:
+    types: [published]
+
+permissions:
+  contents: write
+
+jobs:
+  packages:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install the win32 cross compiler
+        run: sudo apt-get update && sudo apt-get install -y gcc-mingw-w64-i686
+      - name: Build Linux amd64
+        run: make -C y0
+      - name: Build Windows win32
+        run: make -C y0 win32
+      - name: Stage release assets
+        run: |
+          mkdir -p dist
+          cp y0/yy0 dist/yy0
+          cp y0/yy0.exe dist/yy0.exe
+      - name: Upload to the GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="${GITHUB_REF_NAME}"
+          if [ "${{ github.event_name }}" = "release" ]; then
+            tag="${{ github.event.release.tag_name }}"
+          fi
+          if ! gh release view "$tag" >/dev/null 2>&1; then
+            gh release create "$tag" --title "$tag" --notes "y0 interpreter ${tag}"
+          fi
+          gh release upload "$tag" dist/yy0 dist/yy0.exe --clobber

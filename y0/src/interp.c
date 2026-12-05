@@ -557,6 +557,68 @@ static Val convert_to(Exec *e, Val v, Type *to, const int *chain, int nchain, Sr
         s.u.obj = make_str_units(e, u, n);
         return s;
     }
+    if (v.type->kind == TY_STR && to->kind == TY_ARRAY && to->dynamic && to->elem && to->elem->kind == TY_U8) {
+        char *bytes = NULL;
+        size_t nb = 0;
+        if (!v.u.obj || u16_to_utf8(v.u.obj->u.str.u, v.u.obj->u.str.n, &bytes, &nb) != 0) {
+            rt(pos, "string is not valid Unicode");
+        }
+        if (nb > 2147483647u) {
+            yfree(bytes);
+            rt(pos, "string is too long");
+        }
+        Obj *o = make_array(e, to->elem, 1, NULL, 1, 0);
+        if (nb > 0) {
+            o->u.arr.elems = ymalloc(nb * sizeof(Val));
+            o->u.arr.nelems = (int64_t)nb;
+            o->u.arr.dims[0] = (int32_t)nb;
+            for (size_t i = 0; i < nb; i++) {
+                Val b = vnil();
+                b.type = to->elem;
+                if (!intv_from_u64(&b.u.i, (unsigned char)bytes[i], 8, false)) {
+                    yfree(bytes);
+                    rt(pos, "byte out of range");
+                }
+                o->u.arr.elems[i] = b;
+            }
+        }
+        yfree(bytes);
+        val_drop(v);
+        Val out = vnil();
+        out.type = to;
+        out.u.obj = o;
+        return out;
+    }
+    if (to->kind == TY_STR && v.type->kind == TY_ARRAY && v.type->dynamic && v.type->elem &&
+        v.type->elem->kind == TY_U8 && v.u.obj) {
+        int64_t n = v.u.obj->u.arr.nelems;
+        if (n < 0 || n > 2147483647LL) {
+            rt(pos, "array is too long");
+        }
+        char *bytes = ymalloc((size_t)n + 1);
+        for (int64_t i = 0; i < n; i++) {
+            uint64_t u = 0;
+            if (!intv_to_u64(&v.u.obj->u.arr.elems[i].u.i, &u) || u > 255) {
+                yfree(bytes);
+                rt(pos, "byte out of range");
+            }
+            bytes[i] = (char)u;
+        }
+        bytes[n] = 0;
+        uint16_t *units = NULL;
+        int32_t un = 0;
+        if (utf8_to_u16(bytes, (size_t)n, &units, &un) != 0) {
+            yfree(bytes);
+            rt(pos, "bytes are not valid UTF-8");
+        }
+        yfree(bytes);
+        Val out = vnil();
+        out.type = to;
+        out.u.obj = make_str_units(e, units, un);
+        yfree(units);
+        val_drop(v);
+        return out;
+    }
     if (v.type->kind == TY_ARRAY && to->kind == TY_ARRAY && type_eq(v.type->elem, to->elem)) {
         if (to->unsized_rect || to->dynamic || to->runtime_shape || v.type->dynamic || v.type->runtime_shape) {
             v.type = to;

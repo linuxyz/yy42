@@ -32,7 +32,10 @@ run_pass() {
         cat "$base.stderr"
         fail=1
     fi
-    if [ -f "$base.out" ] && ! cmp -s "$base.out" "$base.actual"; then
+    if [ ! -f "$base.out" ]; then
+        echo "FAIL $src missing expected output $base.out"
+        fail=1
+    elif ! cmp -s "$base.out" "$base.actual"; then
         echo "FAIL $src stdout"
         diff -u "$base.out" "$base.actual" || true
         fail=1
@@ -62,7 +65,7 @@ run_fail() {
     rm -f "$base.stdout" "$base.stderr"
 }
 
-for f in y0/tests/pass/*.yy; do
+for f in y0/tests/pass/*.yy examples-y0/*.yy; do
     run_pass "$f"
 done
 for f in y0/tests/fail/*.yy; do

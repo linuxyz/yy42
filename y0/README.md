@@ -40,6 +40,9 @@ Enough of y0 to run straightforward scripts:
 - `sizeof` for the types the spec allows
 - script arguments `$n` and `$#` (no `$*`)
 - `sys/io`: `in`, `out(str)`, `out(i32)`, `err(str)`, `err(i32)`
+- explicit `str` to `u8[]` and `u8[]` to `str` (UTF-8)
+
+Algorithm examples live in `examples-y0/` and are part of `make -C y0 test`.
 
 Integer results that do not fit, division by zero, out-of-range indexes, `pop` of an empty array, and use of a `nil` class stop with a runtime error.
 
@@ -61,3 +64,18 @@ These are not language rules. They are isolated so the interpreter can run while
 - y2 and y4
 
 Empty-character conversions that the spec marks as not yet specified do not produce a value. If one is evaluated, the program stops.
+
+## Continuous integration and releases
+
+`.github/workflows/ci.yml` runs on every push and on every pull request. It builds the interpreter on Linux amd64, then runs `make -C y0 test` and `make -C y0 san`.
+
+`.github/workflows/release.yml` runs when a tag matching `v*` is pushed, and when a GitHub Release is published. It builds Linux amd64 `yy0` and Windows win32 `yy0.exe`, then uploads those two files as assets of the GitHub Release for that tag.
+
+To publish a version:
+
+```sh
+git tag v0.0.1
+git push origin v0.0.1
+```
+
+If the tag has no release yet, the workflow creates one and attaches `yy0` and `yy0.exe`. Publishing a release from an existing `v*` tag runs the same build and uploads the same two assets.
