@@ -1,0 +1,8 @@
+# line start
+  # indented
+i32 x = 1; # after a semicolon
+i32 y = (1) # after a parenthesis
+out(x)
+out(" ")
+out(y)
+out("\n")

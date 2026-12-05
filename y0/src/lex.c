@@ -552,6 +552,17 @@ int lex_source(const char *file, const char *src, size_t n, Arena *ar, Diag *dia
             push_tok(&L, t);
             continue;
         }
+        if (c == '#') {
+            /* $# is consumed in lex_dollar before this. A # after a word character is not a comment. */
+            int prev = L.i > 0 ? (int)L.s[L.i - 1] : -1;
+            if (prev < 0 || !is_ident_cont(prev)) {
+                getc_l(&L);
+                while (peekc(&L) >= 0 && peekc(&L) != '\n' && peekc(&L) != '\r') {
+                    getc_l(&L);
+                }
+                continue;
+            }
+        }
         if (c == '/' && peeki(&L, 1) == '/') {
             getc_l(&L);
             getc_l(&L);
