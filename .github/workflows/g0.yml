@@ -1,0 +1,190 @@
+name: C11 g0
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  PYTHONUTF8: "1"
+  PYTHONUNBUFFERED: "1"
+
+jobs:
+  build-and-test:
+    name: ${{ matrix.platform.name }} / ${{ matrix.linkage }}
+    runs-on: ${{ matrix.platform.runner }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        platform:
+          - name: Windows x64
+            runner: windows-2022
+            artifact: windows-x64
+            cc: C:/yy42-ci/msys64/ucrt64/bin/gcc.exe
+            generator: MinGW Makefiles
+            suffix: .exe
+          - name: Linux x64
+            runner: ubuntu-24.04
+            artifact: linux-x64
+            cc: gcc
+            generator: Unix Makefiles
+            suffix: ""
+        linkage: [static, shared]
+    defaults:
+      run:
+        shell: pwsh
+
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+
+      - name: Install Linux dependencies
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes --no-install-recommends build-essential cmake libffi-dev
+
+      - name: Install Windows UCRT64 toolchain
+        if: runner.os == 'Windows'
+        uses: msys2/setup-msys2@v2
+        with:
+          msystem: UCRT64
+          location: C:\yy42-ci
+          update: true
+          install: >-
+            mingw-w64-ucrt-x86_64-gcc
+            mingw-w64-ucrt-x86_64-make
+            mingw-w64-ucrt-x86_64-libffi
+
+      - name: Configure native Windows tools
+        if: runner.os == 'Windows'
+        run: |
+          'C:/yy42-ci/msys64/ucrt64/bin' | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+          'CMAKE_PREFIX_PATH=C:/yy42-ci/msys64/ucrt64' | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+
+      - name: Create report directory
+        run: New-Item -ItemType Directory -Force build/reports | Out-Null
+
+      - name: Check generated runtime interfaces
+        run: python tools/generate_runtime_api.py --check
+
+      # Static jobs exercise the default Python build, including fallback FFI headers.
+      # The build itself tests both static and shared standalone runtime clients.
+      - name: Build with Python
+        if: matrix.linkage == 'static'
+        run: >-
+          python tools/build.py --cc "${{ matrix.platform.cc }}"
+          --build-dir build/g0 --ffi-headers bundled --jobs 2
+
+      - name: Test language and algorithm examples
+        if: matrix.linkage == 'static'
+        run: python tools/test.py --report build/reports/conformance.json
+
+      - name: Test Y0 and Y1 corner cases
+        if: matrix.linkage == 'static'
+        run: python tools/test_corners.py --jobs 2 --report build/reports/corners.json
+
+      - name: Test wide integers against Python
+        if: matrix.linkage == 'static'
+        run: python tools/test_integer.py
+
+      - name: Test persistent REPL
+        if: matrix.linkage == 'static'
+        run: python tools/test_repl.py
+
+      - name: Test process interfaces
+        if: matrix.linkage == 'static'
+        run: python tools/test_process.py
+
+      - name: Test source encodings
+        if: matrix.linkage == 'static'
+        run: python tools/test_source_encoding.py
+
+      - name: Check generated builtin artifacts
+        if: matrix.linkage == 'static'
+        run: python tools/sync_builtins.py build/g0/y1-g0${{ matrix.platform.suffix }} --check
+
+      # Shared jobs exercise the alternative build system and system FFI headers.
+      - name: Configure CMake with shared runtime
+        if: matrix.linkage == 'shared'
+        run: >-
+          cmake -S . -B build/cmake -G "${{ matrix.platform.generator }}"
+          -DCMAKE_C_COMPILER=${{ matrix.platform.cc }}
+          -DCMAKE_BUILD_TYPE=Release -DY1_RUNTIME_LINKAGE=shared
+
+      - name: Build with CMake
+        if: matrix.linkage == 'shared'
+        run: cmake --build build/cmake --parallel 2
+
+      - name: Run all CTest suites
+        if: matrix.linkage == 'shared'
+        run: >-
+          ctest --test-dir build/cmake --output-on-failure --parallel 2
+          --output-junit "${{ github.workspace }}/build/reports/ctest.xml"
+
+      - name: Verify generated sources are committed
+        run: git diff --exit-code
+
+      - name: Include Windows compiler runtime dependencies
+        if: runner.os == 'Windows' && success()
+        env:
+          OUTPUT_DIR: ${{ matrix.linkage == 'static' && 'build/g0' || 'build/cmake/g0' }}
+        run: |
+          foreach ($dll in @('libffi-8.dll', 'libgcc_s_seh-1.dll', 'libwinpthread-1.dll')) {
+            $source = Join-Path 'C:/yy42-ci/msys64/ucrt64/bin' $dll
+            if (Test-Path -LiteralPath $source) {
+              Copy-Item -LiteralPath $source -Destination $env:OUTPUT_DIR
+            }
+          }
+
+      - name: Archive Linux outputs with executable permissions
+        if: runner.os == 'Linux' && success()
+        shell: bash
+        env:
+          OUTPUT_DIR: ${{ matrix.linkage == 'static' && 'build/g0' || 'build/cmake/g0' }}
+        run: >-
+          tar --exclude='*.o' --exclude='runtime-tests'
+          -czf build/y1-g0-linux-x64-${{ matrix.linkage }}.tar.gz
+          -C "$OUTPUT_DIR" .
+
+      - name: Upload reports and build outputs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: y1-g0-${{ matrix.platform.artifact }}-${{ matrix.linkage }}
+          retention-days: 14
+          if-no-files-found: warn
+          path: |
+            build/reports/
+            build/y1-g0-linux-x64-*.tar.gz
+            build/g0/y1-g0*
+            build/g0/*.dll
+            build/g0/*.so
+            build/g0/*.a
+            build/g0/lib/
+            build/g0/include/
+            build/g0/generation.json
+            build/g0/compile-settings.json
+            build/cmake/g0/
+            build/cmake/*.a
+            build/cmake/Testing/Temporary/
+            build/cmake/CMakeFiles/CMakeConfigureLog.yaml
+            g0/include/y1_runtime.h
+            g0/include/y1_std.h
+            g0/include/y1_math.def
+            g0/include/y1_core_api.inc
+            g0/include/y1_std_api.inc

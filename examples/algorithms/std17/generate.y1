@@ -1,0 +1,7 @@
+// coding: utf-8
+// generate
+i32 next_value;
+fn next() i32{next_value+=1;return next_value;}
+fn generate(i32[] a,fn() i32 gen){for(i32 i=0;i<a.len;i+=1){a[i]=gen();}}
+i32[*] a=[0,0,0];generate(a,next);assert(a==[1,2,3]);
+out("ok\n");

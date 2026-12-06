@@ -1,0 +1,5 @@
+// coding: utf-8
+// sample
+fn sample(const i32[] a,i32 n) i32[*]{assert(n>=0);i32[*] r;i32 remaining=n;for(i32 i=0;i<a.len && remaining>0;i+=1){if(rand(f64(a.len-i))<f64(remaining)){r.append(a[i]);remaining-=1;}}return r;}
+srand(u64(7));i32[*] a=[1,2,3,4,5];i32[*] r=sample(a,3);assert(r.len==3 && r[0]<r[1] && r[1]<r[2]);
+out("ok\n");

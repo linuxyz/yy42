@@ -1,0 +1,14 @@
+// coding: utf-8
+// test: {}
+fn identity(const str value) str { return value; }
+assert(identity(")") == ")");
+assert(identity("]") == "]");
+assert(identity("}") == "}");
+assert(identity("fn") == "fn");
+str[*] data = ["]", ")", "(", ","];
+assert(data.len == 4);
+fn delimiters() str { return ("(" + ")" + ","); }
+assert(delimiters() == "(),");
+"return";
+"if";
+out("ok\n");

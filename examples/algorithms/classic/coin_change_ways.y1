@@ -1,0 +1,6 @@
+// coding: utf-8
+// coin_change_ways
+fn zeros(i32 n) i32[*] { i32[*] a; for(i32 i=0;i<n;i+=1){a.append(0);} return a; }
+fn coin_change_ways(const i32[] coins,i32 amount) i32{i32[*] dp=zeros(amount+1);dp[0]=1;for(i32 c:coins){for(i32 i=c;i<=amount;i+=1){dp[i]+=dp[i-c];}}return dp[amount];}
+i32[*] c=[1,2,5];assert(coin_change_ways(c,5)==4);
+out("ok\n");

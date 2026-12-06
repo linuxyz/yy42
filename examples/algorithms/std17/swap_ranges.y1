@@ -1,0 +1,5 @@
+// coding: utf-8
+// swap_ranges
+fn swap_ranges(i32[] a,i32[] b){assert(a.len==b.len);for(i32 i=0;i<a.len;i+=1){i32 x=a[i];a[i]=b[i];b[i]=x;}}
+i32[*] a=[1,2];i32[*] b=[3,4];swap_ranges(a,b);assert(a==[3,4] && b==[1,2]);
+out("ok\n");

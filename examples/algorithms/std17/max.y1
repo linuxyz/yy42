@@ -1,0 +1,5 @@
+// coding: utf-8
+// max
+fn max(i32 a,i32 b) i32{return a<b?b:a;}
+assert(max(3,-2)==3);
+out("ok\n");

@@ -1,0 +1,5 @@
+// coding: utf-8
+// inclusive_scan
+fn inclusive_scan(const i32[] a) i32[*]{i32[*] r;i32 total;for(i32 x:a){total+=x;r.append(total);}return r;}
+i32[*] a=[1,2,3];assert(inclusive_scan(a)==[1,3,6]);
+out("ok\n");

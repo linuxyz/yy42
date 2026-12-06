@@ -1,0 +1,4 @@
+﻿// coding: utf-8
+// test: {"phase": "run"}
+str text=R"(中😀)"; assert(length(text)==2);
+out("ok\n");

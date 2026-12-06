@@ -1,0 +1,5 @@
+// coding: utf-8
+// test: {"phase": "run"}
+fn snapshot(const i32[] a)i32[*]{i32[*] copy=a;copy[0]=9;return copy;}
+i32[*] a=[1,2];i32[*] b=snapshot(a);assert(a==[1,2] && b==[9,2]);
+out("ok\n");

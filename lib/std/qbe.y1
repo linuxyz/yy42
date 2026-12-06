@@ -1,0 +1,27 @@
+// coding: utf-8
+import ./fs as files;
+import sys/process;
+
+fn emit_assembly(const str il, const str output, const str qbe, const str target) (i32, str, str) {
+    str source = output + ".ssa";
+    files.write_text(source, il);
+    str[*] arguments = [qbe, "-t", target];
+    i32 status;
+    str standard;
+    str diagnostic;
+    status, standard, diagnostic = process.run(arguments, il);
+    if (status == 0) { files.write_text(output, standard); }
+    return status, standard, diagnostic;
+}
+
+fn build_native(const str il, const str output, const str qbe, const str cc, const str target) (i32, str, str) {
+    str assembly = output + ".s";
+    i32 status;
+    str standard;
+    str diagnostic;
+    status, standard, diagnostic = emit_assembly(il, assembly, qbe, target);
+    if (status != 0) { return status, standard, diagnostic; }
+    str[*] arguments = [cc, assembly, "-o", output];
+    status, standard, diagnostic = process.run(arguments);
+    return status, standard, diagnostic;
+}

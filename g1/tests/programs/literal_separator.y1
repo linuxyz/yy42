@@ -1,0 +1,3 @@
+// coding: utf-8
+// test: {"error": "invalid numeric separator", "g0_error": "invalid numeric separator"}
+i32 value=1__0;

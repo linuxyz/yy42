@@ -1,0 +1,5 @@
+// coding: utf-8
+// minmax
+fn minmax(i32 a,i32 b) (i32,i32){if(b<a){return b,a;}return a,b;}
+i32 lo;i32 hi;lo,hi=minmax(7,2);assert(lo==2 && hi==7);
+out("ok\n");

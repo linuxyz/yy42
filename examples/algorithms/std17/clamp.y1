@@ -1,0 +1,5 @@
+// coding: utf-8
+// clamp
+fn clamp(i32 value,i32 lo,i32 hi) i32{assert(lo<=hi);return value<lo?lo:(hi<value?hi:value);}
+assert(clamp(-1,0,9)==0);assert(clamp(3,0,9)==3);assert(clamp(12,0,9)==9);
+out("ok\n");

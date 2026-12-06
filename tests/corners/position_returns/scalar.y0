@@ -1,0 +1,3 @@
+// coding: utf-8
+// test: {"phase": "run"}
+i32 value=1;fn slot()i32&{return value;}slot()=3;slot()+=2;assert(value==5);i32 copy=slot();copy=9;assert(value==5);out("ok\n");

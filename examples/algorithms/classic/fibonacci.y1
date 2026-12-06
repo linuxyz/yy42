@@ -1,0 +1,5 @@
+// coding: utf-8
+// fibonacci
+fn fibonacci(i32 n) i64{i64 a;i64 b=1;for(i32 i=0;i<n;i+=1){i64 next=a+b;a=b;b=next;}return a;}
+assert(fibonacci(0)==i64(0));assert(fibonacci(20)==i64(6765));
+out("ok\n");

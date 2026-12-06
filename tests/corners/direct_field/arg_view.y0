@@ -1,0 +1,3 @@
+// coding: utf-8
+// test: {"phase": "run", "stdout": "2"}
+struct Numbers{i32[*] values;};Numbers numbers=Numbers{values:[1,2]};fn count(const i32[] x)i32{return x.len;}out(count(numbers));

@@ -1,0 +1,3 @@
+// coding: utf-8
+// test: {"phase": "compile", "levels": ["y0"]}
+u64 size=sizeof(i32);

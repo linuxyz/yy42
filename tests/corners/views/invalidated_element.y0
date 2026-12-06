@@ -1,0 +1,5 @@
+// coding: utf-8
+// test: {"phase": "runtime"}
+struct Item{i32 value;};
+fn f(Item item,Item[*] owner){owner.pop();owner.append(Item{value:2});out("before\n");item.value=9;}
+Item[*] a=[Item{value:1}];f(a[0],a);

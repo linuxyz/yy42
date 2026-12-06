@@ -1,0 +1,6 @@
+// coding: utf-8
+// topological_sort
+fn zeros(i32 n) i32[*] { i32[*] a; for(i32 i=0;i<n;i+=1){a.append(0);} return a; }
+fn topological_sort(const i32[,] g) i32[*]{i32 n=g[].len;i32[*] indegree=zeros(n);for(i32 u=0;u<n;u+=1){for(i32 v=0;v<n;v+=1){if(g[u,v]!=0){indegree[v]+=1;}}}i32[*] queue;for(i32 i=0;i<n;i+=1){if(indegree[i]==0){queue.append(i);}}i32 head;while(head<queue.len){i32 node=queue[head];head+=1;for(i32 next=0;next<n;next+=1){if(g[node,next]!=0){indegree[next]-=1;if(indegree[next]==0){queue.append(next);}}}}assert(queue.len==n);return queue;}
+i32[4,4] g=[[0,1,1,0],[0,0,0,1],[0,0,0,1],[0,0,0,0]];assert(topological_sort(g)==[0,1,2,3]);
+out("ok\n");

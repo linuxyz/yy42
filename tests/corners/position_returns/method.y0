@@ -1,0 +1,3 @@
+// coding: utf-8
+// test: {"phase": "run"}
+class Box{i32 value;fn slot()i32&{return this.value;}};Box object=new Box();object.slot()=9;assert(object.value==9);out("ok\n");

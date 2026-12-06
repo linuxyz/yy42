@@ -1,0 +1,6 @@
+// coding: utf-8
+// find_if: Iterator result -> index; end -> array.len.
+fn positive(i32 x) bool { return x>0; }
+fn find_if(const i32[] a,fn(i32) bool pred) i32 {for(i32 i=0;i<a.len;i+=1){if(pred(a[i])){return i;}}return a.len;}
+i32[*] a=[-2,1,0,3]; assert(find_if(a,positive)==1);
+out("ok\n");

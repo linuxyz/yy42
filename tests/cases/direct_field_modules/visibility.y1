@@ -1,0 +1,8 @@
+// coding: utf-8
+// test: {}
+import ./defs;
+fn pick(i32 value) i32 { return value; }
+assert(pick(defs.make()) == 2);
+assert(defs.inside() == 1);
+assert(1 + defs.make() == 3);
+out("ok\n");

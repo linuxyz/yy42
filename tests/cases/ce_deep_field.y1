@@ -1,0 +1,3 @@
+// coding: utf-8
+// test: {"phase": "compile", "error": "no matching overload"}
+struct A{}; struct B{A a;}; struct C{B b;}; fn f(A a){} C c; f(c);

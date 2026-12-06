@@ -1,0 +1,7 @@
+// coding: utf-8
+// test: {"phase": "run"}
+fn sum(const i32[] a) i32 {i32 total;for(i32 x:a){total+=x;}return total;}
+fn forward(const i32[] a) i32 {return sum(a);}
+i32[3] fixed=[1,2,3]; i32[*] vary=[4,5];
+assert(forward(fixed)==6 && forward(vary)==9);
+out("ok\n");

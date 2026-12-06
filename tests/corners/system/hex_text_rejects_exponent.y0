@@ -1,0 +1,3 @@
+// coding: utf-8
+// test: {"phase": "runtime"}
+out("before\n");hex("1p0");

@@ -1,0 +1,5 @@
+// coding: utf-8
+// swap: Scalar parameters are values: replacement pair is explicitly returned.
+fn swap(i32 a,i32 b) (i32,i32){return b,a;}
+i32 a=1;i32 b=2;a,b=swap(a,b);assert(a==2 && b==1);
+out("ok\n");

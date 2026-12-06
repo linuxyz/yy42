@@ -1,0 +1,7 @@
+// coding: utf-8
+// kmp
+fn zeros(i32 n) i32[*] { i32[*] a; for(i32 i=0;i<n;i+=1){a.append(0);} return a; }
+fn chars(str s) char[*]{char[*] a;for(char c:s){a.append(c);}return a;}
+fn kmp(str text,str pattern) i32{char[*] t=chars(text);char[*] p=chars(pattern);if(p.len==0){return 0;}i32[*] prefix=zeros(p.len);i32 j;for(i32 i=1;i<p.len;i+=1){while(j>0 && p[i]!=p[j]){j=prefix[j-1];}if(p[i]==p[j]){j+=1;}prefix[i]=j;}j=0;for(i32 k=0;k<t.len;k+=1){while(j>0 && t[k]!=p[j]){j=prefix[j-1];}if(t[k]==p[j]){j+=1;}if(j==p.len){return k-j+1;}}return -1;}
+assert(kmp("ababcabcabababd","ababd")==10);assert(kmp("你好世界","世界")==2);assert(kmp("abc","z")==-1);
+out("ok\n");

@@ -1,0 +1,3 @@
+// coding: utf-8
+// test: {"error": "overflow"}
+i8 result=abs(i8(-128));

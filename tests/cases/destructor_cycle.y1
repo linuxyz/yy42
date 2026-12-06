@@ -1,0 +1,5 @@
+// coding: utf-8
+// test: {}
+i32 calls;
+class Node{Node next;~Node(){calls+=1;}};
+Node n=new();n.next=n;n=nil;for(i32 i=0;i<300;i+=1){i32 scratch=i;}assert(calls==1);out("ok\n");

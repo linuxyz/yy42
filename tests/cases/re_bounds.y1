@@ -1,0 +1,3 @@
+// coding: utf-8
+// test: {"error": "out of bounds"}
+i32[*] a=[1]; out(a[1]);

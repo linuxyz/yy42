@@ -1,0 +1,1298 @@
+[
+  {
+    "module": "",
+    "name": "in",
+    "signature": "fn in() (str, bool);",
+    "effects": 11,
+    "id": "global_in",
+    "runtime_symbol": "y1_io_in",
+    "runtime_adapter": "INPUT"
+  },
+  {
+    "module": "",
+    "name": "out",
+    "signature": "fn out(const str value);",
+    "effects": 9,
+    "id": "global_out_str",
+    "runtime_symbol": "y1_io_out",
+    "runtime_adapter": "OUTPUT"
+  },
+  {
+    "module": "",
+    "name": "out",
+    "signature": "fn out(i32 value);",
+    "effects": 9,
+    "id": "global_out_i32",
+    "runtime_symbol": "y1_io_out_i32",
+    "runtime_adapter": "OUTPUT_I"
+  },
+  {
+    "module": "",
+    "name": "err",
+    "signature": "fn err(const str value);",
+    "effects": 9,
+    "id": "global_err_str",
+    "runtime_symbol": "y1_io_err",
+    "runtime_adapter": "OUTPUT"
+  },
+  {
+    "module": "",
+    "name": "err",
+    "signature": "fn err(i32 value);",
+    "effects": 9,
+    "id": "global_err_i32",
+    "runtime_symbol": "y1_io_err_i32",
+    "runtime_adapter": "OUTPUT_I"
+  },
+  {
+    "module": "",
+    "name": "assert",
+    "signature": "fn assert(bool condition);",
+    "effects": 1,
+    "id": "global_assert_bool",
+    "runtime_symbol": "y1_assert",
+    "runtime_adapter": "ASSERT0"
+  },
+  {
+    "module": "",
+    "name": "assert",
+    "signature": "fn assert(bool condition, const str message);",
+    "effects": 1,
+    "id": "global_assert_bool_str",
+    "runtime_symbol": "y1_assert",
+    "runtime_adapter": "ASSERT1"
+  },
+  {
+    "module": "",
+    "name": "join",
+    "signature": "fn join(const str separator, const str[] pieces) str;",
+    "effects": 3,
+    "id": "global_join_str_str_view",
+    "runtime_symbol": "y1_str_join",
+    "runtime_adapter": "JOIN"
+  },
+  {
+    "module": "",
+    "name": "length",
+    "signature": "fn length(const str text) i32;",
+    "effects": 1,
+    "id": "global_length_str",
+    "runtime_symbol": "y1_str_length",
+    "runtime_adapter": "LENGTH"
+  },
+  {
+    "module": "",
+    "name": "lc",
+    "signature": "fn lc(const str text) str;",
+    "effects": 3,
+    "id": "global_lc_str",
+    "runtime_symbol": "y1_str_lc",
+    "runtime_adapter": "STR1"
+  },
+  {
+    "module": "",
+    "name": "uc",
+    "signature": "fn uc(const str text) str;",
+    "effects": 3,
+    "id": "global_uc_str",
+    "runtime_symbol": "y1_str_uc",
+    "runtime_adapter": "STR1"
+  },
+  {
+    "module": "",
+    "name": "fc",
+    "signature": "fn fc(const str text) str;",
+    "effects": 3,
+    "id": "global_fc_str",
+    "runtime_symbol": "y1_str_fc",
+    "runtime_adapter": "STR1"
+  },
+  {
+    "module": "",
+    "name": "lcfirst",
+    "signature": "fn lcfirst(const str text) str;",
+    "effects": 3,
+    "id": "global_lcfirst_str",
+    "runtime_symbol": "y1_str_lcfirst",
+    "runtime_adapter": "STR1"
+  },
+  {
+    "module": "",
+    "name": "ucfirst",
+    "signature": "fn ucfirst(const str text) str;",
+    "effects": 3,
+    "id": "global_ucfirst_str",
+    "runtime_symbol": "y1_str_ucfirst",
+    "runtime_adapter": "STR1"
+  },
+  {
+    "module": "",
+    "name": "reverse",
+    "signature": "fn reverse(const str text) str;",
+    "effects": 3,
+    "id": "global_reverse_str",
+    "runtime_symbol": "y1_str_reverse",
+    "runtime_adapter": "STR1"
+  },
+  {
+    "module": "",
+    "name": "chr",
+    "signature": "fn chr(u32 value) char;",
+    "effects": 1,
+    "id": "global_chr_u32",
+    "runtime_symbol": "y1_chr",
+    "runtime_adapter": "CHR"
+  },
+  {
+    "module": "",
+    "name": "chr",
+    "signature": "fn chr(i64 value) char;",
+    "effects": 1,
+    "id": "global_chr_i64",
+    "runtime_symbol": "y1_chr",
+    "runtime_adapter": "CHR"
+  },
+  {
+    "module": "",
+    "name": "ord",
+    "signature": "fn ord(char value) u32;",
+    "effects": 1,
+    "id": "global_ord_char",
+    "runtime_symbol": "y1_ord_char",
+    "runtime_adapter": "ORDCHAR"
+  },
+  {
+    "module": "",
+    "name": "ord",
+    "signature": "fn ord(const str value) u32;",
+    "effects": 1,
+    "id": "global_ord_str",
+    "runtime_symbol": "y1_ord_str",
+    "runtime_adapter": "ORDSTR"
+  },
+  {
+    "module": "",
+    "name": "substr",
+    "signature": "fn substr(const str text, i32 offset) str;",
+    "effects": 3,
+    "id": "global_substr_str_i32",
+    "runtime_symbol": "y1_str_substr",
+    "runtime_adapter": "SUBSTR2"
+  },
+  {
+    "module": "",
+    "name": "substr",
+    "signature": "fn substr(const str text, i32 offset, i32 count) str;",
+    "effects": 3,
+    "id": "global_substr_str_i32_i32",
+    "runtime_symbol": "y1_str_substr",
+    "runtime_adapter": "SUBSTR3"
+  },
+  {
+    "module": "",
+    "name": "index",
+    "signature": "fn index(const str text, const str needle) i32;",
+    "effects": 1,
+    "id": "global_index_str_str",
+    "runtime_symbol": "y1_str_index",
+    "runtime_adapter": "FIND2"
+  },
+  {
+    "module": "",
+    "name": "index",
+    "signature": "fn index(const str text, const str needle, i32 start) i32;",
+    "effects": 1,
+    "id": "global_index_str_str_i32",
+    "runtime_symbol": "y1_str_index",
+    "runtime_adapter": "FIND3"
+  },
+  {
+    "module": "",
+    "name": "rindex",
+    "signature": "fn rindex(const str text, const str needle) i32;",
+    "effects": 1,
+    "id": "global_rindex_str_str",
+    "runtime_symbol": "y1_str_rindex",
+    "runtime_adapter": "FIND2"
+  },
+  {
+    "module": "",
+    "name": "rindex",
+    "signature": "fn rindex(const str text, const str needle, i32 start) i32;",
+    "effects": 1,
+    "id": "global_rindex_str_str_i32",
+    "runtime_symbol": "y1_str_rindex",
+    "runtime_adapter": "FIND3"
+  },
+  {
+    "module": "",
+    "name": "chop",
+    "signature": "fn chop(str text) char;",
+    "effects": 7,
+    "id": "global_chop_str",
+    "runtime_symbol": "y1_str_chop",
+    "runtime_adapter": "CHOP"
+  },
+  {
+    "module": "",
+    "name": "chomp",
+    "signature": "fn chomp(str text) i32;",
+    "effects": 7,
+    "id": "global_chomp_str",
+    "runtime_symbol": "y1_str_chomp",
+    "runtime_adapter": "CHOMP"
+  },
+  {
+    "module": "",
+    "name": "sprintf",
+    "signature": "fn sprintf(const str format, i64 value) str;",
+    "effects": 3,
+    "id": "global_sprintf_str_i64",
+    "runtime_symbol": "y1_sprintf_i64",
+    "runtime_adapter": "FMT_I"
+  },
+  {
+    "module": "",
+    "name": "sprintf",
+    "signature": "fn sprintf(const str format, f64 value) str;",
+    "effects": 3,
+    "id": "global_sprintf_str_f64",
+    "runtime_symbol": "y1_sprintf_f64",
+    "runtime_adapter": "FMT_F"
+  },
+  {
+    "module": "",
+    "name": "sprintf",
+    "signature": "fn sprintf(const str format, const str value) str;",
+    "effects": 3,
+    "id": "global_sprintf_str_str",
+    "runtime_symbol": "y1_sprintf_str",
+    "runtime_adapter": "FMT_S"
+  },
+  {
+    "module": "",
+    "name": "sprintf",
+    "signature": "fn sprintf(const str format, char value) str;",
+    "effects": 3,
+    "id": "global_sprintf_str_char",
+    "runtime_symbol": "y1_sprintf_char",
+    "runtime_adapter": "FMT_C"
+  },
+  {
+    "module": "",
+    "name": "hex",
+    "signature": "fn hex(const str text) u64;",
+    "effects": 1,
+    "id": "global_hex_str",
+    "runtime_symbol": "y1_hex",
+    "runtime_adapter": "PUINT"
+  },
+  {
+    "module": "",
+    "name": "oct",
+    "signature": "fn oct(const str text) u64;",
+    "effects": 1,
+    "id": "global_oct_str",
+    "runtime_symbol": "y1_oct",
+    "runtime_adapter": "PUINT"
+  },
+  {
+    "module": "",
+    "name": "sin",
+    "signature": "fn sin(f64 arg0) f64;",
+    "effects": 1,
+    "id": "global_sin_f64",
+    "runtime_symbol": "y1_math_sin",
+    "runtime_adapter": "MATH1"
+  },
+  {
+    "module": "",
+    "name": "cos",
+    "signature": "fn cos(f64 arg0) f64;",
+    "effects": 1,
+    "id": "global_cos_f64",
+    "runtime_symbol": "y1_math_cos",
+    "runtime_adapter": "MATH1"
+  },
+  {
+    "module": "",
+    "name": "sqrt",
+    "signature": "fn sqrt(f64 arg0) f64;",
+    "effects": 1,
+    "id": "global_sqrt_f64",
+    "runtime_symbol": "y1_math_sqrt",
+    "runtime_adapter": "MATH1"
+  },
+  {
+    "module": "",
+    "name": "exp",
+    "signature": "fn exp(f64 arg0) f64;",
+    "effects": 1,
+    "id": "global_exp_f64",
+    "runtime_symbol": "y1_math_exp",
+    "runtime_adapter": "MATH1"
+  },
+  {
+    "module": "",
+    "name": "log",
+    "signature": "fn log(f64 arg0) f64;",
+    "effects": 1,
+    "id": "global_log_f64",
+    "runtime_symbol": "y1_math_log",
+    "runtime_adapter": "MATH1"
+  },
+  {
+    "module": "",
+    "name": "floor",
+    "signature": "fn floor(f64 arg0) f64;",
+    "effects": 1,
+    "id": "global_floor_f64",
+    "runtime_symbol": "y1_math_floor",
+    "runtime_adapter": "MATH1"
+  },
+  {
+    "module": "",
+    "name": "ceil",
+    "signature": "fn ceil(f64 arg0) f64;",
+    "effects": 1,
+    "id": "global_ceil_f64",
+    "runtime_symbol": "y1_math_ceil",
+    "runtime_adapter": "MATH1"
+  },
+  {
+    "module": "",
+    "name": "atan2",
+    "signature": "fn atan2(f64 arg0, f64 arg1) f64;",
+    "effects": 1,
+    "id": "global_atan2_f64_f64",
+    "runtime_symbol": "y1_math_atan2",
+    "runtime_adapter": "MATH2"
+  },
+  {
+    "module": "",
+    "name": "int",
+    "signature": "fn int(f64 value) i64;",
+    "effects": 1,
+    "id": "global_int_f64",
+    "runtime_symbol": "y1_f64_to_i64",
+    "runtime_adapter": "FCAST"
+  },
+  {
+    "module": "",
+    "name": "int",
+    "signature": "fn int(const str text) i64;",
+    "effects": 1,
+    "id": "global_int_str",
+    "runtime_symbol": "y1_str_to_i64",
+    "runtime_adapter": "PINT"
+  },
+  {
+    "module": "",
+    "name": "abs",
+    "signature": "fn abs(i8 value) i8;",
+    "effects": 1,
+    "id": "global_abs_i8",
+    "runtime_symbol": "y1_int_abs",
+    "runtime_adapter": "IABS"
+  },
+  {
+    "module": "",
+    "name": "int",
+    "signature": "fn int(i8 value) i64;",
+    "effects": 1,
+    "id": "global_int_i8",
+    "runtime_symbol": "y1_int_to_i64",
+    "runtime_adapter": "ICAST"
+  },
+  {
+    "module": "",
+    "name": "abs",
+    "signature": "fn abs(i16 value) i16;",
+    "effects": 1,
+    "id": "global_abs_i16",
+    "runtime_symbol": "y1_int_abs",
+    "runtime_adapter": "IABS"
+  },
+  {
+    "module": "",
+    "name": "int",
+    "signature": "fn int(i16 value) i64;",
+    "effects": 1,
+    "id": "global_int_i16",
+    "runtime_symbol": "y1_int_to_i64",
+    "runtime_adapter": "ICAST"
+  },
+  {
+    "module": "",
+    "name": "abs",
+    "signature": "fn abs(i32 value) i32;",
+    "effects": 1,
+    "id": "global_abs_i32",
+    "runtime_symbol": "y1_int_abs",
+    "runtime_adapter": "IABS"
+  },
+  {
+    "module": "",
+    "name": "int",
+    "signature": "fn int(i32 value) i64;",
+    "effects": 1,
+    "id": "global_int_i32",
+    "runtime_symbol": "y1_int_to_i64",
+    "runtime_adapter": "ICAST"
+  },
+  {
+    "module": "",
+    "name": "abs",
+    "signature": "fn abs(i64 value) i64;",
+    "effects": 1,
+    "id": "global_abs_i64",
+    "runtime_symbol": "y1_int_abs",
+    "runtime_adapter": "IABS"
+  },
+  {
+    "module": "",
+    "name": "int",
+    "signature": "fn int(i64 value) i64;",
+    "effects": 1,
+    "id": "global_int_i64",
+    "runtime_symbol": "y1_int_to_i64",
+    "runtime_adapter": "ICAST"
+  },
+  {
+    "module": "",
+    "name": "abs",
+    "signature": "fn abs(i128 value) i128;",
+    "effects": 1,
+    "id": "global_abs_i128",
+    "runtime_symbol": "y1_int_abs",
+    "runtime_adapter": "IABS"
+  },
+  {
+    "module": "",
+    "name": "int",
+    "signature": "fn int(i128 value) i64;",
+    "effects": 1,
+    "id": "global_int_i128",
+    "runtime_symbol": "y1_int_to_i64",
+    "runtime_adapter": "ICAST"
+  },
+  {
+    "module": "",
+    "name": "abs",
+    "signature": "fn abs(i256 value) i256;",
+    "effects": 1,
+    "id": "global_abs_i256",
+    "runtime_symbol": "y1_int_abs",
+    "runtime_adapter": "IABS"
+  },
+  {
+    "module": "",
+    "name": "int",
+    "signature": "fn int(i256 value) i64;",
+    "effects": 1,
+    "id": "global_int_i256",
+    "runtime_symbol": "y1_int_to_i64",
+    "runtime_adapter": "ICAST"
+  },
+  {
+    "module": "",
+    "name": "abs",
+    "signature": "fn abs(u8 value) u8;",
+    "effects": 1,
+    "id": "global_abs_u8",
+    "runtime_symbol": "y1_int_abs",
+    "runtime_adapter": "IABS"
+  },
+  {
+    "module": "",
+    "name": "int",
+    "signature": "fn int(u8 value) i64;",
+    "effects": 1,
+    "id": "global_int_u8",
+    "runtime_symbol": "y1_int_to_i64",
+    "runtime_adapter": "ICAST"
+  },
+  {
+    "module": "",
+    "name": "abs",
+    "signature": "fn abs(u16 value) u16;",
+    "effects": 1,
+    "id": "global_abs_u16",
+    "runtime_symbol": "y1_int_abs",
+    "runtime_adapter": "IABS"
+  },
+  {
+    "module": "",
+    "name": "int",
+    "signature": "fn int(u16 value) i64;",
+    "effects": 1,
+    "id": "global_int_u16",
+    "runtime_symbol": "y1_int_to_i64",
+    "runtime_adapter": "ICAST"
+  },
+  {
+    "module": "",
+    "name": "abs",
+    "signature": "fn abs(u32 value) u32;",
+    "effects": 1,
+    "id": "global_abs_u32",
+    "runtime_symbol": "y1_int_abs",
+    "runtime_adapter": "IABS"
+  },
+  {
+    "module": "",
+    "name": "int",
+    "signature": "fn int(u32 value) i64;",
+    "effects": 1,
+    "id": "global_int_u32",
+    "runtime_symbol": "y1_int_to_i64",
+    "runtime_adapter": "ICAST"
+  },
+  {
+    "module": "",
+    "name": "abs",
+    "signature": "fn abs(u64 value) u64;",
+    "effects": 1,
+    "id": "global_abs_u64",
+    "runtime_symbol": "y1_int_abs",
+    "runtime_adapter": "IABS"
+  },
+  {
+    "module": "",
+    "name": "int",
+    "signature": "fn int(u64 value) i64;",
+    "effects": 1,
+    "id": "global_int_u64",
+    "runtime_symbol": "y1_int_to_i64",
+    "runtime_adapter": "ICAST"
+  },
+  {
+    "module": "",
+    "name": "abs",
+    "signature": "fn abs(u128 value) u128;",
+    "effects": 1,
+    "id": "global_abs_u128",
+    "runtime_symbol": "y1_int_abs",
+    "runtime_adapter": "IABS"
+  },
+  {
+    "module": "",
+    "name": "int",
+    "signature": "fn int(u128 value) i64;",
+    "effects": 1,
+    "id": "global_int_u128",
+    "runtime_symbol": "y1_int_to_i64",
+    "runtime_adapter": "ICAST"
+  },
+  {
+    "module": "",
+    "name": "abs",
+    "signature": "fn abs(u256 value) u256;",
+    "effects": 1,
+    "id": "global_abs_u256",
+    "runtime_symbol": "y1_int_abs",
+    "runtime_adapter": "IABS"
+  },
+  {
+    "module": "",
+    "name": "int",
+    "signature": "fn int(u256 value) i64;",
+    "effects": 1,
+    "id": "global_int_u256",
+    "runtime_symbol": "y1_int_to_i64",
+    "runtime_adapter": "ICAST"
+  },
+  {
+    "module": "",
+    "name": "abs",
+    "signature": "fn abs(f32 value) f32;",
+    "effects": 1,
+    "id": "global_abs_f32",
+    "runtime_symbol": "y1_math_abs",
+    "runtime_adapter": "FABS"
+  },
+  {
+    "module": "",
+    "name": "abs",
+    "signature": "fn abs(f64 value) f64;",
+    "effects": 1,
+    "id": "global_abs_f64",
+    "runtime_symbol": "y1_math_abs",
+    "runtime_adapter": "FABS"
+  },
+  {
+    "module": "",
+    "name": "rand",
+    "signature": "fn rand() f64;",
+    "effects": 65,
+    "id": "global_rand",
+    "runtime_symbol": "y1_rand",
+    "runtime_adapter": "RAND0"
+  },
+  {
+    "module": "",
+    "name": "rand",
+    "signature": "fn rand(f64 upper) f64;",
+    "effects": 65,
+    "id": "global_rand_f64",
+    "runtime_symbol": "y1_rand",
+    "runtime_adapter": "RAND1"
+  },
+  {
+    "module": "",
+    "name": "srand",
+    "signature": "fn srand(u64 seed);",
+    "effects": 65,
+    "id": "global_srand_u64",
+    "runtime_symbol": "y1_srand",
+    "runtime_adapter": "SEED"
+  },
+  {
+    "module": "sys/fs",
+    "name": "absolute",
+    "signature": "fn absolute(const str arg0) str;",
+    "effects": 19,
+    "id": "sys_fs_absolute_str",
+    "runtime_symbol": "y1_fs_absolute",
+    "runtime_adapter": "FS_STR"
+  },
+  {
+    "module": "sys/fs",
+    "name": "canonical",
+    "signature": "fn canonical(const str arg0) str;",
+    "effects": 19,
+    "id": "sys_fs_canonical_str",
+    "runtime_symbol": "y1_fs_canonical",
+    "runtime_adapter": "FS_STR"
+  },
+  {
+    "module": "sys/fs",
+    "name": "join",
+    "signature": "fn join(const str arg0, const str arg1) str;",
+    "effects": 19,
+    "id": "sys_fs_join_str_str",
+    "runtime_symbol": "y1_fs_join",
+    "runtime_adapter": "FS_STR2"
+  },
+  {
+    "module": "sys/fs",
+    "name": "parent",
+    "signature": "fn parent(const str arg0) str;",
+    "effects": 19,
+    "id": "sys_fs_parent_str",
+    "runtime_symbol": "y1_fs_parent",
+    "runtime_adapter": "FS_STR"
+  },
+  {
+    "module": "sys/fs",
+    "name": "filename",
+    "signature": "fn filename(const str arg0) str;",
+    "effects": 19,
+    "id": "sys_fs_filename_str",
+    "runtime_symbol": "y1_fs_filename",
+    "runtime_adapter": "FS_STR"
+  },
+  {
+    "module": "sys/fs",
+    "name": "extension",
+    "signature": "fn extension(const str arg0) str;",
+    "effects": 19,
+    "id": "sys_fs_extension_str",
+    "runtime_symbol": "y1_fs_extension",
+    "runtime_adapter": "FS_STR"
+  },
+  {
+    "module": "sys/fs",
+    "name": "is_absolute",
+    "signature": "fn is_absolute(const str arg0) bool;",
+    "effects": 17,
+    "id": "sys_fs_is_absolute_str",
+    "runtime_symbol": "y1_fs_is_absolute",
+    "runtime_adapter": "FS_BOOL"
+  },
+  {
+    "module": "sys/fs",
+    "name": "open",
+    "signature": "fn open(const str path, const str mode) class;",
+    "effects": 23,
+    "id": "sys_fs_open_str_str",
+    "runtime_symbol": "y1_file_open",
+    "runtime_adapter": "OPEN"
+  },
+  {
+    "module": "sys/fs",
+    "name": "close",
+    "signature": "fn close(class handle) bool;",
+    "effects": 17,
+    "id": "sys_fs_close_class",
+    "runtime_symbol": "y1_file_close",
+    "runtime_adapter": "CLOSE"
+  },
+  {
+    "module": "sys/fs",
+    "name": "read",
+    "signature": "fn read(class handle, i32 count) u8[*];",
+    "effects": 19,
+    "id": "sys_fs_read_class_i32",
+    "runtime_symbol": "y1_file_read",
+    "runtime_adapter": "READ"
+  },
+  {
+    "module": "sys/fs",
+    "name": "sysread",
+    "signature": "fn sysread(class handle, i32 count) u8[*];",
+    "effects": 19,
+    "id": "sys_fs_sysread_class_i32",
+    "runtime_symbol": "y1_file_read",
+    "runtime_adapter": "READ"
+  },
+  {
+    "module": "sys/fs",
+    "name": "write",
+    "signature": "fn write(class handle, const u8[] bytes) i32;",
+    "effects": 17,
+    "id": "sys_fs_write_class_u8_view",
+    "runtime_symbol": "y1_file_write",
+    "runtime_adapter": "WRITE"
+  },
+  {
+    "module": "sys/fs",
+    "name": "syswrite",
+    "signature": "fn syswrite(class handle, const u8[] bytes) i32;",
+    "effects": 17,
+    "id": "sys_fs_syswrite_class_u8_view",
+    "runtime_symbol": "y1_file_write",
+    "runtime_adapter": "WRITE"
+  },
+  {
+    "module": "sys/fs",
+    "name": "print",
+    "signature": "fn print(class handle, const str text);",
+    "effects": 17,
+    "id": "sys_fs_print_class_str",
+    "runtime_symbol": "y1_file_write",
+    "runtime_adapter": "PRINT"
+  },
+  {
+    "module": "sys/fs",
+    "name": "readline",
+    "signature": "fn readline(class handle) (str, bool);",
+    "effects": 19,
+    "id": "sys_fs_readline_class",
+    "runtime_symbol": "y1_file_line",
+    "runtime_adapter": "LINE"
+  },
+  {
+    "module": "sys/fs",
+    "name": "getc",
+    "signature": "fn getc(class handle) (str, bool);",
+    "effects": 19,
+    "id": "sys_fs_getc_class",
+    "runtime_symbol": "y1_file_line",
+    "runtime_adapter": "SCALAR"
+  },
+  {
+    "module": "sys/fs",
+    "name": "seek",
+    "signature": "fn seek(class handle, i64 offset, i32 origin) bool;",
+    "effects": 17,
+    "id": "sys_fs_seek_class_i64_i32",
+    "runtime_symbol": "y1_file_seek",
+    "runtime_adapter": "SEEK"
+  },
+  {
+    "module": "sys/fs",
+    "name": "sysseek",
+    "signature": "fn sysseek(class handle, i64 offset, i32 origin) bool;",
+    "effects": 17,
+    "id": "sys_fs_sysseek_class_i64_i32",
+    "runtime_symbol": "y1_file_seek",
+    "runtime_adapter": "SEEK"
+  },
+  {
+    "module": "sys/fs",
+    "name": "tell",
+    "signature": "fn tell(class handle) i64;",
+    "effects": 17,
+    "id": "sys_fs_tell_class",
+    "runtime_symbol": "y1_file_tell",
+    "runtime_adapter": "TELL"
+  },
+  {
+    "module": "sys/fs",
+    "name": "eof",
+    "signature": "fn eof(class handle) bool;",
+    "effects": 17,
+    "id": "sys_fs_eof_class",
+    "runtime_symbol": "y1_file_eof",
+    "runtime_adapter": "FILEBOOL"
+  },
+  {
+    "module": "sys/fs",
+    "name": "flush",
+    "signature": "fn flush(class handle) bool;",
+    "effects": 17,
+    "id": "sys_fs_flush_class",
+    "runtime_symbol": "y1_file_flush",
+    "runtime_adapter": "FILEBOOL"
+  },
+  {
+    "module": "sys/fs",
+    "name": "fileno",
+    "signature": "fn fileno(class handle) i32;",
+    "effects": 17,
+    "id": "sys_fs_fileno_class",
+    "runtime_symbol": "y1_file_fileno",
+    "runtime_adapter": "FILENO"
+  },
+  {
+    "module": "sys/fs",
+    "name": "binmode",
+    "signature": "fn binmode(class handle) bool;",
+    "effects": 17,
+    "id": "sys_fs_binmode_class",
+    "runtime_symbol": "y1_file_binmode",
+    "runtime_adapter": "FILEBOOL"
+  },
+  {
+    "module": "sys/fs",
+    "name": "opendir",
+    "signature": "fn opendir(const str path) class;",
+    "effects": 23,
+    "id": "sys_fs_opendir_str",
+    "runtime_symbol": "y1_dir_open",
+    "runtime_adapter": "DIR_OPEN"
+  },
+  {
+    "module": "sys/fs",
+    "name": "closedir",
+    "signature": "fn closedir(class handle) bool;",
+    "effects": 17,
+    "id": "sys_fs_closedir_class",
+    "runtime_symbol": "y1_dir_close",
+    "runtime_adapter": "DIR_CLOSE"
+  },
+  {
+    "module": "sys/fs",
+    "name": "readdir",
+    "signature": "fn readdir(class handle) (str, bool);",
+    "effects": 19,
+    "id": "sys_fs_readdir_class",
+    "runtime_symbol": "y1_dir_read",
+    "runtime_adapter": "DIR_READ"
+  },
+  {
+    "module": "sys/fs",
+    "name": "rewinddir",
+    "signature": "fn rewinddir(class handle);",
+    "effects": 17,
+    "id": "sys_fs_rewinddir_class",
+    "runtime_symbol": "y1_dir_rewind",
+    "runtime_adapter": "DIR_REWIND"
+  },
+  {
+    "module": "sys/fs",
+    "name": "seekdir",
+    "signature": "fn seekdir(class handle, i32 position);",
+    "effects": 17,
+    "id": "sys_fs_seekdir_class_i32",
+    "runtime_symbol": "y1_dir_seek",
+    "runtime_adapter": "DIR_SEEK"
+  },
+  {
+    "module": "sys/fs",
+    "name": "telldir",
+    "signature": "fn telldir(class handle) i32;",
+    "effects": 17,
+    "id": "sys_fs_telldir_class",
+    "runtime_symbol": "y1_dir_tell",
+    "runtime_adapter": "DIR_TELL"
+  },
+  {
+    "module": "sys/fs",
+    "name": "stat",
+    "signature": "fn stat(const str path) (bool, i64, bool, bool);",
+    "effects": 17,
+    "id": "sys_fs_stat_str",
+    "runtime_symbol": "y1_fs_stat",
+    "runtime_adapter": "FS_STAT"
+  },
+  {
+    "module": "sys/fs",
+    "name": "lstat",
+    "signature": "fn lstat(const str path) (bool, i64, bool, bool);",
+    "effects": 17,
+    "id": "sys_fs_lstat_str",
+    "runtime_symbol": "y1_fs_lstat",
+    "runtime_adapter": "FS_STAT"
+  },
+  {
+    "module": "sys/fs",
+    "name": "exists",
+    "signature": "fn exists(const str path) bool;",
+    "effects": 17,
+    "id": "sys_fs_exists_str",
+    "runtime_symbol": "y1_fs_exists",
+    "runtime_adapter": "FS_BOOL"
+  },
+  {
+    "module": "sys/fs",
+    "name": "isfile",
+    "signature": "fn isfile(const str path) bool;",
+    "effects": 17,
+    "id": "sys_fs_isfile_str",
+    "runtime_symbol": "y1_fs_isfile",
+    "runtime_adapter": "FS_BOOL"
+  },
+  {
+    "module": "sys/fs",
+    "name": "isdir",
+    "signature": "fn isdir(const str path) bool;",
+    "effects": 17,
+    "id": "sys_fs_isdir_str",
+    "runtime_symbol": "y1_fs_isdir",
+    "runtime_adapter": "FS_BOOL"
+  },
+  {
+    "module": "sys/fs",
+    "name": "mkdir",
+    "signature": "fn mkdir(const str path) bool;",
+    "effects": 17,
+    "id": "sys_fs_mkdir_str",
+    "runtime_symbol": "y1_fs_mkdir",
+    "runtime_adapter": "FS_BOOL"
+  },
+  {
+    "module": "sys/fs",
+    "name": "rmdir",
+    "signature": "fn rmdir(const str path) bool;",
+    "effects": 17,
+    "id": "sys_fs_rmdir_str",
+    "runtime_symbol": "y1_fs_rmdir",
+    "runtime_adapter": "FS_BOOL"
+  },
+  {
+    "module": "sys/fs",
+    "name": "unlink",
+    "signature": "fn unlink(const str path) bool;",
+    "effects": 17,
+    "id": "sys_fs_unlink_str",
+    "runtime_symbol": "y1_fs_unlink",
+    "runtime_adapter": "FS_BOOL"
+  },
+  {
+    "module": "sys/fs",
+    "name": "rename",
+    "signature": "fn rename(const str source, const str target) bool;",
+    "effects": 17,
+    "id": "sys_fs_rename_str_str",
+    "runtime_symbol": "y1_fs_rename",
+    "runtime_adapter": "FS_BOOL2"
+  },
+  {
+    "module": "sys/fs",
+    "name": "chdir",
+    "signature": "fn chdir(const str path) bool;",
+    "effects": 17,
+    "id": "sys_fs_chdir_str",
+    "runtime_symbol": "y1_fs_chdir",
+    "runtime_adapter": "FS_BOOL"
+  },
+  {
+    "module": "sys/fs",
+    "name": "cwd",
+    "signature": "fn cwd() str;",
+    "effects": 19,
+    "id": "sys_fs_cwd",
+    "runtime_symbol": "y1_fs_cwd",
+    "runtime_adapter": "CWD"
+  },
+  {
+    "module": "sys/fs",
+    "name": "chmod",
+    "signature": "fn chmod(const str path, i32 mode) bool;",
+    "effects": 17,
+    "id": "sys_fs_chmod_str_i32",
+    "runtime_symbol": "y1_fs_chmod",
+    "runtime_adapter": "FS_MODE"
+  },
+  {
+    "module": "sys/fs",
+    "name": "truncate",
+    "signature": "fn truncate(const str path, i64 size) bool;",
+    "effects": 17,
+    "id": "sys_fs_truncate_str_i64",
+    "runtime_symbol": "y1_fs_truncate",
+    "runtime_adapter": "FS_SIZE"
+  },
+  {
+    "module": "sys/fs",
+    "name": "link",
+    "signature": "fn link(const str source, const str target) bool;",
+    "effects": 17,
+    "id": "sys_fs_link_str_str",
+    "runtime_symbol": "y1_fs_link",
+    "runtime_adapter": "FS_BOOL2"
+  },
+  {
+    "module": "sys/fs",
+    "name": "symlink",
+    "signature": "fn symlink(const str source, const str target) bool;",
+    "effects": 17,
+    "id": "sys_fs_symlink_str_str",
+    "runtime_symbol": "y1_fs_symlink",
+    "runtime_adapter": "FS_BOOL2"
+  },
+  {
+    "module": "sys/fs",
+    "name": "readlink",
+    "signature": "fn readlink(const str path) str;",
+    "effects": 23,
+    "id": "sys_fs_readlink_str",
+    "runtime_symbol": "y1_fs_readlink",
+    "runtime_adapter": "FS_STR"
+  },
+  {
+    "module": "sys/fs",
+    "name": "glob",
+    "signature": "fn glob(const str pattern) str[*];",
+    "effects": 23,
+    "id": "sys_fs_glob_str",
+    "runtime_symbol": "y1_fs_glob",
+    "runtime_adapter": "GLOB"
+  },
+  {
+    "module": "sys/socket",
+    "name": "socket",
+    "signature": "fn socket(const str family, const str kind) class;",
+    "effects": 35,
+    "id": "sys_socket_socket_str_str",
+    "runtime_symbol": "y1_socket_open",
+    "runtime_adapter": "SOCK_OPEN"
+  },
+  {
+    "module": "sys/socket",
+    "name": "socketpair",
+    "signature": "fn socketpair() (class, class);",
+    "effects": 35,
+    "id": "sys_socket_socketpair",
+    "runtime_symbol": "y1_socket_pair",
+    "runtime_adapter": "SOCK_PAIR"
+  },
+  {
+    "module": "sys/socket",
+    "name": "close",
+    "signature": "fn close(class handle) bool;",
+    "effects": 33,
+    "id": "sys_socket_close_class",
+    "runtime_symbol": "y1_socket_close",
+    "runtime_adapter": "SOCK_CLOSE"
+  },
+  {
+    "module": "sys/socket",
+    "name": "bind",
+    "signature": "fn bind(class handle, const str host, i32 port) bool;",
+    "effects": 33,
+    "id": "sys_socket_bind_class_str_i32",
+    "runtime_symbol": "y1_socket_bind",
+    "runtime_adapter": "SOCK_ADDR"
+  },
+  {
+    "module": "sys/socket",
+    "name": "connect",
+    "signature": "fn connect(class handle, const str host, i32 port) bool;",
+    "effects": 33,
+    "id": "sys_socket_connect_class_str_i32",
+    "runtime_symbol": "y1_socket_connect",
+    "runtime_adapter": "SOCK_ADDR"
+  },
+  {
+    "module": "sys/socket",
+    "name": "listen",
+    "signature": "fn listen(class handle, i32 backlog) bool;",
+    "effects": 33,
+    "id": "sys_socket_listen_class_i32",
+    "runtime_symbol": "y1_socket_listen",
+    "runtime_adapter": "SOCK_INT"
+  },
+  {
+    "module": "sys/socket",
+    "name": "accept",
+    "signature": "fn accept(class handle) class;",
+    "effects": 35,
+    "id": "sys_socket_accept_class",
+    "runtime_symbol": "y1_socket_accept",
+    "runtime_adapter": "SOCK_ACCEPT"
+  },
+  {
+    "module": "sys/socket",
+    "name": "send",
+    "signature": "fn send(class handle, const u8[] bytes) i32;",
+    "effects": 33,
+    "id": "sys_socket_send_class_u8_view",
+    "runtime_symbol": "y1_socket_send",
+    "runtime_adapter": "SEND0"
+  },
+  {
+    "module": "sys/socket",
+    "name": "send",
+    "signature": "fn send(class handle, const u8[] bytes, i32 flags) i32;",
+    "effects": 33,
+    "id": "sys_socket_send_class_u8_view_i32",
+    "runtime_symbol": "y1_socket_send",
+    "runtime_adapter": "SEND1"
+  },
+  {
+    "module": "sys/socket",
+    "name": "recv",
+    "signature": "fn recv(class handle, i32 count) u8[*];",
+    "effects": 35,
+    "id": "sys_socket_recv_class_i32",
+    "runtime_symbol": "y1_socket_recv",
+    "runtime_adapter": "RECV0"
+  },
+  {
+    "module": "sys/socket",
+    "name": "recv",
+    "signature": "fn recv(class handle, i32 count, i32 flags) u8[*];",
+    "effects": 35,
+    "id": "sys_socket_recv_class_i32_i32",
+    "runtime_symbol": "y1_socket_recv",
+    "runtime_adapter": "RECV1"
+  },
+  {
+    "module": "sys/socket",
+    "name": "getpeername",
+    "signature": "fn getpeername(class handle) (str, i32);",
+    "effects": 35,
+    "id": "sys_socket_getpeername_class",
+    "runtime_symbol": "y1_socket_getpeername",
+    "runtime_adapter": "SOCK_NAME"
+  },
+  {
+    "module": "sys/socket",
+    "name": "getsockname",
+    "signature": "fn getsockname(class handle) (str, i32);",
+    "effects": 35,
+    "id": "sys_socket_getsockname_class",
+    "runtime_symbol": "y1_socket_getsockname",
+    "runtime_adapter": "SOCK_NAME"
+  },
+  {
+    "module": "sys/socket",
+    "name": "setsockopt",
+    "signature": "fn setsockopt(class handle, const str option, i32 value) bool;",
+    "effects": 33,
+    "id": "sys_socket_setsockopt_class_str_i32",
+    "runtime_symbol": "y1_socket_setsockopt",
+    "runtime_adapter": "SOCK_SET"
+  },
+  {
+    "module": "sys/socket",
+    "name": "getsockopt",
+    "signature": "fn getsockopt(class handle, const str option) i32;",
+    "effects": 33,
+    "id": "sys_socket_getsockopt_class_str",
+    "runtime_symbol": "y1_socket_getsockopt",
+    "runtime_adapter": "SOCK_GET"
+  },
+  {
+    "module": "sys/socket",
+    "name": "shutdown",
+    "signature": "fn shutdown(class handle, i32 direction) bool;",
+    "effects": 33,
+    "id": "sys_socket_shutdown_class_i32",
+    "runtime_symbol": "y1_socket_shutdown",
+    "runtime_adapter": "SOCK_INT"
+  },
+  {
+    "module": "sys/socket",
+    "name": "select",
+    "signature": "fn select(const class[] readers, const class[] writers, i32 timeout_ms) (class[*], class[*]);",
+    "effects": 35,
+    "id": "sys_socket_select_class_view_class_view_i32",
+    "runtime_symbol": "y1_socket_select",
+    "runtime_adapter": "SOCK_SELECT"
+  },
+  {
+    "module": "sys/process",
+    "name": "args",
+    "signature": "fn args() str[*];",
+    "effects": 131,
+    "id": "sys_process_args",
+    "runtime_symbol": "y1_process_args",
+    "runtime_adapter": "ARGS"
+  },
+  {
+    "module": "sys/process",
+    "name": "is_terminal",
+    "signature": "fn is_terminal(i32 arg0) bool;",
+    "effects": 129,
+    "id": "sys_process_is_terminal_i32",
+    "runtime_symbol": "y1_process_is_terminal",
+    "runtime_adapter": "TERMINAL"
+  },
+  {
+    "module": "sys/process",
+    "name": "run",
+    "signature": "fn run(const str[] argv) (i32, str, str);",
+    "effects": 139,
+    "id": "sys_process_run_str_view",
+    "runtime_symbol": "y1_process_run",
+    "runtime_adapter": "RUN0"
+  },
+  {
+    "module": "sys/process",
+    "name": "run",
+    "signature": "fn run(const str[] argv, const str input) (i32, str, str);",
+    "effects": 139,
+    "id": "sys_process_run_str_view_str",
+    "runtime_symbol": "y1_process_run",
+    "runtime_adapter": "RUN1"
+  },
+  {
+    "module": "sys/process",
+    "name": "run",
+    "signature": "fn run(const str[] argv, const str input, const str directory) (i32, str, str);",
+    "effects": 139,
+    "id": "sys_process_run_str_view_str_str",
+    "runtime_symbol": "y1_process_run",
+    "runtime_adapter": "RUN2"
+  },
+  {
+    "module": "sys/process",
+    "name": "run_bytes",
+    "signature": "fn run_bytes(const str[] argv, const u8[] input) (i32, u8[*], u8[*]);",
+    "effects": 139,
+    "id": "sys_process_run_bytes_str_view_u8_view",
+    "runtime_symbol": "y1_process_run_bytes",
+    "runtime_adapter": "RUN_BYTES1"
+  },
+  {
+    "module": "sys/process",
+    "name": "run_bytes",
+    "signature": "fn run_bytes(const str[] argv, const u8[] input, const str directory) (i32, u8[*], u8[*]);",
+    "effects": 139,
+    "id": "sys_process_run_bytes_str_view_u8_view_str",
+    "runtime_symbol": "y1_process_run_bytes",
+    "runtime_adapter": "RUN_BYTES2"
+  },
+  {
+    "module": "sys/process",
+    "name": "env",
+    "signature": "fn env(const str arg0) (str, bool);",
+    "effects": 131,
+    "id": "sys_process_env_str",
+    "runtime_symbol": "y1_process_env",
+    "runtime_adapter": "ENV"
+  },
+  {
+    "module": "sys/process",
+    "name": "pid",
+    "signature": "fn pid() u64;",
+    "effects": 129,
+    "id": "sys_process_pid",
+    "runtime_symbol": "y1_process_pid",
+    "runtime_adapter": "PID"
+  }
+]

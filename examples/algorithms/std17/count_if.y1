@@ -1,0 +1,6 @@
+// coding: utf-8
+// count_if
+fn positive(i32 x) bool { return x>0; }
+fn count_if(const i32[] a,fn(i32) bool pred) i32 {i32 n;for(i32 x:a){if(pred(x)){n+=1;}}return n;}
+i32[*] a=[-2,1,0,3]; assert(count_if(a,positive)==2);
+out("ok\n");

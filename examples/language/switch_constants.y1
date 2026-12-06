@@ -1,0 +1,24 @@
+// coding: utf-8
+const i32 word_bytes = i32(sizeof(i32));
+i32[word_bytes] values = [1, 2, 3, 4];
+assert(values.len == 4);
+
+const bool ready = true;
+i32 result;
+switch (ready) {
+case ready:
+    result = 7;
+default:
+    result = 0;
+}
+assert(result == 7);
+
+const i32 first = 1;
+switch (i64(2)) {
+case first, 2:
+    result += 1;
+default:
+    result = 0;
+}
+assert(result == 8);
+out("ok\n");

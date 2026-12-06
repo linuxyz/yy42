@@ -1,0 +1,5 @@
+// coding: utf-8
+// test: {"error": "no matching function overload", "g0_error": "no matching overload"}
+fn resize(i32[*] values) { values.append(2); }
+fn forward(i32[] values) { resize(values); }
+i32[*] values=[1]; forward(values);

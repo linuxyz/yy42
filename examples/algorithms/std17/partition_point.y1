@@ -1,0 +1,6 @@
+// coding: utf-8
+// partition_point
+fn positive(i32 x) bool { return x>0; }
+fn partition_point(const i32[] a,fn(i32) bool pred) i32{i32 lo;i32 hi=a.len;while(lo<hi){i32 mid=lo+(hi-lo)/2;if(pred(a[mid])){lo=mid+1;}else{hi=mid;}}return lo;}
+i32[*] a=[1,2,3,0,-1];assert(partition_point(a,positive)==3);
+out("ok\n");

@@ -1,0 +1,6 @@
+// coding: utf-8
+// test: {}
+import sys/abi as abi;
+extern {fn malloc(abi.Size n) class; fn free(class p); fn strlen(class p) abi.Size;}
+fn allocate() class{return class(malloc(abi.Size(64)),free);}
+class p=allocate(); class alias=p; p=nil; assert(alias!=nil); class s=cstr("hello"); assert(strlen(s)==abi.Size(5)); assert(str(s)=="hello"); class empty=class(nil,free); assert(empty==nil); out("ok\n");

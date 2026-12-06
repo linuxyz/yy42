@@ -1,0 +1,4 @@
+// coding: utf-8
+// test: {}
+struct Mixed{u8 a; i64 b; u16[2] c;};
+assert(sizeof(Mixed)==u64(24));assert(sizeof(i32[2,3])==u64(24));out("ok\n");

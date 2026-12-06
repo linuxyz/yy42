@@ -1,0 +1,8 @@
+// coding: utf-8
+// test: {"phase": "run"}
+class Number { i32 value; };
+Number number=new Number(value:3);
+assert(1+number==4);
+fn take(i64 value)i64{return value;}
+assert(take(number)==3i64);
+out("ok\n");

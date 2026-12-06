@@ -1,0 +1,4 @@
+// coding: utf-8
+// test: {"phase": "run"}
+fn set(i32[] a){a[0]=9;assert(a[0]==9);} set([1,2]);
+out("ok\n");

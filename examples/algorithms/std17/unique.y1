@@ -1,0 +1,5 @@
+// coding: utf-8
+// unique
+fn unique(i32[] a) i32{if(a.len==0){return 0;}i32 end=1;for(i32 i=1;i<a.len;i+=1){if(a[i]!=a[end-1]){a[end]=a[i];end+=1;}}return end;}
+i32[*] a=[1,1,2,2,1];assert(unique(a)==3);assert(a[0]==1 && a[1]==2 && a[2]==1);
+out("ok\n");

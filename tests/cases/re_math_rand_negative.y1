@@ -1,0 +1,3 @@
+// coding: utf-8
+// test: {"error": "rand bound must be positive"}
+f64 result=rand(-1);

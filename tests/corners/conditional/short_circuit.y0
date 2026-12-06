@@ -1,0 +1,4 @@
+// coding: utf-8
+// test: {"phase": "run"}
+i32[*] a;bool result=false && a[0]==1;assert(!result);i32 x=true?1:a[0];assert(x==1);
+out("ok\n");

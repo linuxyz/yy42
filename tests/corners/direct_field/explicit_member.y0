@@ -1,0 +1,3 @@
+// coding: utf-8
+// test: {"phase": "run", "stdout": "7"}
+struct Worker{fn run()i32{return 7;}};struct Wrapped{Worker worker;};Wrapped wrapped;out(wrapped.worker.run());

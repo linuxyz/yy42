@@ -1,0 +1,3 @@
+// coding: utf-8
+// test: {"phase": "compile"}
+using Getter=fn()i32&;

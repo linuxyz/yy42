@@ -1,0 +1,6 @@
+// coding: utf-8
+// permutations: Input digits distinct, n<=9; result is explicit enumeration.
+fn visit(i32[] a,i32 start,i32[*] encoded){if(start==a.len){i32 value;for(i32 x:a){value=value*10+x;}encoded.append(value);return;}for(i32 i=start;i<a.len;i+=1){if(i!=start){a[i],a[start]=a[start],a[i];}visit(a,start+1,encoded);if(i!=start){a[i],a[start]=a[start],a[i];}}}
+fn permutations(i32[] a) i32[*]{i32[*] result;visit(a,0,result);return result;}
+i32[*] a=[1,2,3];i32[*] p=permutations(a);assert(p.len==6);assert(p[0]==123 && p[5]==312);
+out("ok\n");

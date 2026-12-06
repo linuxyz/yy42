@@ -1,0 +1,4 @@
+// coding: utf-8
+// test: {"phase": "run"}
+fn set(i32[] a){a[0]=9;}fn(i32[]) f=set;const i32[1] a=[1];f(*a);assert(a[0]==1);
+out("ok\n");

@@ -1,0 +1,54 @@
+// coding: utf-8
+// test: {"args":["7"],"stdout":"228\nPfannkuchen(7) = 16\n"}
+// Sequential C algorithm: Joseph Piche, from Oleg Mazurov / Isaac Gouy.
+// https://benchmarksgame-team.pages.debian.net/benchmarksgame/program/fannkuchredux-gcc-1.html
+// Adapted to Y1; see LICENSE.benchmarksgame for BSD-3-Clause attribution.
+import sys/process;
+
+fn fannkuch(i32 n) (i32, i32) {
+    assert(n >= 1 && n <= 12, "n must be in 1..12");
+    i32[*] perm;
+    i32[*] first;
+    i32[*] count;
+    i32 i;
+    while (i < n) {
+        perm.append(0); first.append(i); count.append(0); i += 1;
+    }
+    i32 maximum;
+    i32 checksum;
+    i32 permutation;
+    i32 r = n;
+    while (true) {
+        while (r != 1) { count[r - 1] = r; r -= 1; }
+        i = 0;
+        while (i < n) { perm[i] = first[i]; i += 1; }
+        i32 flips = 0;
+        i32 k = perm[0];
+        while (k != 0) {
+            i32 half = (k + 1) >> 1;
+            i = 0;
+            while (i < half) {
+                i32 temporary = perm[i];
+                perm[i] = perm[k - i]; perm[k - i] = temporary; i += 1;
+            }
+            flips += 1; k = perm[0];
+        }
+        if (flips > maximum) { maximum = flips; }
+        checksum += permutation % 2 == 0 ? flips : -flips;
+        while (true) {
+            if (r == n) { return checksum, maximum; }
+            i32 leading = first[0];
+            i = 0;
+            while (i < r) { i32 next = i + 1; first[i] = first[next]; i = next; }
+            first[r] = leading; count[r] -= 1;
+            if (count[r] > 0) { break; }
+            r += 1;
+        }
+        permutation += 1;
+    }
+}
+str[*] arguments = process.args();
+i32 n = arguments.len == 0 ? 7 : i32(int(arguments[0]));
+i32 checksum; i32 maximum;
+checksum, maximum = fannkuch(n);
+out(checksum); out("\nPfannkuchen("); out(n); out(") = "); out(maximum); out("\n");

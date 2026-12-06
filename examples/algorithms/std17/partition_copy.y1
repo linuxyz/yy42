@@ -1,0 +1,6 @@
+// coding: utf-8
+// partition_copy
+fn positive(i32 x) bool { return x>0; }
+fn partition_copy(const i32[] a,fn(i32) bool pred) (i32[*],i32[*]){i32[*] yes;i32[*] no;for(i32 x:a){if(pred(x)){yes.append(x);}else{no.append(x);}}return yes,no;}
+i32[*] a=[-1,2,0,3];i32[*] yes;i32[*] no;yes,no=partition_copy(a,positive);assert(yes==[2,3] && no==[-1,0]);
+out("ok\n");

@@ -1,0 +1,4 @@
+// coding: utf-8
+// test: {"phase": "run"}
+i32[*] data=[7];fn first(const i32[] a=data)i32{return a[0];} assert(first()==7);
+out("ok\n");

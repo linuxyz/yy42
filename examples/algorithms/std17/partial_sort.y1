@@ -1,0 +1,5 @@
+// coding: utf-8
+// partial_sort
+fn partial_sort(i32[] a,i32 middle){assert(middle>=0 && middle<=a.len);for(i32 i=0;i<middle;i+=1){i32 best=i;for(i32 j=i+1;j<a.len;j+=1){if(a[j]<a[best]){best=j;}}if(best!=i){a[i],a[best]=a[best],a[i];}}}
+i32[*] a=[5,2,4,1,3];partial_sort(a,3);assert(a[0]==1 && a[1]==2 && a[2]==3);
+out("ok\n");

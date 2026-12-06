@@ -1,0 +1,3 @@
+// coding: utf-8
+// test: {"phase": "runtime"}
+struct Point{i32 x;};Point point;fn field(Point input)i32&{return input.x;}out("before\n");field(*point)=7;

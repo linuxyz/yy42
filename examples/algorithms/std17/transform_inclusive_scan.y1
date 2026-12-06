@@ -1,0 +1,6 @@
+// coding: utf-8
+// transform_inclusive_scan
+fn square(i32 x) i32{return x*x;}
+fn transform_inclusive_scan(const i32[] a,fn(i32) i32 op) i32[*]{i32[*] r;i32 total;for(i32 x:a){total+=op(x);r.append(total);}return r;}
+i32[*] a=[1,2,3];assert(transform_inclusive_scan(a,square)==[1,5,14]);
+out("ok\n");

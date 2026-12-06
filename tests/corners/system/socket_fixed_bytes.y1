@@ -1,0 +1,4 @@
+// coding: utf-8
+// test: {"phase": "run"}
+import sys/socket;class a;class b;a,b=socket.socketpair();assert(a!=nil && b!=nil);assert(socket.setsockopt(b,"recv_timeout_ms",2000));u8[2] data=[u8(0),u8(255)];assert(socket.send(a,data)==2);u8[*] got=socket.recv(b,2);assert(got.len==2 && got[0]==u8(0) && got[1]==u8(255));assert(socket.close(a) && socket.close(b));
+out("ok\n");

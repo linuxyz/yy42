@@ -1,0 +1,6 @@
+// coding: utf-8
+// shuffle: Fisher-Yates with explicit seedable Y1 generator.
+fn insertion(i32[] a) { for(i32 i=1;i<a.len;i+=1){i32 key=a[i];i32 j=i-1;while(j>=0 && a[j]>key){a[j+1]=a[j];j-=1;}a[j+1]=key;} }
+fn shuffle(i32[] a){for(i32 i=a.len-1;i>0;i-=1){i32 j=i32(int(rand(f64(i+1))));if(i!=j){a[i],a[j]=a[j],a[i];}}}
+srand(u64(42));i32[*] a=[1,2,3,4,5,6,7,8];shuffle(a);insertion(a);assert(a==[1,2,3,4,5,6,7,8]);
+out("ok\n");

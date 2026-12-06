@@ -1,0 +1,3 @@
+// coding: utf-8
+// test: {"phase": "runtime"}
+str text=R"(42i64)";out("before\n");int(text);

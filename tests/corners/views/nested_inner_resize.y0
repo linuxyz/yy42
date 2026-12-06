@@ -1,0 +1,4 @@
+// coding: utf-8
+// test: {"phase": "run"}
+fn grow(i32[][*] rows){rows[0].append(3);} i32[*][*] a=[[1],[2]];grow(a);assert(a[0]==[1,3]);
+out("ok\n");

@@ -1,0 +1,6 @@
+// coding: utf-8
+// replace_if
+fn positive(i32 x) bool { return x>0; }
+fn replace_if(i32[] a,fn(i32) bool pred,i32 new_value) {for(i32 i=0;i<a.len;i+=1){if(pred(a[i])){a[i]=new_value;}}}
+i32[*] a=[-1,2,0];replace_if(a,positive,9);assert(a==[-1,9,0]);
+out("ok\n");

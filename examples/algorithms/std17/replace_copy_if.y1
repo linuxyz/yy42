@@ -1,0 +1,6 @@
+// coding: utf-8
+// replace_copy_if
+fn positive(i32 x) bool { return x>0; }
+fn replace_copy_if(const i32[] a,fn(i32) bool pred,i32 new_value) i32[*] {i32[*] r;for(i32 i=0;i<a.len;i+=1){r.append((pred(a[i]))?new_value:a[i]);}return r;}
+i32[*] a=[-1,2,0];assert(replace_copy_if(a,positive,9)==[-1,9,0]);
+out("ok\n");

@@ -1,0 +1,7 @@
+// coding: utf-8
+// z_algorithm
+fn zeros(i32 n) i32[*] { i32[*] a; for(i32 i=0;i<n;i+=1){a.append(0);} return a; }
+fn chars(str s) char[*]{char[*] a;for(char c:s){a.append(c);}return a;}
+fn z_algorithm(str text) i32[*]{char[*] s=chars(text);i32[*] z=zeros(s.len);i32 left;i32 right;for(i32 i=1;i<s.len;i+=1){if(i<=right){i32 x=z[i-left];z[i]=x<right-i+1?x:right-i+1;}while(i+z[i]<s.len && s[z[i]]==s[i+z[i]]){z[i]+=1;}if(i+z[i]-1>right){left=i;right=i+z[i]-1;}}return z;}
+assert(z_algorithm("aaaaa")==[0,4,3,2,1]);assert(z_algorithm("abac")==[0,0,1,0]);
+out("ok\n");

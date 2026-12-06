@@ -1,0 +1,3 @@
+// coding: utf-8
+// test: {"phase": "run"}
+class Node{i32 value;};Node original=new Node(value:1);fn object()Node{return original;}Node other=new Node(value:9);object()=other;assert(original.value==1);object().value=3;assert(original.value==3);out("ok\n");

@@ -1,0 +1,6 @@
+// coding: utf-8
+// unbounded_knapsack
+fn zeros(i32 n) i32[*] { i32[*] a; for(i32 i=0;i<n;i+=1){a.append(0);} return a; }
+fn unbounded_knapsack(const i32[] weight,const i32[] value,i32 capacity) i32{i32[*] dp=zeros(capacity+1);for(i32 c=1;c<=capacity;c+=1){for(i32 i=0;i<weight.len;i+=1){if(weight[i]<=c && dp[c-weight[i]]+value[i]>dp[c]){dp[c]=dp[c-weight[i]]+value[i];}}}return dp[capacity];}
+i32[*] w=[2,3];i32[*] v=[3,4];assert(unbounded_knapsack(w,v,6)==9);
+out("ok\n");

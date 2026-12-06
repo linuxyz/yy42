@@ -1,0 +1,5 @@
+// coding: utf-8
+// is_sorted
+fn is_sorted(const i32[] a) bool{for(i32 i=1;i<a.len;i+=1){if(a[i]<a[i-1]){return false;}}return true;}
+i32[*] a=[1,1,2];i32[*] b=[1,0];assert(is_sorted(a));assert(!is_sorted(b));
+out("ok\n");

@@ -1,0 +1,3 @@
+// coding: utf-8
+// test: {"error": "integer overflow", "g0_error": "integer literal outside type range"}
+u8 value=256u8;

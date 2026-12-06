@@ -1,0 +1,7 @@
+// coding: utf-8
+// manacher
+fn zeros(i32 n) i32[*] { i32[*] a; for(i32 i=0;i<n;i+=1){a.append(0);} return a; }
+fn chars(str s) char[*]{char[*] a;for(char c:s){a.append(c);}return a;}
+fn manacher(str text) i32{char[*] s=chars(text);i32[*] t;for(i32 i=0;i<s.len;i+=1){t.append(-1);t.append(i32(ord(s[i])));}t.append(-1);i32[*] radius=zeros(t.len);i32 center;i32 right;i32 best;for(i32 j=0;j<t.len;j+=1){if(j<right){i32 mirror=2*center-j;radius[j]=radius[mirror]<right-j?radius[mirror]:right-j;}while(j-radius[j]-1>=0 && j+radius[j]+1<t.len && t[j-radius[j]-1]==t[j+radius[j]+1]){radius[j]+=1;}if(j+radius[j]>right){center=j;right=j+radius[j];}if(radius[j]>best){best=radius[j];}}return best;}
+assert(manacher("babad")==3);assert(manacher("abba")==4);assert(manacher("")==0);
+out("ok\n");

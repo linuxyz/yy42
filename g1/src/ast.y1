@@ -1,0 +1,24 @@
+// coding: utf-8
+class Node {
+    str kind;
+    str text;
+    str type;
+    i32 token_kind;
+    i32 line;
+    i32 column;
+    bool constant;
+    bool returns_position;
+    bool result_readonly;
+    Node left;
+    Node right;
+    Node condition;
+    Node body;
+    Node other;
+    Node step;
+    Node[*] args;
+    Node[*] nodes;
+    Node[*] params;
+    str[*] returns;
+    i32 module_id;
+    i32 literal_id = -1;
+};

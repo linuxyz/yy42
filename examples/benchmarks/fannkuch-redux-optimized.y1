@@ -1,0 +1,95 @@
+// coding: utf-8
+// test: {"args":["7"],"stdout":"228\nPfannkuchen(7) = 16\n"}
+// Serial kernel derived from Node.js #5 by Andrey Filatkin / Oleg Mazurov.
+// https://benchmarksgame-team.pages.debian.net/benchmarksgame/program/fannkuchredux-node-5.html
+// BSD-3-Clause: see LICENSE.benchmarksgame. The optional second argument selects chunks.
+import sys/process;
+
+fn chunk(i32 n, i32 begin, i32 end, const i32[] fact) (i32, i32) {
+    i32[12] p;
+    i32[12] pp;
+    i32[12] count;
+    i32 i;
+    while (i < n) { p[i] = i; i += 1; }
+    i32 index = begin;
+    i = n - 1;
+    while (i > 0) {
+        i32 digit = index / fact[i]; count[i] = digit; index %= fact[i];
+        i32 j = 0;
+        while (j < n) { pp[j] = p[j]; j += 1; }
+        j = 0;
+        while (j <= i) { p[j] = pp[j + digit <= i ? j + digit : j + digit - i - 1]; j += 1; }
+        i -= 1;
+    }
+    i32 maximum;
+    i32 checksum;
+    index = begin;
+    bool sign = begin % 2 == 0;
+    while (true) {
+        i32 first = p[0];
+        if (first != 0) {
+            i32 flips = 1;
+            if (p[first] != 0) {
+                i32 copy_index = 1;
+                while (copy_index < n) { pp[copy_index] = p[copy_index]; copy_index += 1; }
+                i32 leading = first;
+                while (true) {
+                    flips += 1;
+                    i32 low = 1; i32 high = leading - 1;
+                    while (low < high) {
+                        i32 swap = pp[low]; pp[low] = pp[high]; pp[high] = swap;
+                        low += 1; high -= 1;
+                    }
+                    i32 next = pp[leading]; pp[leading] = leading; leading = next;
+                    if (pp[leading] == 0) { break; }
+                }
+            }
+            if (flips > maximum) { maximum = flips; }
+            checksum += sign ? flips : -flips;
+        }
+        index += 1;
+        if (index == end) { return checksum, maximum; }
+        if (sign) { p[0] = p[1]; p[1] = first; }
+        else {
+            i32 temporary = p[1]; p[1] = p[2]; p[2] = temporary;
+            i32 k = 2;
+            while (true) {
+                count[k] += 1;
+                if (count[k] <= k) { break; }
+                count[k] = 0;
+                i32 rotation = 0;
+                while (rotation <= k) { p[rotation] = p[rotation + 1]; rotation += 1; }
+                p[k + 1] = first; first = p[0]; k += 1;
+            }
+        }
+        sign = !sign;
+    }
+}
+fn fannkuch(i32 n, i32 chunks) (i32, i32) {
+    assert(n >= 1 && n <= 12 && chunks > 0, "n in 1..12, chunks > 0 required");
+    if (n == 1) { return 0, 0; }
+    i32[13] fact; fact[0] = 1;
+    i32 i = 1;
+    while (i <= n) { fact[i] = fact[i - 1] * i; i += 1; }
+    i32 size = fact[n] / chunks;
+    if (fact[n] % chunks != 0) { size += 1; }
+    size += size % 2;
+    i32 begin;
+    i32 checksum;
+    i32 maximum;
+    while (begin < fact[n]) {
+        i32 end = begin + size;
+        if (end > fact[n]) { end = fact[n]; }
+        i32 partial; i32 flips; partial, flips = chunk(n, begin, end, fact);
+        checksum += partial;
+        if (flips > maximum) { maximum = flips; }
+        begin = end;
+    }
+    return checksum, maximum;
+}
+str[*] arguments = process.args();
+i32 n = arguments.len == 0 ? 7 : i32(int(arguments[0]));
+i32 chunks = arguments.len < 2 ? 1 : i32(int(arguments[1]));
+i32 checksum; i32 maximum;
+checksum, maximum = fannkuch(n, chunks);
+out(checksum); out("\nPfannkuchen("); out(n); out(") = "); out(maximum); out("\n");

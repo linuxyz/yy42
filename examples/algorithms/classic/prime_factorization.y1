@@ -1,0 +1,5 @@
+// coding: utf-8
+// prime_factorization
+fn prime_factorization(i32 n) i32[*]{i32[*] result;for(i32 p=2;p<=n/p;p+=1){while(n%p==0){result.append(p);n/=p;}}if(n>1){result.append(n);}return result;}
+assert(prime_factorization(360)==[2,2,2,3,3,5]);
+out("ok\n");

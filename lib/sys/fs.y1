@@ -1,0 +1,50 @@
+// coding: utf-8
+// Generated from the g0 builtin registry; do not edit.
+extern {
+    fn absolute(const str arg0) str;
+    fn canonical(const str arg0) str;
+    fn join(const str arg0, const str arg1) str;
+    fn parent(const str arg0) str;
+    fn filename(const str arg0) str;
+    fn extension(const str arg0) str;
+    fn is_absolute(const str arg0) bool;
+    fn open(const str path, const str mode) class;
+    fn close(class handle) bool;
+    fn read(class handle, i32 count) u8[*];
+    fn sysread(class handle, i32 count) u8[*];
+    fn write(class handle, const u8[] bytes) i32;
+    fn syswrite(class handle, const u8[] bytes) i32;
+    fn print(class handle, const str text);
+    fn readline(class handle) (str, bool);
+    fn getc(class handle) (str, bool);
+    fn seek(class handle, i64 offset, i32 origin) bool;
+    fn sysseek(class handle, i64 offset, i32 origin) bool;
+    fn tell(class handle) i64;
+    fn eof(class handle) bool;
+    fn flush(class handle) bool;
+    fn fileno(class handle) i32;
+    fn binmode(class handle) bool;
+    fn opendir(const str path) class;
+    fn closedir(class handle) bool;
+    fn readdir(class handle) (str, bool);
+    fn rewinddir(class handle);
+    fn seekdir(class handle, i32 position);
+    fn telldir(class handle) i32;
+    fn stat(const str path) (bool, i64, bool, bool);
+    fn lstat(const str path) (bool, i64, bool, bool);
+    fn exists(const str path) bool;
+    fn isfile(const str path) bool;
+    fn isdir(const str path) bool;
+    fn mkdir(const str path) bool;
+    fn rmdir(const str path) bool;
+    fn unlink(const str path) bool;
+    fn rename(const str source, const str target) bool;
+    fn chdir(const str path) bool;
+    fn cwd() str;
+    fn chmod(const str path, i32 mode) bool;
+    fn truncate(const str path, i64 size) bool;
+    fn link(const str source, const str target) bool;
+    fn symlink(const str source, const str target) bool;
+    fn readlink(const str path) str;
+    fn glob(const str pattern) str[*];
+}

@@ -1,0 +1,13 @@
+// coding: utf-8
+// test: {}
+assert(oct("17")==u64(15));
+assert(oct("017")==u64(15));
+assert(oct("0o17")==u64(15));
+assert(oct("O17")==u64(15));
+assert(oct("1_7")==u64(15));
+assert(oct("0xFF")==u64(255));
+assert(oct("xFF")==u64(255));
+assert(oct("0b1010")==u64(10));
+assert(oct("B1010")==u64(10));
+assert(oct(" \t17")==u64(15));
+out("ok\n");

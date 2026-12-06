@@ -1,0 +1,6 @@
+// coding: utf-8
+// dijkstra
+fn zeros(i32 n) i32[*] { i32[*] a; for(i32 i=0;i<n;i+=1){a.append(0);} return a; }
+fn dijkstra(const i32[,] g,i32 start) i32[*]{i32 n=g[].len;i32[*] dist=zeros(n);i32[*] used=zeros(n);for(i32 i=0;i<n;i+=1){dist[i]=1000000;}dist[start]=0;for(i32 step=0;step<n;step+=1){i32 u=-1;for(i32 v=0;v<n;v+=1){if(used[v]==0 && (u==-1 || dist[v]<dist[u])){u=v;}}if(u==-1 || dist[u]==1000000){break;}used[u]=1;for(i32 w=0;w<n;w+=1){if(g[u,w]>0 && dist[u]+g[u,w]<dist[w]){dist[w]=dist[u]+g[u,w];}}}return dist;}
+i32[4,4] graph=[[0,4,1,0],[0,0,0,1],[0,2,0,5],[0,0,0,0]];assert(dijkstra(graph,0)==[0,3,1,4]);
+out("ok\n");

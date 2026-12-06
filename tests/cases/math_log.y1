@@ -1,0 +1,6 @@
+// coding: utf-8
+// test: {}
+assert(log(1)==0.0);
+assert(abs(log(exp(1.0))-1.0)<1.0e-14);
+assert(abs(log(8.0)/log(2.0)-3.0)<1.0e-14);
+out("ok\n");

@@ -1,0 +1,4 @@
+// coding: utf-8
+// test: {"phase": "run"}
+i32 at;fn rhs()i32{at=1;return 5;}i32[2] a=[10,20];a[at]+=rhs();assert(a==[15,20] && at==1);
+out("ok\n");

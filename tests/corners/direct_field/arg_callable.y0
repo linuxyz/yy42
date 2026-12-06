@@ -1,0 +1,3 @@
+// coding: utf-8
+// test: {"phase": "run", "stdout": "7"}
+fn read(const i32[] a)i32{return a[0];}struct Reader{fn(const i32[])i32 action;};Reader reader=Reader{action:read};fn call(fn(i32[])i32 f)i32{i32[1] a=[7];return f(a);}out(call(reader));

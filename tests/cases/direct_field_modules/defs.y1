@@ -1,0 +1,6 @@
+// coding: utf-8
+// test: {"stdout":""}
+struct Wrapped { i32 _hidden; i32 visible; };
+fn make() Wrapped { return Wrapped{_hidden:1,visible:2}; }
+fn _pick(i32 value)i32{return value;}
+fn inside()i32{return _pick(make());}

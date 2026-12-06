@@ -1,0 +1,4 @@
+// coding: utf-8
+// test: {"phase": "run"}
+class Node{};Node a=new();Node b=true?a:nil;Node c=false?nil:a;assert(b!=nil && c!=nil);
+out("ok\n");

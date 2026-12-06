@@ -1,0 +1,17 @@
+// coding: utf-8
+import sys/abi;
+extern("y1_native_fixture") {
+    fn native_sizeof_long() u64;
+    fn native_sizeof_size_t() u64;
+    fn echo_long(abi.Long value) abi.Long;
+}
+assert(sizeof(abi.Long) == native_sizeof_long());
+assert(sizeof(abi.Size) == native_sizeof_size_t());
+assert(sizeof(abi.Int) == u64(4));
+assert(echo_long(abi.Long(-123)) == abi.Long(-123));
+if (sizeof(abi.Long) == u64(8)) {
+    i32 shift = 40;
+    abi.Long large = abi.Long(1) << shift;
+    assert(echo_long(large) == large);
+}
+out("ok\n");

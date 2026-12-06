@@ -1,0 +1,5 @@
+// coding: utf-8
+// is_permutation
+fn is_permutation(const i32[] a,const i32[] b) bool{if(a.len!=b.len){return false;}for(i32 x:a){i32 ca;i32 cb;for(i32 y:a){if(x==y){ca+=1;}}for(i32 z:b){if(x==z){cb+=1;}}if(ca!=cb){return false;}}return true;}
+i32[*] a=[1,2,2];i32[*] b=[2,1,2];i32[*] c=[1,1,2];assert(is_permutation(a,b));assert(!is_permutation(a,c));
+out("ok\n");

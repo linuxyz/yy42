@@ -1,0 +1,5 @@
+// coding: utf-8
+// longest_increasing_subsequence
+fn longest_increasing_subsequence(const i32[] a) i32{i32[*] tails;for(i32 x:a){i32 lo;i32 hi=tails.len;while(lo<hi){i32 mid=lo+(hi-lo)/2;if(tails[mid]<x){lo=mid+1;}else{hi=mid;}}if(lo==tails.len){tails.append(x);}else{tails[lo]=x;}}return tails.len;}
+i32[*] a=[10,9,2,5,3,7,101,18];assert(longest_increasing_subsequence(a)==4);
+out("ok\n");

@@ -1,0 +1,7 @@
+// coding: utf-8
+// for_each_n: Function values replace C++ callable templates; side effects are explicit.
+i32 total;
+fn visit(i32 x){total+=x;}
+fn for_each_n(const i32[] a, i32 n, fn(i32) action) { for(i32 i=0;i<n;i+=1){action(a[i]);} }
+i32[*] a=[1,2,3]; for_each_n(a,2,visit); assert(total==3);
+out("ok\n");

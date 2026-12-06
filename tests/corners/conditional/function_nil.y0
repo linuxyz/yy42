@@ -1,0 +1,4 @@
+// coding: utf-8
+// test: {"phase": "run"}
+fn answer()i32{return 42;}fn() i32 f=true?answer:nil;fn() i32 g=false?nil:answer;assert(f()==42 && g()==42);
+out("ok\n");

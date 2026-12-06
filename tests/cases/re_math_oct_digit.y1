@@ -1,0 +1,3 @@
+// coding: utf-8
+// test: {"error": "oct has invalid digit"}
+u64 result=oct("18");

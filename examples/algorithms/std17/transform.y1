@@ -1,0 +1,8 @@
+// coding: utf-8
+// transform
+fn square(i32 x) i32{return x*x;}
+fn plus(i32 a,i32 b) i32{return a+b;}
+fn transform(const i32[] a,fn(i32) i32 op) i32[*]{i32[*] r;for(i32 x:a){r.append(op(x));}return r;}
+fn transform(const i32[] a,const i32[] b,fn(i32,i32) i32 op) i32[*]{i32[*] r;for(i32 i=0;i<a.len;i+=1){r.append(op(a[i],b[i]));}return r;}
+i32[*] a=[1,2,3];assert(transform(a,square)==[1,4,9]);assert(transform(a,a,plus)==[2,4,6]);
+out("ok\n");

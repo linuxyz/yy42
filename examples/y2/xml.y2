@@ -1,0 +1,107 @@
+// coding: utf-8
+// Y2 design example. Proposed parse library and parser operators; not executable by g0.
+import parse as p;
+
+class XmlNode {
+    bool isText;
+    str tag;
+    str text;
+    XmlNode[*] children;
+};
+
+// Each deferred element invocation creates one object of this type.
+// Bound methods preserve its typed user context; p.Context describes the match.
+class Xml {
+    p.Parser parser;
+    XmlNode value;
+    Xml parent;
+
+    fn open(str matched, const p.Context context) bool {
+        this.value.tag = matched;
+        return true;
+    }
+
+    fn text(str matched, const p.Context context) bool {
+        this.value.children.append(new XmlNode(isText: true, text: matched));
+        return true;
+    }
+
+    fn close(str matched, const p.Context context) bool {
+        if (matched != this.value.tag) {
+            return p.fail(context, "expected closing tag </" + this.value.tag + ">");
+        }
+        return true;
+    }
+
+    fn finish(const p.Context context) bool {
+        // Publish to the parent only after this complete element has matched.
+        this.parent.value.children.append(this.value);
+        return true;
+    }
+
+    fn element(const p.Context caller) p.Parser {
+        Xml frame = new Xml(value: new XmlNode(), parent: this);
+
+        p.Parser first = p.asciiLetter | p.oneOf("_:");
+        p.Parser rest = first | p.digit | p.oneOf(".-");
+        p.Parser name = p.capture(first >> p.many(rest));
+
+        p.Parser opening =
+            p.lit("<")
+            >> p.at("start-name", p.on(name, frame.open))
+            >> p.expect(p.lit(">"), "expected > after start tag");
+
+        p.Parser closing =
+            p.lit("</")
+            >> p.at("end-name", p.on(name, frame.close))
+            >> p.expect(p.lit(">"), "expected > after end tag");
+
+        p.Parser content = p.at("text",
+            p.on(p.capture(p.some(p.noneOf("<&"))), frame.text));
+
+        // defer invokes the factory during parsing, at the current input position.
+        // Its receiver is frame: the new child's parent user context.
+        p.Parser children = p.many(p.defer(frame.element) | content);
+
+        frame.parser = p.rule("element");
+        p.define(frame.parser,
+            opening
+            >> children
+            >> closing
+            >> p.after(p.eps, frame.finish));
+        return frame.parser;
+    }
+};
+
+fn parseXml(const str source) (XmlNode, bool) {
+    // A private document receiver collects the one successfully matched root.
+    Xml document = new Xml(value: new XmlNode());
+    document.parser =
+        p.many(p.whitespace)
+        >> p.defer(document.element)
+        >> p.many(p.whitespace);
+
+    // No implicit whitespace skipping inside XML character data.
+    bool ok = p.parseAll(document, source, p.noSkip);
+    if (!ok) {
+        return nil, false;
+    }
+    return document.value.children[0], true;
+}
+
+XmlNode root;
+bool ok;
+root, ok = parseXml("<outer>hello<inner>world</inner>!</outer>");
+assert(ok);
+assert(root.tag == "outer");
+assert(root.children.len == 3);
+assert(root.children[0].isText && root.children[0].text == "hello");
+assert(root.children[1].tag == "inner");
+assert(root.children[1].children[0].text == "world");
+assert(root.children[2].text == "!");
+
+root, ok = parseXml("<outer><inner></outer></inner>");
+assert(!ok);
+root, ok = parseXml("<outer></outer>trailing");
+assert(!ok);
+out("ok\n");

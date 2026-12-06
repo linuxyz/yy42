@@ -1,0 +1,4 @@
+// coding: utf-8
+// test: {"phase": "run", "args": ["ignored"]}
+str text=R"OUTER(R"(inner)" and ordinary "quotes")OUTER"; assert(text=="R\"(inner)\" and ordinary \"quotes\"");
+out("ok\n");

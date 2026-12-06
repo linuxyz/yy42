@@ -1,0 +1,4 @@
+// coding: utf-8
+// test: {}
+import sys/fs;
+assert(fs.mkdir("directory"));class d=fs.opendir(".");assert(d!=nil);str name;bool ok;bool found=false;while(true){name,ok=fs.readdir(d);if(!ok){break;}if(name=="directory"){found=true;}}assert(found);fs.rewinddir(d);assert(fs.telldir(d)==0);assert(fs.closedir(d));assert(fs.rmdir("directory"));out("ok\n");

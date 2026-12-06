@@ -1,0 +1,7 @@
+// coding: utf-8
+// grid_paths
+fn zeros(i32 n) i32[*] { i32[*] a; for(i32 i=0;i<n;i+=1){a.append(0);} return a; }
+fn table(i32 rows,i32 cols) i32[*][*]{i32[*][*] result;for(i32 i=0;i<rows;i+=1){result.append(zeros(cols));}return result;}
+fn grid_paths(i32 rows,i32 cols) i32{i32[*][*] dp=table(rows,cols);for(i32 i=0;i<rows;i+=1){for(i32 j=0;j<cols;j+=1){if(i==0 || j==0){dp[i][j]=1;}else{dp[i][j]=dp[i-1][j]+dp[i][j-1];}}}return dp[rows-1][cols-1];}
+assert(grid_paths(3,7)==28);
+out("ok\n");

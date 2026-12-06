@@ -1,0 +1,6 @@
+// coding: utf-8
+// prim
+fn zeros(i32 n) i32[*] { i32[*] a; for(i32 i=0;i<n;i+=1){a.append(0);} return a; }
+fn prim(const i32[,] g) i32{i32 n=g[].len;i32[*] key=zeros(n);i32[*] used=zeros(n);for(i32 i=1;i<n;i+=1){key[i]=1000000;}i32 total;for(i32 step=0;step<n;step+=1){i32 u=-1;for(i32 v=0;v<n;v+=1){if(used[v]==0 && (u==-1 || key[v]<key[u])){u=v;}}assert(u>=0 && key[u]<1000000);used[u]=1;total+=key[u];for(i32 w=0;w<n;w+=1){if(g[u,w]>0 && used[w]==0 && g[u,w]<key[w]){key[w]=g[u,w];}}}return total;}
+i32[4,4] g=[[0,1,3,0],[1,0,2,4],[3,2,0,5],[0,4,5,0]];assert(prim(g)==7);
+out("ok\n");

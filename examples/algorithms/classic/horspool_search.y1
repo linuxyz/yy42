@@ -1,0 +1,6 @@
+// coding: utf-8
+// horspool_search
+fn chars(str s) char[*]{char[*] a;for(char c:s){a.append(c);}return a;}
+fn horspool_search(str text,str pattern) i32{char[*] t=chars(text);char[*] p=chars(pattern);if(p.len==0){return 0;}i32 end=p.len-1;while(end<t.len){i32 j=p.len-1;while(j>=0 && p[j]==t[end-(p.len-1-j)]){j-=1;}if(j<0){return end-p.len+1;}i32 shift=p.len;for(i32 k=0;k<p.len-1;k+=1){if(p[k]==t[end]){shift=p.len-1-k;}}end+=shift;}return -1;}
+assert(horspool_search("here is a simple example","example")==17);assert(horspool_search("abc","d")==-1);
+out("ok\n");

@@ -1,0 +1,6 @@
+// coding: utf-8
+// binomial_coefficient
+fn zeros(i32 n) i32[*] { i32[*] a; for(i32 i=0;i<n;i+=1){a.append(0);} return a; }
+fn binomial_coefficient(i32 n,i32 k) i32{i32[*] row=zeros(k+1);row[0]=1;for(i32 i=1;i<=n;i+=1){i32 end=i<k?i:k;for(i32 j=end;j>0;j-=1){row[j]+=row[j-1];}}return row[k];}
+assert(binomial_coefficient(10,3)==120);
+out("ok\n");

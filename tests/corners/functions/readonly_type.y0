@@ -1,0 +1,4 @@
+// coding: utf-8
+// test: {"phase": "run"}
+fn read(const i32[] a)i32{return a[0];} fn(const i32[]) i32 f=read;const i32[1] a=[1];assert(f(a)==1);
+out("ok\n");

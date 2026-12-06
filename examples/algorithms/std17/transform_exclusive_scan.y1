@@ -1,0 +1,6 @@
+// coding: utf-8
+// transform_exclusive_scan
+fn square(i32 x) i32{return x*x;}
+fn transform_exclusive_scan(const i32[] a,i32 initial,fn(i32) i32 op) i32[*]{i32[*] r;i32 total=initial;for(i32 x:a){r.append(total);total+=op(x);}return r;}
+i32[*] a=[1,2,3];assert(transform_exclusive_scan(a,0,square)==[0,1,5]);
+out("ok\n");

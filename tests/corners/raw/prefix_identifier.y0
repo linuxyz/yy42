@@ -1,0 +1,4 @@
+// coding: utf-8
+// test: {"phase": "run"}
+i32 R=7; assert(R==7); str text=R"(ok)"; assert(text=="ok");
+out("ok\n");

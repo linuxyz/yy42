@@ -1,0 +1,39 @@
+// coding: utf-8
+import ../src/lexer;
+import ../src/tokens as tok;
+import ../src/unicode as uni;
+
+assert(uni.is_letter('中') && uni.is_letter('A') && !uni.is_letter('😀'));
+assert(uni.is_digit('９') && !uni.is_digit('A'));
+lexer.Scanner result = lexer.scan("i32 变量 = 0xFE+1; // comment\nstr text＝“中😀\\n”；\n$#\n");
+assert(result.error == "", result.error);
+assert(result.output[1].text == "变量");
+assert(result.output[3].text == "0xFE" && result.output[4].text == "+");
+assert(result.output[10].text == "=");
+bool found;
+for (tok.Token token : result.output) {
+    if (token.kind == tok.STRING) { assert(token.text == "中😀\n"); found = true; }
+}
+assert(found);
+result = lexer.scan("/* unfinished");
+assert(result.error == "unterminated block comment");
+result = lexer.scan("str s=\"\\q\";");
+assert(result.error == "unknown escape");
+result=lexer.scan(R"SOURCE(str a=R"TAG(\n /*raw*/ “中”
+line)TAG";
+str b=R“(全角；\t)”;
+f32 f=0x1.fp-3f32; u32 n=0xFF_FFu32;
+)SOURCE");
+assert(result.error=="",result.error);
+assert(result.output[3].kind==tok.STRING && result.output[3].text=="\\n /*raw*/ “中”\nline");
+bool exponent_found; bool suffix_found;
+for (tok.Token current:result.output) {
+    if (current.text=="0x1.fp-3f32") { exponent_found=true; }
+    if (current.text=="0xFF_FFu32") { suffix_found=true; }
+}
+assert(exponent_found && suffix_found);
+result=lexer.scan("R\"tag(x)other\""); assert(result.error=="unterminated raw string");
+result=lexer.scan("R\"bad tag(x)bad tag\""); assert(result.error=="invalid raw string tag");
+result=lexer.scan("R\"abcdefghijklmnopq(x)abcdefghijklmnopq\""); assert(result.error=="invalid raw string tag");
+result=lexer.scan("R\"(a\r\nb\rc)\""); assert(result.error=="" && result.output[0].text=="a\nb\nc");
+out("ok\n");

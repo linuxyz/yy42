@@ -1,0 +1,4 @@
+// coding: utf-8
+// test: {}
+extern("y1_native_fixture"){fn acquire() class;fn release(class p) i32;fn release_count() i32;}
+class p=class(acquire(),release);class alias=p;p=nil;assert(release_count()==0);alias=nil;for(i32 i=0;i<300;i+=1){i32 scratch=i;}assert(release_count()==1);out("ok\n");

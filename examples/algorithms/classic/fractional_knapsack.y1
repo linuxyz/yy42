@@ -1,0 +1,6 @@
+// coding: utf-8
+// fractional_knapsack
+struct Item{f64 weight;f64 value;};
+fn fractional_knapsack(Item[] items,f64 capacity) f64{for(i32 i=1;i<items.len;i+=1){Item key=items[i];i32 j=i-1;while(j>=0 && items[j].value/items[j].weight<key.value/key.weight){items[j+1]=items[j];j-=1;}items[j+1]=key;}f64 total;for(Item item:items){if(capacity<=0.0){break;}f64 take=capacity<item.weight?capacity:item.weight;total+=take*item.value/item.weight;capacity-=take;}return total;}
+Item[*] a=[Item{weight:10.0,value:60.0},Item{weight:20.0,value:100.0},Item{weight:30.0,value:120.0}];assert(fractional_knapsack(a,50.0)==240.0);
+out("ok\n");

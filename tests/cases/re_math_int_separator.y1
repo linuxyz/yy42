@@ -1,0 +1,3 @@
+// coding: utf-8
+// test: {"error": "invalid digit separator"}
+i64 result=int("1__2");

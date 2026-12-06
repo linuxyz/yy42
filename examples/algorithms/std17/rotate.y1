@@ -1,0 +1,6 @@
+// coding: utf-8
+// rotate
+fn reverse_range(i32[] a,i32 first,i32 last){last-=1;while(first<last){a[first],a[last]=a[last],a[first];first+=1;last-=1;}}
+fn rotate(i32[] a,i32 middle) i32{assert(middle>=0 && middle<=a.len);reverse_range(a,0,middle);reverse_range(a,middle,a.len);reverse_range(a,0,a.len);return a.len-middle;}
+i32[*] a=[1,2,3,4,5];assert(rotate(a,2)==3);assert(a==[3,4,5,1,2]);
+out("ok\n");

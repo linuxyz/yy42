@@ -1,0 +1,4 @@
+// coding: utf-8
+// test: {"phase": "run"}
+str text=R“TAG(他说：“你好”；\q)TAG”; assert(text=="他说：“你好”；\\q");
+out("ok\n");

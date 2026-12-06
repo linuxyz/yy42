@@ -1,0 +1,5 @@
+// coding: utf-8
+// exclusive_scan
+fn exclusive_scan(const i32[] a,i32 initial) i32[*]{i32[*] r;i32 total=initial;for(i32 x:a){r.append(total);total+=x;}return r;}
+i32[*] a=[1,2,3];assert(exclusive_scan(a,0)==[0,1,3]);
+out("ok\n");

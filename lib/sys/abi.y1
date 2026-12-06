@@ -1,0 +1,4 @@
+// coding: utf-8
+using Size = u64;
+using Int = i32;
+using Long = i32;

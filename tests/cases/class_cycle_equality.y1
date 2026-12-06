@@ -1,0 +1,10 @@
+// coding: utf-8
+class Node { i32 value; Node next; };
+Node a = new(value: 1);
+Node b = new(value: 1);
+a.next = a;
+b.next = b;
+assert(a == b);
+b.value = 2;
+assert(a != b);
+out("ok\n");

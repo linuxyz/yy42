@@ -1,0 +1,8 @@
+// coding: utf-8
+// test: {"phase": "run"}
+struct Number { i32 value; };
+Number number=Number{value:3};
+fn get()i32{return 1+number;}
+i32 value=1+number;value+=1+number;
+assert(value==8);assert(get()==4);
+out("ok\n");

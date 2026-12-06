@@ -1,0 +1,8 @@
+// coding: utf-8
+// test: {"phase": "run"}
+assert(1_000_000==1000000); assert(0b1010_0110==166);
+assert(0xAB_CD==43981); assert(0Xab_cd==43981);
+assert(1_234.567_890==1234.567890); assert(1.0e1_0==10000000000.0);
+assert(1_000.0f32==1000.0f32); assert(0755==755);
+i32 _123=7; assert(_123==7);
+out("ok\n");

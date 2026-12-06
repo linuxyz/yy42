@@ -1,0 +1,5 @@
+// coding: utf-8
+// iter_swap
+fn iter_swap(i32[] a,i32 i,i32[] b,i32 j){i32 x=a[i];a[i]=b[j];b[j]=x;}
+i32[*] a=[1,2,3];iter_swap(a,0,a,2);assert(a==[3,2,1]);
+out("ok\n");

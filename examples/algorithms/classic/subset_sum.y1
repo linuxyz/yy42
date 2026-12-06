@@ -1,0 +1,6 @@
+// coding: utf-8
+// subset_sum
+fn zeros(i32 n) i32[*] { i32[*] a; for(i32 i=0;i<n;i+=1){a.append(0);} return a; }
+fn subset_sum(const i32[] a,i32 target) bool{i32[*] dp=zeros(target+1);dp[0]=1;for(i32 x:a){for(i32 s=target;s>=x;s-=1){if(dp[s-x]!=0){dp[s]=1;}}}return dp[target]!=0;}
+i32[*] a=[3,34,4,12,5,2];assert(subset_sum(a,9));assert(!subset_sum(a,30));
+out("ok\n");

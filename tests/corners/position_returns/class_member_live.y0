@@ -1,0 +1,3 @@
+// coding: utf-8
+// test: {"phase": "run"}
+class Node{i32 value;};Node node=new Node();fn field(Node item)i32&{return item.value;}field(node)=7;assert(node.value==7);out("ok\n");

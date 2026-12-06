@@ -1,0 +1,5 @@
+// coding: utf-8
+// find: Iterator result -> index; end -> array.len.
+fn find(const i32[] a,i32 value) i32 {for(i32 i=0;i<a.len;i+=1){if(a[i]==value){return i;}}return a.len;}
+i32[*] a=[-2,1,0,3]; assert(find(a,0)==2);
+out("ok\n");

@@ -1,0 +1,5 @@
+// coding: utf-8
+// includes
+fn includes(const i32[] a,const i32[] b) bool{i32 i;i32 j;while(j<b.len){if(i==a.len || b[j]<a[i]){return false;}if(a[i]==b[j]){j+=1;}i+=1;}return true;}
+i32[*] a=[1,2,2,3];i32[*] b=[2,2];i32[*] c=[2,2,2];assert(includes(a,b));assert(!includes(a,c));
+out("ok\n");

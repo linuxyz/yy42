@@ -1,0 +1,7 @@
+// coding: utf-8
+// segment_tree
+fn zeros(i32 n) i32[*] { i32[*] a; for(i32 i=0;i<n;i+=1){a.append(0);} return a; }
+fn update(i32[] tree,i32 n,i32 index,i32 value){index+=n;tree[index]=value;while(index>1){index/=2;tree[index]=tree[index*2]+tree[index*2+1];}}
+fn query(const i32[] tree,i32 n,i32 left,i32 right) i32{left+=n;right+=n;i32 sum;while(left<right){if(left%2==1){sum+=tree[left];left+=1;}if(right%2==1){right-=1;sum+=tree[right];}left/=2;right/=2;}return sum;}
+i32[*] tree=zeros(8);update(tree,4,0,2);update(tree,4,1,3);update(tree,4,2,5);update(tree,4,3,7);assert(query(tree,4,1,4)==15);
+out("ok\n");

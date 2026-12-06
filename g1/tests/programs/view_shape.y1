@@ -1,0 +1,4 @@
+// coding: utf-8
+// test: {"error": "array shape mismatch", "g0_error": "shape"}
+fn replace(i32[] values) { values=[1]; }
+i32[*] values=[2,3]; replace(values);

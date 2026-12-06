@@ -1,0 +1,6 @@
+// coding: utf-8
+// none_of
+fn positive(i32 x) bool { return x>0; }
+fn none_of(const i32[] a,fn(i32) bool pred) bool { for(i32 x:a){if(pred(x)){return false;}}return true; }
+i32[*] yes=[1,2,3]; i32[*] empty; i32[*] mixed=[-1,2]; assert(none_of(yes,positive)==false); assert(none_of(empty,positive)==true); assert(none_of(mixed,positive)==false);
+out("ok\n");

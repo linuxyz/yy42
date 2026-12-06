@@ -1,0 +1,5 @@
+// coding: utf-8
+// test: {"phase": "runtime"}
+class Wrapped { i32 value; };
+Wrapped wrapped;
+out("before\n"); out(1+wrapped);

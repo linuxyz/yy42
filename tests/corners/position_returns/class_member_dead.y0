@@ -1,0 +1,3 @@
+// coding: utf-8
+// test: {"phase": "runtime"}
+class Node{i32 value;};fn bad()i32&{Node local=new Node();return local.value;}out("before\n");bad()=1;

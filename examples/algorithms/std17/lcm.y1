@@ -1,0 +1,6 @@
+// coding: utf-8
+// lcm
+fn gcd(i32 a,i32 b) i32{a=abs(a);b=abs(b);while(b!=0){i32 r=a%b;a=b;b=r;}return a;}
+fn lcm(i32 a,i32 b) i32{if(a==0 || b==0){return 0;}return abs((a/gcd(a,b))*b);}
+assert(lcm(12,18)==36);assert(lcm(0,9)==0);
+out("ok\n");

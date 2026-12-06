@@ -1,0 +1,15 @@
+// coding: utf-8
+fn first(const i32[] values) i32 { return values[0]; }
+fn set_first(i32[] values) { values[0] = 9; }
+fn(const i32[]) i32 reader = first;
+fn(i32[]) writer = set_first;
+const i32[2] values = [3, 4];
+assert(reader(values) == 3 && reader([7]) == 7);
+writer(*values);
+assert(values[0] == 3);
+
+fn answer() i32 { return 42; }
+bool enabled = true;
+fn() i32 selected = enabled ? answer : nil;
+assert(selected != nil && selected() == 42);
+out("ok\n");

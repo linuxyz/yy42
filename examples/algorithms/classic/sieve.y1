@@ -1,0 +1,6 @@
+// coding: utf-8
+// sieve
+fn zeros(i32 n) i32[*] { i32[*] a; for(i32 i=0;i<n;i+=1){a.append(0);} return a; }
+fn sieve(i32 limit) i32[*]{i32[*] marked=zeros(limit+1);for(i32 p=2;p<=limit/p;p+=1){if(marked[p]==0){for(i32 m=p*p;m<=limit;m+=p){marked[m]=1;}}}i32[*] primes;for(i32 n=2;n<=limit;n+=1){if(marked[n]==0){primes.append(n);}}return primes;}
+assert(sieve(20)==[2,3,5,7,11,13,17,19]);
+out("ok\n");

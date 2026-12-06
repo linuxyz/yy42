@@ -1,0 +1,7 @@
+// coding: utf-8
+// polygon_area: Returns exact doubled area.
+struct Point{i32 x;i32 y;};
+fn cross(Point a,Point b,Point c) i64{return i64(b.x-a.x)*i64(c.y-a.y)-i64(b.y-a.y)*i64(c.x-a.x);}
+fn polygon_area(const Point[] polygon) i64{i64 twice;for(i32 i=0;i<polygon.len;i+=1){Point a=polygon[i];Point b=polygon[(i+1)%polygon.len];twice+=i64(a.x)*i64(b.y)-i64(a.y)*i64(b.x);}return abs(twice);}
+Point[*] p=[Point{x:0,y:0},Point{x:4,y:0},Point{x:4,y:3},Point{x:0,y:3}];assert(polygon_area(p)==i64(24));
+out("ok\n");

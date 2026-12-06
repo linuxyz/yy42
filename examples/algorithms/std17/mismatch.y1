@@ -1,0 +1,5 @@
+// coding: utf-8
+// mismatch
+fn mismatch(const i32[] a,const i32[] b) (i32,i32) {i32 i;while(i<a.len && i<b.len && a[i]==b[i]){i+=1;}return i,i;}
+i32[*] a=[1,2,3];i32[*] b=[1,7,3];i32 i;i32 j;i,j=mismatch(a,b);assert(i==1 && j==1);
+out("ok\n");

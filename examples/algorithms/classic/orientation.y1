@@ -1,0 +1,6 @@
+// coding: utf-8
+// orientation
+struct Point{i32 x;i32 y;};
+fn cross(Point a,Point b,Point c) i64{return i64(b.x-a.x)*i64(c.y-a.y)-i64(b.y-a.y)*i64(c.x-a.x);}
+Point a=Point{x:0,y:0};Point b=Point{x:2,y:0};Point c=Point{x:1,y:1};assert(cross(a,b,c)>i64(0));
+out("ok\n");

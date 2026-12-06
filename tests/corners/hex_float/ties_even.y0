@@ -1,0 +1,5 @@
+// coding: utf-8
+// test: {"phase": "run"}
+assert(0x1.000001p0f32==1.0f32);
+assert(0x1.000003p0f32==0x1.000004p0f32);
+out("ok\n");

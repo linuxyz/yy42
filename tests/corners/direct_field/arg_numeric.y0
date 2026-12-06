@@ -1,0 +1,3 @@
+// coding: utf-8
+// test: {"phase": "run", "stdout": "3"}
+struct Number { i32 value; }; Number number = Number{value:3}; fn take(i64 x)i64{return x;}out(i32(take(number)));

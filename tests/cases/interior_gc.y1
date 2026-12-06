@@ -1,0 +1,23 @@
+// coding: utf-8
+// test: {}
+i32 released;
+using Tick=fn() i32;
+struct Counter {
+    i32 value;
+    fn tick() i32 { this.value+=1; return this.value; }
+};
+class Owner {
+    Counter counter;
+    ~Owner() { released+=1; }
+};
+class Pressure { i32 value; };
+Owner object=new Owner(counter:Counter{value:41});
+fn capture(Owner source) Tick { return source.counter.tick; }
+Tick saved=capture(object);
+for(i32 first=0;first<600;first+=1) { Pressure before=new Pressure(value:first); }
+assert(released==0 && saved()==42);
+saved=nil;
+object=nil;
+for(i32 second=0;second<600;second+=1) { Pressure after=new Pressure(value:second); }
+assert(released==1);
+out("ok\n");

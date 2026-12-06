@@ -1,0 +1,3 @@
+// coding: utf-8
+// test: {"phase": "compile"}
+struct A{i32 x;};struct B{A a;};struct C{B b;};fn value(A a)i32{return a.x;}C c;value(c);

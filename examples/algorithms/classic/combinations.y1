@@ -1,0 +1,6 @@
+// coding: utf-8
+// combinations: Enumerated combinations encoded as decimal digits for n<=9.
+fn choose(i32 next,i32 n,i32 remaining,i32[*] current,i32[*] encoded){if(remaining==0){i32 value;for(i32 x:current){value=value*10+x;}encoded.append(value);return;}for(i32 i=next;i<=n-remaining+1;i+=1){current.append(i);choose(i+1,n,remaining-1,current,encoded);current.pop();}}
+fn combinations(i32 n,i32 k) i32[*]{i32[*] current;i32[*] result;choose(1,n,k,current,result);return result;}
+assert(combinations(4,2)==[12,13,14,23,24,34]);
+out("ok\n");

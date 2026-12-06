@@ -1,0 +1,29 @@
+// coding: utf-8
+const i32 END = 0;
+const i32 NAME = 1;
+const i32 NUMBER = 2;
+const i32 STRING = 3;
+const i32 CHARACTER = 4;
+const i32 SYMBOL = 5;
+const i32 NEWLINE = 6;
+
+class Token {
+    i32 kind;
+    str text;
+    i32 line = 1;
+    i32 column = 1;
+};
+
+fn normalize(char value) char {
+    if (value == '【') { return '['; }
+    if (value == '】') { return ']'; }
+    if (value == '') { return value; }
+    i32 code = i32(ord(value));
+    if (code >= 65281 && code <= 65374) {
+        i32 ascii = code - 65248;
+        bool letter = (ascii >= 65 && ascii <= 90) || (ascii >= 97 && ascii <= 122);
+        bool digit = ascii >= 48 && ascii <= 57;
+        if (!letter && !digit) { return chr(u32(ascii)); }
+    }
+    return value;
+}

@@ -1,0 +1,4 @@
+// coding: utf-8
+// test: {"phase": "run"}
+str text=R＂T(【1，2】；\n)T＂; assert(text=="【1，2】；\\n");
+out("ok\n");

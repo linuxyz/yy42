@@ -1,0 +1,4 @@
+// coding: utf-8
+// test: {"phase": "run"}
+struct A{i32 x;};struct B{A a;};fn value(A a)i32{return a.x;}B b=B{a:A{x:7}};assert(value(b)==7);
+out("ok\n");

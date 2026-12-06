@@ -1,2 +1,76 @@
 # YY42
-YY42 is Yet Your final answer
+
+YY42 is Yet Your final Answer — YY42 Programming Language.
+
+Y0 定义类型、表达式、数组、类、函数和控制流，源文件后缀为 `.y0`。Y1 在此基础上提供脚本装载、模块、资源管理、解释器服务和 C ABI，源文件后缀为 `.y1`。语言定义见 [NFR-Y0.md](NFR-Y0.md)、[NFR-Y1.md](NFR-Y1.md)，紧凑编码约定见 [AGENT-y1.md](AGENT-y1.md)。
+
+## 构建和执行
+
+默认从 `g0/` 构建 C11 解释器，支持 Windows x86-64 和 Linux x86-64。Windows 默认使用 LLVM-MinGW；`--toolchain w64devkit` 使用 `C:\Apps\w64devkit` 的 GCC，并将产物放到独立目录。详细选项见 [构建说明](docs/BUILDING.md)。
+
+```powershell
+python tools/build.py
+build/g0/y1-g0.exe examples/language/array_views.y1
+build/g0/y1-g0.exe --check examples/language/literals.y1
+build/g0/y1-g0.exe examples/algorithms/classic/quick_sort.y1
+```
+
+无参数启动或执行 `repl` 进入持久会话，支持多行输入、表达式展示、`:help`、`:type EXPR`、`:cancel`、`:reset` 和 `:quit`。
+
+```powershell
+build/g0/y1-g0.exe
+build/g0/y1-g0.exe repl
+```
+
+CMake 只编译 C。以下配置使用 LLVM-MinGW 的 make 工具：
+
+```powershell
+cmake -S . -B build/cmake-g0-c11 -G "MinGW Makefiles" -DCMAKE_C_COMPILER=C:/DevHome/.tools/llvm-mingw/bin/clang.exe -DCMAKE_MAKE_PROGRAM=C:/DevHome/.tools/llvm-mingw/bin/mingw32-make.exe -DCMAKE_BUILD_TYPE=Release
+cmake --build build/cmake-g0-c11 --parallel 2
+ctest --test-dir build/cmake-g0-c11 --output-on-failure
+```
+
+## 源码与接口
+
+实现结构及运行文件见 [C11 g0 实现](docs/IMPLEMENTATION.md)。`y1_core` 包含解释器；独立的 `y1_runtime` 提供静态库和动态库，默认静态链接。内建函数的 ID、模块、Y1 签名、运行符号、适配方式和副作用集中在 `g0/builtins/table.def`。公共接口与扩展共享方式见 [公共运行库](docs/RUNTIME.md)。
+
+- [增加内建函数](docs/ADDING_BUILTINS.md)
+- [已注册签名](docs/BUILTINS.md)
+- [示例说明](examples/README.md)
+- [边界测试说明](tests/corners/README.md)
+
+```powershell
+build/g0/y1-g0.exe --list-builtins
+python tools/sync_builtins.py build/g0/y1-g0.exe --check
+```
+
+C++17 参考实现及相关资料保存在 `docs/reference/c++17/`，不参与默认构建或 CMake 构建。
+
+## 验证
+
+```powershell
+python tools/test.py
+python tools/test_corners.py
+python tools/test_integer.py
+python tools/test_runtime.py
+python tools/test_repl.py
+python tools/test_process.py
+python tools/test_source_encoding.py
+build/g0/builtin_registry_test.exe
+```
+
+`examples/algorithms/` 包含 173 个独立算法，`examples/language/` 展示当前语言的类型与接口用法。两组示例都参加正常回归。测试失败返回非零，报告写入 `build/reports/`。
+
+## 代际文件
+
+当前支持 Y0 与 Y1 的解释器命名为 `y1-g0`：`y1` 表示支持的语言层级，`g0` 表示实现代际；Windows 加 `.exe`。当前默认产物是 `build/g0/y1-g0.exe`。每代的源码、执行文件、运行库和验证报告分别保存，已有命名快照不覆盖。
+
+```powershell
+python tools/generations.py g0-c11-r1 --binary build/g0/y1-g0.exe
+```
+
+`build/g0/generation.json` 记录实现语言、执行文件及源码哈希。`g1/` 保存 Y1 编写的引导解释器，使用独立目录和固定的宿主文件；本次工作只调整 g0。
+
+## Vim 高亮
+
+语法文件位于 [editors/vim/syntax/y1.vim](editors/vim/syntax/y1.vim)，支持 `.y0` 和 `.y1`。安装说明见 [editors/vim/README.md](editors/vim/README.md)。

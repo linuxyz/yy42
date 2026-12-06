@@ -1,0 +1,4 @@
+// coding: utf-8
+// test: {"phase": "run"}
+assert(sizeof(i32)==u64(4));
+out("ok\n");

@@ -1,0 +1,3 @@
+// coding: utf-8
+// test: {"phase": "compile"}
+fn set(i32[] a){} fn(const i32[]) f=set;

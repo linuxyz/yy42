@@ -1,0 +1,4 @@
+// coding: utf-8
+using Size = u@YY42_POINTER_BITS@;
+using Int = i32;
+using Long = i@YY42_LONG_BITS@;

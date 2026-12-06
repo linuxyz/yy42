@@ -1,0 +1,3 @@
+// coding: utf-8
+// test: {"phase": "compile", "levels": ["y0"]}
+extern{fn puts(i32 value)i32;}

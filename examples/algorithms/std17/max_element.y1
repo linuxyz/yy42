@@ -1,0 +1,5 @@
+// coding: utf-8
+// max_element
+fn max_element(const i32[] a) i32{if(a.len==0){return 0;}i32 best;for(i32 i=1;i<a.len;i+=1){if(a[i]>a[best]){best=i;}}return best;}
+i32[*] a=[3,1,9,1,9];assert(max_element(a)==2);
+out("ok\n");

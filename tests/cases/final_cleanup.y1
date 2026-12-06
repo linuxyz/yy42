@@ -1,0 +1,4 @@
+// coding: utf-8
+// test: {"stdout": "ok\nclosed\n"}
+class Resource{~Resource(){out("closed\n");}};
+Resource r=new();out("ok\n");

@@ -1,0 +1,3 @@
+// coding: utf-8
+// test: {"phase": "compile"}
+struct A{};struct B{A a;};struct C{B b;};fn take(A a){}C c;take(c);

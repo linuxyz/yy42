@@ -1,0 +1,5 @@
+// coding: utf-8
+// modular_power
+fn modular_power(i64 base,i64 exponent,i64 modulus) i64{i64 result=i64(1)%modulus;base=base%modulus;while(exponent>i64(0)){if(exponent%i64(2)==i64(1)){result=result*base%modulus;}base=base*base%modulus;exponent/=i64(2);}return result;}
+assert(modular_power(i64(2),i64(10),i64(1000))==i64(24));
+out("ok\n");

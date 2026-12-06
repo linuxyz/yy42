@@ -1,0 +1,4 @@
+// coding: utf-8
+// test: {"phase": "run"}
+i32 cursor;fn next()i32{i32 old=cursor;cursor+=1;return old;}i32[2] a=[10,20];a[next()]=a[next()]+1;assert(a==[21,20] && cursor==2);
+out("ok\n");

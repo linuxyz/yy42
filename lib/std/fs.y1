@@ -1,0 +1,22 @@
+// coding: utf-8
+import sys/fs as native;
+
+fn read_text(const str path) str {
+    class handle = native.open(path, "rb");
+    assert(handle != nil, "cannot open " + path);
+    u8[*] bytes;
+    while (true) {
+        u8[*] chunk = native.read(handle, 65536);
+        if (chunk.len == 0) { break; }
+        for (u8 value : chunk) { bytes.append(value); }
+    }
+    assert(native.close(handle), "cannot close " + path);
+    return str(bytes);
+}
+
+fn write_text(const str path, const str text) {
+    class handle = native.open(path, "wb");
+    assert(handle != nil, "cannot open " + path);
+    native.print(handle, text);
+    assert(native.close(handle), "cannot close " + path);
+}

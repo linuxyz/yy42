@@ -1,0 +1,3 @@
+// coding: utf-8
+// test: {"phase": "compile"}
+class Box{i32 value;fn slot()i32&{return this.value;}};Box object=new Box();fn()i32 saved=object.slot;

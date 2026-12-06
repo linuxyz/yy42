@@ -1,0 +1,5 @@
+// coding: utf-8
+// move: Typed Y1 value copy; C++ move ownership is not imported.
+fn move(const i32[] a) i32[*] {i32[*] r;for(i32 i=0;i<a.len;i+=1){r.append(a[i]);}return r;}
+i32[*] a=[1,2,3];i32[*] r=move(a);assert(r==[1,2,3]);
+out("ok\n");

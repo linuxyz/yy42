@@ -1,0 +1,3 @@
+// coding: utf-8
+// test: {"error": "invalidated"}
+struct P{i32 x;}; fn f(P p,P[*] a){a.pop(); p.x=1;} P[*] a=[P{x:1}]; f(a[0],a);

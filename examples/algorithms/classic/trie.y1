@@ -1,0 +1,7 @@
+// coding: utf-8
+// trie: Lowercase ASCII keys; reference-valued trie nodes.
+class Node {Node[26] children;bool terminal;};
+fn insert(Node root,str word){Node cursor=root;for(char c:word){i32 i=i32(ord(c)-u32(97));if(cursor.children[i]==nil){cursor.children[i]=new Node();}cursor=cursor.children[i];}cursor.terminal=true;}
+fn contains(Node root,str word) bool{Node cursor=root;for(char c:word){i32 i=i32(ord(c)-u32(97));if(cursor.children[i]==nil){return false;}cursor=cursor.children[i];}return cursor.terminal;}
+Node root=new();insert(root,"cat");insert(root,"car");assert(contains(root,"cat"));assert(!contains(root,"ca"));assert(!contains(root,"dog"));
+out("ok\n");

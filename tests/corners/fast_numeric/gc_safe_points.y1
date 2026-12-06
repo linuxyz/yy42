@@ -1,0 +1,3 @@
+// coding: utf-8
+// test: {"phase":"run"}
+i32 closed;class Guard{~Guard(){closed+=1;}};Guard guard=new Guard();guard=nil;i32 iterations;while(closed==0&&iterations<1_000_000){iterations+=1;}assert(closed==1);out("ok\n");

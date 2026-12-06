@@ -1,0 +1,5 @@
+// coding: utf-8
+// huffman_cost
+fn huffman_cost(i32[*] weights) i32{i32 total;while(weights.len>1){i32 i;for(i32 k=1;k<weights.len;k+=1){if(weights[k]<weights[i]){i=k;}}i32 first=weights[i];weights[i]=weights[-1];weights.pop();i32 j;for(i32 x=1;x<weights.len;x+=1){if(weights[x]<weights[j]){j=x;}}i32 sum=first+weights[j];weights[j]=weights[-1];weights.pop();weights.append(sum);total+=sum;}return total;}
+i32[*] weights=[5,9,12,13,16,45];assert(huffman_cost(weights)==224);
+out("ok\n");

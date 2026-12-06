@@ -1,0 +1,8 @@
+// coding: utf-8
+// kosaraju_scc
+fn zeros(i32 n) i32[*] { i32[*] a; for(i32 i=0;i<n;i+=1){a.append(0);} return a; }
+fn finish(const i32[,] g,i32 u,i32[] seen,i32[*] order){seen[u]=1;for(i32 v=0;v<g[].len;v+=1){if(g[u,v]!=0 && seen[v]==0){finish(g,v,seen,order);}}order.append(u);}
+fn reverse_visit(const i32[,] g,i32 u,i32[] seen){seen[u]=1;for(i32 v=0;v<g[].len;v+=1){if(g[v,u]!=0 && seen[v]==0){reverse_visit(g,v,seen);}}}
+fn kosaraju_scc(const i32[,] g) i32{i32[*] seen=zeros(g[].len);i32[*] order;for(i32 u=0;u<g[].len;u+=1){if(seen[u]==0){finish(g,u,seen,order);}}for(i32 i=0;i<seen.len;i+=1){seen[i]=0;}i32 count;for(i32 j=order.len-1;j>=0;j-=1){if(seen[order[j]]==0){count+=1;reverse_visit(g,order[j],seen);}}return count;}
+i32[4,4] g=[[0,1,0,0],[1,0,1,0],[0,0,0,1],[0,0,1,0]];assert(kosaraju_scc(g)==2);
+out("ok\n");

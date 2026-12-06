@@ -1,0 +1,3 @@
+// coding: utf-8
+// test: {}
+import ./modules/value as a;import ./modules/value as b;assert(a.get()==1);a.n=7;assert(b.get()==7);out("ok\n");

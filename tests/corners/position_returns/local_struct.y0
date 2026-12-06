@@ -1,0 +1,3 @@
+// coding: utf-8
+// test: {"phase": "compile"}
+struct Point{i32 x;};fn bad()i32&{Point local;return local.x;}

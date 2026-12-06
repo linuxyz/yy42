@@ -1,0 +1,3 @@
+// coding: utf-8
+// test: {"error": "unterminated raw string", "g0_error": "unterminated literal"}
+str value=R"tag(text)other";

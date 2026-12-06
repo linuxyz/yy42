@@ -1,0 +1,5 @@
+// coding: utf-8
+// quick_select
+fn quick_select(i32[] a,i32 k) i32{i32 lo;i32 hi=a.len-1;while(lo<hi){i32 pivot=a[hi];i32 i=lo;for(i32 j=lo;j<hi;j+=1){if(a[j]<pivot){if(i!=j){a[i],a[j]=a[j],a[i];}i+=1;}}if(i!=hi){a[i],a[hi]=a[hi],a[i];}if(i==k){return a[i];}if(i<k){lo=i+1;}else{hi=i-1;}}return a[lo];}
+i32[*] a=[7,2,5,1,9,3];assert(quick_select(a,3)==5);
+out("ok\n");

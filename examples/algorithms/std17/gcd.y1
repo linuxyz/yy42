@@ -1,0 +1,5 @@
+// coding: utf-8
+// gcd
+fn gcd(i32 a,i32 b) i32{a=abs(a);b=abs(b);while(b!=0){i32 r=a%b;a=b;b=r;}return a;}
+assert(gcd(48,18)==6);assert(gcd(-48,18)==6);assert(gcd(0,0)==0);
+out("ok\n");

@@ -1,0 +1,4 @@
+// coding: utf-8
+// test: {"phase": "run", "args": ["ignored"]}
+str text=R"(C:\DevHome\tools\qbe.exe)"; assert(text=="C:\\DevHome\\tools\\qbe.exe");
+out("ok\n");

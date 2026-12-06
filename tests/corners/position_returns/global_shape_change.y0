@@ -1,0 +1,3 @@
+// coding: utf-8
+// test: {"phase": "run"}
+i32[*] values=[1];fn view()i32[]&{return values;}fn grow(i32[] input){values.append(2);assert(input.len==2);}grow(view());assert(view().len==2);out("ok\n");

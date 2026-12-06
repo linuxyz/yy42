@@ -1,0 +1,4 @@
+// coding: utf-8
+// test: {}
+import sys/socket;
+class a;class b;a,b=socket.socketpair();assert(a!=nil && b!=nil);assert(socket.setsockopt(b,"recv_timeout_ms",2000));u8[*] data=u8[*]("hello");assert(socket.send(a,data)==5);u8[*] result=socket.recv(b,5);assert(str(result)=="hello");assert(socket.shutdown(a,1));assert(socket.recv(b,1).len==0);assert(socket.close(a));assert(socket.close(b));out("ok\n");

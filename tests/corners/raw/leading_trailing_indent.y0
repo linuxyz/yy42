@@ -1,0 +1,7 @@
+// coding: utf-8
+// test: {"phase": "run"}
+str text=R"(
+  first
+    second
+)"; assert(text=="\n  first\n    second\n");
+out("ok\n");

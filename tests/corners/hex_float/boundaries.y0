@@ -1,0 +1,8 @@
+// coding: utf-8
+// test: {"phase": "run"}
+f32 normal=0x1p-126f32; f32 tiny=0x1p-149f32;
+assert(normal>0.0f32 && tiny>0.0f32 && tiny<normal);
+assert(0x1p-150f32==0.0f32);
+f64 least=0x1p-1074; assert(least>0.0 && least/2.0==0.0);
+assert(0x1.fffffffffffffp1023>1.0e308);
+out("ok\n");

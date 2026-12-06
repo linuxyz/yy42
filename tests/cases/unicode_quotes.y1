@@ -1,0 +1,6 @@
+// coding: utf-8
+// test: {}
+i32【3】 数组 ＝ 【1，2，3】；
+str 文本 ＝ “你好”；
+char 字符 ＝ ‘中’；
+assert（数组【0】＝＝1）； assert（length（文本）＝＝2）； assert（字符＝＝'中'）； out（"ok\n"）；

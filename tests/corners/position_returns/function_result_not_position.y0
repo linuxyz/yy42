@@ -1,0 +1,3 @@
+// coding: utf-8
+// test: {"phase": "compile"}
+using Op=fn(i32)i32;fn twice(i32 value)i32{return value*2;}Op operation=twice;fn slot()Op&{return operation;}slot()(3)=9;

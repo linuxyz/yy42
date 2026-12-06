@@ -1,0 +1,11 @@
+// coding: utf-8
+// test: {"phase": "run"}
+struct Numbers { i16 narrow; i32 exact; };
+Numbers numbers=Numbers{narrow:2i16,exact:7};
+fn take(i32 value)i32{return value;}
+assert(take(numbers)==2); assert(1+numbers==3);
+fn pick(i64 value)i32{return 1;}
+fn pick(i32 value)i32{return 2;}
+// All field-based candidates have the same rank; definition order wins.
+assert(pick(numbers)==1);
+out("ok\n");

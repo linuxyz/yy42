@@ -1,0 +1,7 @@
+// coding: utf-8
+// test: {}
+fn f(i64 x) i32{return 64;}
+fn f(i32 x) i32{return 32;}
+fn parse(str x) i32{return 7;}
+fn parse(str x) bool{return true;}
+assert(f(1)==32); bool b=parse(""); i32 n=parse(""); assert(b && n==7); out("ok\n");

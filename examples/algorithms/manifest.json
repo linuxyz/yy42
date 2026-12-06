@@ -1,0 +1,1040 @@
+[
+  {
+    "name": "all_of",
+    "group": "std17",
+    "file": "std17/all_of.y1",
+    "adaptation": ""
+  },
+  {
+    "name": "any_of",
+    "group": "std17",
+    "file": "std17/any_of.y1",
+    "adaptation": ""
+  },
+  {
+    "name": "none_of",
+    "group": "std17",
+    "file": "std17/none_of.y1",
+    "adaptation": ""
+  },
+  {
+    "name": "for_each",
+    "group": "std17",
+    "file": "std17/for_each.y1",
+    "adaptation": "Function values replace C++ callable templates; side effects are explicit."
+  },
+  {
+    "name": "for_each_n",
+    "group": "std17",
+    "file": "std17/for_each_n.y1",
+    "adaptation": "Function values replace C++ callable templates; side effects are explicit."
+  },
+  {
+    "name": "count",
+    "group": "std17",
+    "file": "std17/count.y1",
+    "adaptation": ""
+  },
+  {
+    "name": "count_if",
+    "group": "std17",
+    "file": "std17/count_if.y1",
+    "adaptation": ""
+  },
+  {
+    "name": "find",
+    "group": "std17",
+    "file": "std17/find.y1",
+    "adaptation": "Iterator result -> index; end -> array.len."
+  },
+  {
+    "name": "find_if",
+    "group": "std17",
+    "file": "std17/find_if.y1",
+    "adaptation": "Iterator result -> index; end -> array.len."
+  },
+  {
+    "name": "find_if_not",
+    "group": "std17",
+    "file": "std17/find_if_not.y1",
+    "adaptation": "Iterator result -> index; end -> array.len."
+  },
+  {
+    "name": "mismatch",
+    "group": "std17",
+    "file": "std17/mismatch.y1",
+    "adaptation": ""
+  },
+  {
+    "name": "equal",
+    "group": "std17",
+    "file": "std17/equal.y1",
+    "adaptation": ""
+  },
+  {
+    "name": "search",
+    "group": "std17",
+    "file": "std17/search.y1",
+    "adaptation": ""
+  },
+  {
+    "name": "find_end",
+    "group": "std17",
+    "file": "std17/find_end.y1",
+    "adaptation": ""
+  },
+  {
+    "name": "find_first_of",
+    "group": "std17",
+    "file": "std17/find_first_of.y1",
+    "adaptation": ""
+  },
+  {
+    "name": "adjacent_find",
+    "group": "std17",
+    "file": "std17/adjacent_find.y1",
+    "adaptation": ""
+  },
+  {
+    "name": "search_n",
+    "group": "std17",
+    "file": "std17/search_n.y1",
+    "adaptation": ""
+  },
+  {
+    "name": "copy",
+    "group": "std17",
+    "file": "std17/copy.y1",
+    "adaptation": ""
+  },
+  {
+    "name": "copy_n",
+    "group": "std17",
+    "file": "std17/copy_n.y1",
+    "adaptation": ""
+  },
+  {
+    "name": "copy_if",
+    "group": "std17",
+    "file": "std17/copy_if.y1",
+    "adaptation": ""
+  },
+  {
+    "name": "copy_backward",
+    "group": "std17",
+    "file": "std17/copy_backward.y1",
+    "adaptation": ""
+  },
+  {
+    "name": "move",
+    "group": "std17",
+    "file": "std17/move.y1",
+    "adaptation": "Typed Y1 value copy; C++ move ownership is not imported."
+  },
+  {
+    "name": "move_backward",
+    "group": "std17",
+    "file": "std17/move_backward.y1",
+    "adaptation": "Typed Y1 value copy; C++ move ownership is not imported."
+  },
+  {
+    "name": "fill",
+    "group": "std17",
+    "file": "std17/fill.y1",
+    "adaptation": ""
+  },
+  {
+    "name": "fill_n",
+    "group": "std17",
+    "file": "std17/fill_n.y1",
+    "adaptation": ""
+  },
+  {
+    "name": "transform",
+    "group": "std17",
+    "file": "std17/transform.y1",
+    "adaptation": ""
+  },
+  {
+    "name": "generate",
+    "group": "std17",
+    "file": "std17/generate.y1",
+    "adaptation": ""
+  },
+  {
+    "name": "generate_n",
+    "group": "std17",
+    "file": "std17/generate_n.y1",
+    "adaptation": ""
+  },
+  {
+    "name": "remove",
+    "group": "std17",
+    "file": "std17/remove.y1",
+    "adaptation": "Removal returns logical new end; trailing elements retained."
+  },
+  {
+    "name": "remove_if",
+    "group": "std17",
+    "file": "std17/remove_if.y1",
+    "adaptation": "Removal returns logical new end; trailing elements retained."
+  },
+  {
+    "name": "remove_copy",
+    "group": "std17",
+    "file": "std17/remove_copy.y1",
+    "adaptation": ""
+  },
+  {
+    "name": "remove_copy_if",
+    "group": "std17",
+    "file": "std17/remove_copy_if.y1",
+    "adaptation": ""
+  },
+  {
+    "name": "replace",
+    "group": "std17",
+    "file": "std17/replace.y1",
+    "adaptation": ""
+  },
+  {
+    "name": "replace_if",
+    "group": "std17",
+    "file": "std17/replace_if.y1",
+    "adaptation": ""
+  },
+  {
+    "name": "replace_copy",
+    "group": "std17",
+    "file": "std17/replace_copy.y1",
+    "adaptation": ""
+  },
+  {
+    "name": "replace_copy_if",
+    "group": "std17",
+    "file": "std17/replace_copy_if.y1",
+    "adaptation": ""
+  },
+  {
+    "name": "swap",
+    "group": "std17",
+    "file": "std17/swap.y1",
+    "adaptation": "Scalar parameters are values: replacement pair is explicitly returned."
+  },
+  {
+    "name": "iter_swap",
+    "group": "std17",
+    "file": "std17/iter_swap.y1",
+    "adaptation": ""
+  },
+  {
+    "name": "swap_ranges",
+    "group": "std17",
+    "file": "std17/swap_ranges.y1",
+    "adaptation": ""
+  },
+  {
+    "name": "reverse",
+    "group": "std17",
+    "file": "std17/reverse.y1",
+    "adaptation": ""
+  },
+  {
+    "name": "reverse_copy",
+    "group": "std17",
+    "file": "std17/reverse_copy.y1",
+    "adaptation": ""
+  },
+  {
+    "name": "rotate",
+    "group": "std17",
+    "file": "std17/rotate.y1",
+    "adaptation": ""
+  },
+  {
+    "name": "rotate_copy",
+    "group": "std17",
+    "file": "std17/rotate_copy.y1",
+    "adaptation": ""
+  },
+  {
+    "name": "unique",
+    "group": "std17",
+    "file": "std17/unique.y1",
+    "adaptation": ""
+  },
+  {
+    "name": "unique_copy",
+    "group": "std17",
+    "file": "std17/unique_copy.y1",
+    "adaptation": ""
+  },
+  {
+    "name": "shuffle",
+    "group": "std17",
+    "file": "std17/shuffle.y1",
+    "adaptation": "Fisher-Yates with explicit seedable Y1 generator."
+  },
+  {
+    "name": "sample",
+    "group": "std17",
+    "file": "std17/sample.y1",
+    "adaptation": ""
+  },
+  {
+    "name": "is_partitioned",
+    "group": "std17",
+    "file": "std17/is_partitioned.y1",
+    "adaptation": ""
+  },
+  {
+    "name": "partition",
+    "group": "std17",
+    "file": "std17/partition.y1",
+    "adaptation": ""
+  },
+  {
+    "name": "partition_copy",
+    "group": "std17",
+    "file": "std17/partition_copy.y1",
+    "adaptation": ""
+  },
+  {
+    "name": "stable_partition",
+    "group": "std17",
+    "file": "std17/stable_partition.y1",
+    "adaptation": ""
+  },
+  {
+    "name": "partition_point",
+    "group": "std17",
+    "file": "std17/partition_point.y1",
+    "adaptation": ""
+  },
+  {
+    "name": "is_sorted",
+    "group": "std17",
+    "file": "std17/is_sorted.y1",
+    "adaptation": ""
+  },
+  {
+    "name": "is_sorted_until",
+    "group": "std17",
+    "file": "std17/is_sorted_until.y1",
+    "adaptation": ""
+  },
+  {
+    "name": "sort",
+    "group": "std17",
+    "file": "std17/sort.y1",
+    "adaptation": ""
+  },
+  {
+    "name": "stable_sort",
+    "group": "std17",
+    "file": "std17/stable_sort.y1",
+    "adaptation": "Stable merge chooses left element on equality."
+  },
+  {
+    "name": "partial_sort",
+    "group": "std17",
+    "file": "std17/partial_sort.y1",
+    "adaptation": ""
+  },
+  {
+    "name": "partial_sort_copy",
+    "group": "std17",
+    "file": "std17/partial_sort_copy.y1",
+    "adaptation": ""
+  },
+  {
+    "name": "nth_element",
+    "group": "std17",
+    "file": "std17/nth_element.y1",
+    "adaptation": ""
+  },
+  {
+    "name": "lower_bound",
+    "group": "std17",
+    "file": "std17/lower_bound.y1",
+    "adaptation": ""
+  },
+  {
+    "name": "upper_bound",
+    "group": "std17",
+    "file": "std17/upper_bound.y1",
+    "adaptation": ""
+  },
+  {
+    "name": "binary_search",
+    "group": "std17",
+    "file": "std17/binary_search.y1",
+    "adaptation": ""
+  },
+  {
+    "name": "equal_range",
+    "group": "std17",
+    "file": "std17/equal_range.y1",
+    "adaptation": ""
+  },
+  {
+    "name": "merge",
+    "group": "std17",
+    "file": "std17/merge.y1",
+    "adaptation": ""
+  },
+  {
+    "name": "inplace_merge",
+    "group": "std17",
+    "file": "std17/inplace_merge.y1",
+    "adaptation": ""
+  },
+  {
+    "name": "includes",
+    "group": "std17",
+    "file": "std17/includes.y1",
+    "adaptation": ""
+  },
+  {
+    "name": "set_union",
+    "group": "std17",
+    "file": "std17/set_union.y1",
+    "adaptation": ""
+  },
+  {
+    "name": "set_intersection",
+    "group": "std17",
+    "file": "std17/set_intersection.y1",
+    "adaptation": ""
+  },
+  {
+    "name": "set_difference",
+    "group": "std17",
+    "file": "std17/set_difference.y1",
+    "adaptation": ""
+  },
+  {
+    "name": "set_symmetric_difference",
+    "group": "std17",
+    "file": "std17/set_symmetric_difference.y1",
+    "adaptation": ""
+  },
+  {
+    "name": "is_heap_until",
+    "group": "std17",
+    "file": "std17/is_heap_until.y1",
+    "adaptation": ""
+  },
+  {
+    "name": "is_heap",
+    "group": "std17",
+    "file": "std17/is_heap.y1",
+    "adaptation": ""
+  },
+  {
+    "name": "make_heap",
+    "group": "std17",
+    "file": "std17/make_heap.y1",
+    "adaptation": ""
+  },
+  {
+    "name": "push_heap",
+    "group": "std17",
+    "file": "std17/push_heap.y1",
+    "adaptation": ""
+  },
+  {
+    "name": "pop_heap",
+    "group": "std17",
+    "file": "std17/pop_heap.y1",
+    "adaptation": ""
+  },
+  {
+    "name": "sort_heap",
+    "group": "std17",
+    "file": "std17/sort_heap.y1",
+    "adaptation": ""
+  },
+  {
+    "name": "min",
+    "group": "std17",
+    "file": "std17/min.y1",
+    "adaptation": ""
+  },
+  {
+    "name": "max",
+    "group": "std17",
+    "file": "std17/max.y1",
+    "adaptation": ""
+  },
+  {
+    "name": "minmax",
+    "group": "std17",
+    "file": "std17/minmax.y1",
+    "adaptation": ""
+  },
+  {
+    "name": "min_element",
+    "group": "std17",
+    "file": "std17/min_element.y1",
+    "adaptation": ""
+  },
+  {
+    "name": "max_element",
+    "group": "std17",
+    "file": "std17/max_element.y1",
+    "adaptation": ""
+  },
+  {
+    "name": "minmax_element",
+    "group": "std17",
+    "file": "std17/minmax_element.y1",
+    "adaptation": ""
+  },
+  {
+    "name": "clamp",
+    "group": "std17",
+    "file": "std17/clamp.y1",
+    "adaptation": ""
+  },
+  {
+    "name": "lexicographical_compare",
+    "group": "std17",
+    "file": "std17/lexicographical_compare.y1",
+    "adaptation": ""
+  },
+  {
+    "name": "is_permutation",
+    "group": "std17",
+    "file": "std17/is_permutation.y1",
+    "adaptation": ""
+  },
+  {
+    "name": "next_permutation",
+    "group": "std17",
+    "file": "std17/next_permutation.y1",
+    "adaptation": ""
+  },
+  {
+    "name": "prev_permutation",
+    "group": "std17",
+    "file": "std17/prev_permutation.y1",
+    "adaptation": ""
+  },
+  {
+    "name": "iota",
+    "group": "std17",
+    "file": "std17/iota.y1",
+    "adaptation": ""
+  },
+  {
+    "name": "accumulate",
+    "group": "std17",
+    "file": "std17/accumulate.y1",
+    "adaptation": "Sequential specialization; parallel execution policies are outside Y1."
+  },
+  {
+    "name": "reduce",
+    "group": "std17",
+    "file": "std17/reduce.y1",
+    "adaptation": "Sequential specialization; parallel execution policies are outside Y1."
+  },
+  {
+    "name": "inner_product",
+    "group": "std17",
+    "file": "std17/inner_product.y1",
+    "adaptation": ""
+  },
+  {
+    "name": "adjacent_difference",
+    "group": "std17",
+    "file": "std17/adjacent_difference.y1",
+    "adaptation": ""
+  },
+  {
+    "name": "partial_sum",
+    "group": "std17",
+    "file": "std17/partial_sum.y1",
+    "adaptation": ""
+  },
+  {
+    "name": "inclusive_scan",
+    "group": "std17",
+    "file": "std17/inclusive_scan.y1",
+    "adaptation": ""
+  },
+  {
+    "name": "exclusive_scan",
+    "group": "std17",
+    "file": "std17/exclusive_scan.y1",
+    "adaptation": ""
+  },
+  {
+    "name": "transform_inclusive_scan",
+    "group": "std17",
+    "file": "std17/transform_inclusive_scan.y1",
+    "adaptation": ""
+  },
+  {
+    "name": "transform_exclusive_scan",
+    "group": "std17",
+    "file": "std17/transform_exclusive_scan.y1",
+    "adaptation": ""
+  },
+  {
+    "name": "transform_reduce",
+    "group": "std17",
+    "file": "std17/transform_reduce.y1",
+    "adaptation": ""
+  },
+  {
+    "name": "gcd",
+    "group": "std17",
+    "file": "std17/gcd.y1",
+    "adaptation": ""
+  },
+  {
+    "name": "lcm",
+    "group": "std17",
+    "file": "std17/lcm.y1",
+    "adaptation": ""
+  },
+  {
+    "name": "insertion_sort",
+    "group": "classic",
+    "file": "classic/insertion_sort.y1",
+    "adaptation": ""
+  },
+  {
+    "name": "selection_sort",
+    "group": "classic",
+    "file": "classic/selection_sort.y1",
+    "adaptation": ""
+  },
+  {
+    "name": "bubble_sort",
+    "group": "classic",
+    "file": "classic/bubble_sort.y1",
+    "adaptation": ""
+  },
+  {
+    "name": "shell_sort",
+    "group": "classic",
+    "file": "classic/shell_sort.y1",
+    "adaptation": ""
+  },
+  {
+    "name": "comb_sort",
+    "group": "classic",
+    "file": "classic/comb_sort.y1",
+    "adaptation": ""
+  },
+  {
+    "name": "gnome_sort",
+    "group": "classic",
+    "file": "classic/gnome_sort.y1",
+    "adaptation": ""
+  },
+  {
+    "name": "cocktail_sort",
+    "group": "classic",
+    "file": "classic/cocktail_sort.y1",
+    "adaptation": ""
+  },
+  {
+    "name": "quick_sort",
+    "group": "classic",
+    "file": "classic/quick_sort.y1",
+    "adaptation": ""
+  },
+  {
+    "name": "merge_sort",
+    "group": "classic",
+    "file": "classic/merge_sort.y1",
+    "adaptation": ""
+  },
+  {
+    "name": "heap_sort",
+    "group": "classic",
+    "file": "classic/heap_sort.y1",
+    "adaptation": ""
+  },
+  {
+    "name": "counting_sort",
+    "group": "classic",
+    "file": "classic/counting_sort.y1",
+    "adaptation": ""
+  },
+  {
+    "name": "radix_sort",
+    "group": "classic",
+    "file": "classic/radix_sort.y1",
+    "adaptation": ""
+  },
+  {
+    "name": "bucket_sort",
+    "group": "classic",
+    "file": "classic/bucket_sort.y1",
+    "adaptation": ""
+  },
+  {
+    "name": "linear_search",
+    "group": "classic",
+    "file": "classic/linear_search.y1",
+    "adaptation": ""
+  },
+  {
+    "name": "interpolation_search",
+    "group": "classic",
+    "file": "classic/interpolation_search.y1",
+    "adaptation": ""
+  },
+  {
+    "name": "jump_search",
+    "group": "classic",
+    "file": "classic/jump_search.y1",
+    "adaptation": ""
+  },
+  {
+    "name": "exponential_search",
+    "group": "classic",
+    "file": "classic/exponential_search.y1",
+    "adaptation": ""
+  },
+  {
+    "name": "ternary_search",
+    "group": "classic",
+    "file": "classic/ternary_search.y1",
+    "adaptation": ""
+  },
+  {
+    "name": "quick_select",
+    "group": "classic",
+    "file": "classic/quick_select.y1",
+    "adaptation": ""
+  },
+  {
+    "name": "kmp",
+    "group": "classic",
+    "file": "classic/kmp.y1",
+    "adaptation": ""
+  },
+  {
+    "name": "rabin_karp",
+    "group": "classic",
+    "file": "classic/rabin_karp.y1",
+    "adaptation": ""
+  },
+  {
+    "name": "z_algorithm",
+    "group": "classic",
+    "file": "classic/z_algorithm.y1",
+    "adaptation": ""
+  },
+  {
+    "name": "horspool_search",
+    "group": "classic",
+    "file": "classic/horspool_search.y1",
+    "adaptation": ""
+  },
+  {
+    "name": "manacher",
+    "group": "classic",
+    "file": "classic/manacher.y1",
+    "adaptation": ""
+  },
+  {
+    "name": "trie",
+    "group": "classic",
+    "file": "classic/trie.y1",
+    "adaptation": "Lowercase ASCII keys; reference-valued trie nodes."
+  },
+  {
+    "name": "breadth_first_search",
+    "group": "classic",
+    "file": "classic/breadth_first_search.y1",
+    "adaptation": ""
+  },
+  {
+    "name": "depth_first_search",
+    "group": "classic",
+    "file": "classic/depth_first_search.y1",
+    "adaptation": ""
+  },
+  {
+    "name": "dijkstra",
+    "group": "classic",
+    "file": "classic/dijkstra.y1",
+    "adaptation": ""
+  },
+  {
+    "name": "bellman_ford",
+    "group": "classic",
+    "file": "classic/bellman_ford.y1",
+    "adaptation": ""
+  },
+  {
+    "name": "floyd_warshall",
+    "group": "classic",
+    "file": "classic/floyd_warshall.y1",
+    "adaptation": ""
+  },
+  {
+    "name": "prim",
+    "group": "classic",
+    "file": "classic/prim.y1",
+    "adaptation": ""
+  },
+  {
+    "name": "disjoint_set_union",
+    "group": "classic",
+    "file": "classic/disjoint_set_union.y1",
+    "adaptation": ""
+  },
+  {
+    "name": "kruskal",
+    "group": "classic",
+    "file": "classic/kruskal.y1",
+    "adaptation": ""
+  },
+  {
+    "name": "topological_sort",
+    "group": "classic",
+    "file": "classic/topological_sort.y1",
+    "adaptation": ""
+  },
+  {
+    "name": "kosaraju_scc",
+    "group": "classic",
+    "file": "classic/kosaraju_scc.y1",
+    "adaptation": ""
+  },
+  {
+    "name": "tarjan_scc",
+    "group": "classic",
+    "file": "classic/tarjan_scc.y1",
+    "adaptation": ""
+  },
+  {
+    "name": "edmonds_karp",
+    "group": "classic",
+    "file": "classic/edmonds_karp.y1",
+    "adaptation": ""
+  },
+  {
+    "name": "a_star",
+    "group": "classic",
+    "file": "classic/a_star.y1",
+    "adaptation": ""
+  },
+  {
+    "name": "fibonacci",
+    "group": "classic",
+    "file": "classic/fibonacci.y1",
+    "adaptation": ""
+  },
+  {
+    "name": "knapsack_01",
+    "group": "classic",
+    "file": "classic/knapsack_01.y1",
+    "adaptation": ""
+  },
+  {
+    "name": "unbounded_knapsack",
+    "group": "classic",
+    "file": "classic/unbounded_knapsack.y1",
+    "adaptation": ""
+  },
+  {
+    "name": "coin_change",
+    "group": "classic",
+    "file": "classic/coin_change.y1",
+    "adaptation": ""
+  },
+  {
+    "name": "coin_change_ways",
+    "group": "classic",
+    "file": "classic/coin_change_ways.y1",
+    "adaptation": ""
+  },
+  {
+    "name": "longest_common_subsequence",
+    "group": "classic",
+    "file": "classic/longest_common_subsequence.y1",
+    "adaptation": ""
+  },
+  {
+    "name": "edit_distance",
+    "group": "classic",
+    "file": "classic/edit_distance.y1",
+    "adaptation": ""
+  },
+  {
+    "name": "longest_increasing_subsequence",
+    "group": "classic",
+    "file": "classic/longest_increasing_subsequence.y1",
+    "adaptation": ""
+  },
+  {
+    "name": "matrix_chain",
+    "group": "classic",
+    "file": "classic/matrix_chain.y1",
+    "adaptation": ""
+  },
+  {
+    "name": "rod_cutting",
+    "group": "classic",
+    "file": "classic/rod_cutting.y1",
+    "adaptation": ""
+  },
+  {
+    "name": "subset_sum",
+    "group": "classic",
+    "file": "classic/subset_sum.y1",
+    "adaptation": ""
+  },
+  {
+    "name": "kadane",
+    "group": "classic",
+    "file": "classic/kadane.y1",
+    "adaptation": ""
+  },
+  {
+    "name": "grid_paths",
+    "group": "classic",
+    "file": "classic/grid_paths.y1",
+    "adaptation": ""
+  },
+  {
+    "name": "longest_palindromic_subsequence",
+    "group": "classic",
+    "file": "classic/longest_palindromic_subsequence.y1",
+    "adaptation": ""
+  },
+  {
+    "name": "extended_euclid",
+    "group": "classic",
+    "file": "classic/extended_euclid.y1",
+    "adaptation": ""
+  },
+  {
+    "name": "modular_power",
+    "group": "classic",
+    "file": "classic/modular_power.y1",
+    "adaptation": ""
+  },
+  {
+    "name": "sieve",
+    "group": "classic",
+    "file": "classic/sieve.y1",
+    "adaptation": ""
+  },
+  {
+    "name": "prime_factorization",
+    "group": "classic",
+    "file": "classic/prime_factorization.y1",
+    "adaptation": ""
+  },
+  {
+    "name": "binomial_coefficient",
+    "group": "classic",
+    "file": "classic/binomial_coefficient.y1",
+    "adaptation": ""
+  },
+  {
+    "name": "n_queens",
+    "group": "classic",
+    "file": "classic/n_queens.y1",
+    "adaptation": ""
+  },
+  {
+    "name": "combinations",
+    "group": "classic",
+    "file": "classic/combinations.y1",
+    "adaptation": "Enumerated combinations encoded as decimal digits for n<=9."
+  },
+  {
+    "name": "permutations",
+    "group": "classic",
+    "file": "classic/permutations.y1",
+    "adaptation": "Input digits distinct, n<=9; result is explicit enumeration."
+  },
+  {
+    "name": "subsets",
+    "group": "classic",
+    "file": "classic/subsets.y1",
+    "adaptation": ""
+  },
+  {
+    "name": "activity_selection",
+    "group": "classic",
+    "file": "classic/activity_selection.y1",
+    "adaptation": ""
+  },
+  {
+    "name": "huffman_cost",
+    "group": "classic",
+    "file": "classic/huffman_cost.y1",
+    "adaptation": ""
+  },
+  {
+    "name": "fractional_knapsack",
+    "group": "classic",
+    "file": "classic/fractional_knapsack.y1",
+    "adaptation": ""
+  },
+  {
+    "name": "fenwick_tree",
+    "group": "classic",
+    "file": "classic/fenwick_tree.y1",
+    "adaptation": ""
+  },
+  {
+    "name": "segment_tree",
+    "group": "classic",
+    "file": "classic/segment_tree.y1",
+    "adaptation": ""
+  },
+  {
+    "name": "binary_search_tree",
+    "group": "classic",
+    "file": "classic/binary_search_tree.y1",
+    "adaptation": ""
+  },
+  {
+    "name": "avl_tree",
+    "group": "classic",
+    "file": "classic/avl_tree.y1",
+    "adaptation": ""
+  },
+  {
+    "name": "binary_heap",
+    "group": "classic",
+    "file": "classic/binary_heap.y1",
+    "adaptation": ""
+  },
+  {
+    "name": "orientation",
+    "group": "classic",
+    "file": "classic/orientation.y1",
+    "adaptation": ""
+  },
+  {
+    "name": "polygon_area",
+    "group": "classic",
+    "file": "classic/polygon_area.y1",
+    "adaptation": "Returns exact doubled area."
+  },
+  {
+    "name": "segment_intersection",
+    "group": "classic",
+    "file": "classic/segment_intersection.y1",
+    "adaptation": ""
+  },
+  {
+    "name": "convex_hull",
+    "group": "classic",
+    "file": "classic/convex_hull.y1",
+    "adaptation": ""
+  }
+]

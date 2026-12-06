@@ -1,0 +1,5 @@
+// coding: utf-8
+// search
+fn search(const i32[] a,const i32[] needle) i32 {for(i32 i=0;i+needle.len<=a.len;i+=1){i32 j;while(j<needle.len && a[i+j]==needle[j]){j+=1;}if(j==needle.len){return i;}}return a.len;}
+i32[*] a=[1,2,3,2,3];i32[*] b=[2,3];i32[*] empty;assert(search(a,b)==1);assert(search(a,empty)==0);
+out("ok\n");

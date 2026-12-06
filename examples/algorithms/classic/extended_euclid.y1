@@ -1,0 +1,5 @@
+// coding: utf-8
+// extended_euclid
+fn extended_euclid(i64 a,i64 b) (i64,i64,i64){if(b==i64(0)){return a,i64(1),i64(0);}i64 g;i64 x;i64 y;g,x,y=extended_euclid(b,a%b);return g,y,x-(a/b)*y;}
+i64 g;i64 x;i64 y;g,x,y=extended_euclid(i64(30),i64(18));assert(g==i64(6));assert(i64(30)*x+i64(18)*y==g);
+out("ok\n");

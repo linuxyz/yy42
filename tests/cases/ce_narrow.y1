@@ -1,0 +1,3 @@
+// coding: utf-8
+// test: {"phase": "compile", "error": "cannot use"}
+i8 x=1;

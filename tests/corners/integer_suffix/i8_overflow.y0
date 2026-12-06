@@ -1,0 +1,3 @@
+// coding: utf-8
+// test: {"phase": "compile"}
+i8 value=128i8;

@@ -1,0 +1,106 @@
+// coding: utf-8
+// Y2 design example. Proposed parse library and parser operators; not executable by g0.
+import parse as p;
+
+// Matching drives actions; this user object owns the evaluation state.
+class Calculator {
+    f64[*] values;
+
+    fn number(f64 matched, const p.Context context) bool {
+        this.values.append(matched);
+        return true;
+    }
+
+    fn negate(const p.Context context) bool {
+        f64 operand = this.values.pop();
+        this.values.append(-operand);
+        return true;
+    }
+
+    fn reduce(str op, const p.Context context) bool {
+        f64 right = this.values.pop();
+        f64 left = this.values.pop();
+        f64 result = 0.0;
+        if (op == "+") {
+            result = left + right;
+        } else if (op == "-") {
+            result = left - right;
+        } else if (op == "*") {
+            result = left * right;
+        } else {
+            if (right == 0.0) {
+                return p.fail(context, "division by zero");
+            }
+            result = left / right;
+        }
+        this.values.append(result);
+        return true;
+    }
+
+    fn add(const p.Context context) bool { return this.reduce("+", context); }
+    fn subtract(const p.Context context) bool { return this.reduce("-", context); }
+    fn multiply(const p.Context context) bool { return this.reduce("*", context); }
+    fn divide(const p.Context context) bool { return this.reduce("/", context); }
+};
+
+fn calculate(const str source) (f64, bool) {
+    Calculator calculator = new Calculator();
+
+    // Runtime rule objects enable recursion without source-level forward declarations.
+    p.Parser expression = p.rule("expression");
+    p.Parser term = p.rule("term");
+    p.Parser unary = p.rule("unary");
+    p.Parser primary = p.rule("primary");
+
+    p.define(primary,
+        p.on(p.real, calculator.number)
+        | (p.lit("(") >> expression
+           >> p.expect(p.lit(")"), "expected closing parenthesis")));
+
+    // real has no leading sign. Unary +/- belong to this grammar layer.
+    p.define(unary,
+        (p.lit("+") >> unary)
+        | p.at("negate", p.after(p.lit("-") >> unary, calculator.negate))
+        | primary);
+
+    // Reduction happens after the right operand succeeds: multiplication/division
+    // therefore finish before the enclosing addition/subtraction action runs.
+    p.define(term,
+        unary >> p.many(
+            p.at("multiply", p.after(p.lit("*") >> unary, calculator.multiply))
+            | p.at("divide", p.after(p.lit("/") >> unary, calculator.divide))));
+
+    p.define(expression,
+        term >> p.many(
+            p.at("add", p.after(p.lit("+") >> term, calculator.add))
+            | p.at("subtract", p.after(p.lit("-") >> term, calculator.subtract))));
+
+    // Skip whitespace before tokens, not between digits of a number.
+    bool ok = p.parseAll(expression, source, p.whitespace);
+    if (!ok || calculator.values.len != 1) {
+        return 0.0, false;
+    }
+    return calculator.values[0], true;
+}
+
+f64 result;
+bool ok;
+result, ok = calculate("1 + 2 * 3");
+assert(ok && result == 7.0);
+result, ok = calculate("(1 + 2) * 3");
+assert(ok && result == 9.0);
+result, ok = calculate("20 / 5 / 2");
+assert(ok && result == 2.0);
+result, ok = calculate("10 - 3 - 2");
+assert(ok && result == 5.0);
+result, ok = calculate("-2 * (3 + 4)");
+assert(ok && result == -14.0);
+result, ok = calculate("1--2");
+assert(ok && result == 3.0);
+result, ok = calculate("1 +");
+assert(!ok);
+result, ok = calculate("1 / 0");
+assert(!ok);
+result, ok = calculate("1 2");
+assert(!ok);
+out("ok\n");

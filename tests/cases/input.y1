@@ -1,0 +1,3 @@
+// coding: utf-8
+// test: {"input": "\nhello"}
+str line; bool available; line,available=in(); assert(available && line==""); line,available=in(); assert(available && line=="hello"); line,available=in(); assert(!available); out("ok\n");

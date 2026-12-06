@@ -1,0 +1,5 @@
+// coding: utf-8
+// copy_n
+fn copy_n(const i32[] a,i32 n) i32[*] {i32[*] r;for(i32 i=0;i<n;i+=1){r.append(a[i]);}return r;}
+i32[*] a=[1,2,3];i32[*] r=copy_n(a,2);assert(r==[1,2]);
+out("ok\n");

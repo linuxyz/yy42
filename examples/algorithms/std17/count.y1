@@ -1,0 +1,5 @@
+// coding: utf-8
+// count
+fn count(const i32[] a,i32 value) i32 {i32 n;for(i32 x:a){if(x==value){n+=1;}}return n;}
+i32[*] a=[2,1,2,3]; assert(count(a,2)==2); assert(count(a,9)==0);
+out("ok\n");

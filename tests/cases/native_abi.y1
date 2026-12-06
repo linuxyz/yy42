@@ -1,0 +1,5 @@
+// coding: utf-8
+// test: {}
+struct Point{i32 x;i32 y;};
+extern("y1_native_fixture"){fn add(i32 a,i32 b) i32 as "add_i32";fn add(i64 a,i64 b) i64 as "add_i64";fn mul_f64(f64 a,f64 b) f64;fn origin() Point;fn dist2(Point p) i32;fn utf8_length(class p) i32;fn bstr_length(class p) i32;}
+assert(add(2,3)==5);assert(add(i64(2000000000),i64(2000000000))==i64(4000000000));assert(mul_f64(1.5,2.0)==3.0);Point p=origin();assert(p.x==2 && p.y==3);assert(dist2(p)==13);class text=cstr("你好");assert(utf8_length(text)==6);assert(bstr_length(class("A😀"))==3);out("ok\n");

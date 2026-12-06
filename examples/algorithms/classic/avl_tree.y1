@@ -1,0 +1,10 @@
+// coding: utf-8
+// avl_tree
+class Node{i32 key;i32 height=1;Node left;Node right;};
+fn height(Node n) i32{return n==nil?0:n.height;}
+fn refresh(Node n){i32 l=height(n.left);i32 r=height(n.right);n.height=1+(l>r?l:r);}
+fn rotate_right(Node y) Node{Node x=y.left;Node middle=x.right;x.right=y;y.left=middle;refresh(y);refresh(x);return x;}
+fn rotate_left(Node x) Node{Node y=x.right;Node middle=y.left;y.left=x;x.right=middle;refresh(x);refresh(y);return y;}
+fn insert(Node n,i32 value) Node{if(n==nil){return new Node(key:value);}if(value<n.key){n.left=insert(n.left,value);}else if(value>n.key){n.right=insert(n.right,value);}else{return n;}refresh(n);i32 balance=height(n.left)-height(n.right);if(balance>1){if(value>n.left.key){n.left=rotate_left(n.left);}return rotate_right(n);}if(balance< -1){if(value<n.right.key){n.right=rotate_right(n.right);}return rotate_left(n);}return n;}
+Node tree;for(i32 value=1;value<=7;value+=1){tree=insert(tree,value);}assert(tree.key==4 && tree.height==3);
+out("ok\n");

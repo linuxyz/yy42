@@ -1,0 +1,5 @@
+// coding: utf-8
+// push_heap
+fn push_heap(i32[] a){i32 i=a.len-1;while(i>0){i32 parent=(i-1)/2;if(a[parent]>=a[i]){return;}a[parent],a[i]=a[i],a[parent];i=parent;}}fn is_heap_until(const i32[] a) i32{for(i32 i=1;i<a.len;i+=1){if(a[(i-1)/2]<a[i]){return i;}}return a.len;}
+i32[*] a=[9,7,8];a.append(10);push_heap(a);assert(a[0]==10);assert(is_heap_until(a)==a.len);
+out("ok\n");

@@ -1,0 +1,3 @@
+// coding: utf-8
+// test: {"error": "invalid UTF-8"}
+extern("y1_native_fixture"){fn bad_utf8() class;} str s=str(bad_utf8());

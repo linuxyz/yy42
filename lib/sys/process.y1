@@ -1,0 +1,13 @@
+// coding: utf-8
+// Generated from the g0 builtin registry; do not edit.
+extern {
+    fn args() str[*];
+    fn is_terminal(i32 arg0) bool;
+    fn run(const str[] argv) (i32, str, str);
+    fn run(const str[] argv, const str input) (i32, str, str);
+    fn run(const str[] argv, const str input, const str directory) (i32, str, str);
+    fn run_bytes(const str[] argv, const u8[] input) (i32, u8[*], u8[*]);
+    fn run_bytes(const str[] argv, const u8[] input, const str directory) (i32, u8[*], u8[*]);
+    fn env(const str arg0) (str, bool);
+    fn pid() u64;
+}

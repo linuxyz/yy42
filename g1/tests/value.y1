@@ -1,0 +1,19 @@
+// coding: utf-8
+import ../src/value as v;
+v.Cell cell = v.cell(v.number(i256(1)));
+v.Place target = v.location(cell);
+v.writable(target) = v.number(i256(7));
+assert(v.readable(target).integer == i256(7));
+v.Place readonly = v.location(cell,true);
+assert(v.same_place(target,readonly));
+v.Value array = new(type:"i32[*]");array.items.append(v.cell(v.number(i256(1))));
+v.Place owner = v.location(v.cell(array));v.Place view = v.location(owner.slot,false,"i32[]");
+array.items.append(v.cell(v.number(i256(2))));assert(v.read(view).items.len==2);
+v.Cell old = array.items[0];
+v.Value replacement = new(type:"i32[*]");replacement.items.append(v.cell(v.number(i256(9))));
+v.assign(owner,replacement);assert(!old.alive&&v.read(view).items.len==1);
+assert(old.identity!=v.read(owner).items[0].identity);
+v.Frame frame=new();v.Cell local=v.cell(v.number(i256(3)));frame.owned.append(local);v.retire(frame);assert(!local.alive);
+v.Value object=new(type:"Object",kind:"class");object.items.append(v.cell(v.number(i256(4))));v.track(object);
+v.collect([object]);assert(!object.expired);v.collect([]);assert(object.expired&&!object.items[0].alive);
+out("ok\n");

@@ -1,0 +1,10 @@
+// coding: utf-8
+// test: {}
+str[*] empty;
+str[*] pieces = ["A", "中", "😀"];
+assert(join(",", pieces) == "A,中,😀");
+assert(join("", pieces) == "A中😀");
+assert(join("|", empty) == "");
+str[*] single = ["one"];
+assert(join("|", single) == "one");
+out("ok\n");

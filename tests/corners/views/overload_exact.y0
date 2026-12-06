@@ -1,0 +1,8 @@
+// coding: utf-8
+// test: {"phase": "run"}
+fn which(const i32[] a)i32{return 0;}
+fn which(const i32[*] a)i32{return 1;}
+fn which(const i32[2] a)i32{return 2;}
+i32[*] a=[1,2];i32[2] b=[1,2];i32[3] c=[1,2,3];
+assert(which(a)==1 && which(b)==2 && which(c)==0);
+out("ok\n");

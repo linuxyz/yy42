@@ -1,0 +1,6 @@
+// coding: utf-8
+// a_star
+fn zeros(i32 n) i32[*] { i32[*] a; for(i32 i=0;i<n;i+=1){a.append(0);} return a; }
+fn a_star(const i32[,] grid,i32 source,i32 goal) i32{i32 cols=grid[,].len;i32 count=grid[].len*cols;i32[*] distance=zeros(count);i32[*] used=zeros(count);for(i32 i=0;i<count;i+=1){distance[i]=1000000;}distance[source]=0;while(true){i32 u=-1;i32 best=1000000;for(i32 v=0;v<count;v+=1){i32 score=distance[v]+abs(v/cols-goal/cols)+abs(v%cols-goal%cols);if(used[v]==0 && score<best){u=v;best=score;}}if(u<0){return -1;}if(u==goal){return distance[u];}used[u]=1;i32[4] next=[u-cols,u+cols,u-1,u+1];for(i32 k=0;k<4;k+=1){i32 w=next[k];if(w<0 || w>=count){continue;}if(k>=2 && w/cols!=u/cols){continue;}if(grid[w/cols,w%cols]==0 && distance[u]+1<distance[w]){distance[w]=distance[u]+1;}}}}
+i32[3,3] grid=[[0,1,0],[0,0,0],[1,1,0]];assert(a_star(grid,0,8)==4);
+out("ok\n");

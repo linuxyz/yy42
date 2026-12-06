@@ -1,0 +1,17 @@
+// coding: utf-8
+import ../src/operators as op;
+import ../src/value as v;
+v.Value value=op.literal_number("255u8"); assert(value.type=="u8" && value.integer==i256(255));
+value=op.literal_number("0xFFFF_FFFFu32"); assert(value.type=="u32" && value.integer==i256(4294967295));
+value=op.literal_number("42i64"); assert(value.type=="i64" && value.integer==i256(42));
+value=op.literal_number("1_000_000"); assert(value.type=="i32" && value.integer==i256(1000000));
+value=op.literal_number("0b10_01u16"); assert(value.type=="u16" && value.integer==i256(9));
+value=op.literal_number("0x1f32"); assert(value.type=="i32" && value.integer==i256(7986));
+value=op.literal_number("0x1.8p+1"); assert(value.type=="f64" && value.real==3.0);
+value=op.literal_number("0x1p-126f32"); assert(value.type=="f32" && value.real==f64(0x1p-126f32));
+value=op.literal_number("0x1p-1074"); assert(value.real==0x1p-1074);
+value=op.literal_number("1.0000000596046447753906250000000000000000000001f32");
+assert(value.type=="f32" && value.real==f64(1.00000011920928955078125f32));
+value=op.literal_number("1e-2f64"); assert(value.type=="f64" && value.real==0.01);
+value=op.literal_number("0x1.ap1_0f64"); assert(value.real==1664.0);
+out("ok\n");

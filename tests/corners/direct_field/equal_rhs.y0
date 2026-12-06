@@ -1,0 +1,3 @@
+// coding: utf-8
+// test: {"phase": "compile"}
+struct Number { i32 value; }; Number number = Number{value:3}; if(3==number){out(1);}else{out(0);}

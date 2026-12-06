@@ -1,0 +1,6 @@
+// coding: utf-8
+// counting_sort
+fn zeros(i32 n) i32[*] { i32[*] a; for(i32 i=0;i<n;i+=1){a.append(0);} return a; }
+fn counting_sort(i32[] a,i32 limit){i32[*] count=zeros(limit);for(i32 x:a){assert(x>=0 && x<limit);count[x]+=1;}i32 index;for(i32 v=0;v<limit;v+=1){for(i32 k=0;k<count[v];k+=1){a[index]=v;index+=1;}}}
+i32[*] a=[4,1,2,1,0];counting_sort(a,5);assert(a==[0,1,1,2,4]);
+out("ok\n");

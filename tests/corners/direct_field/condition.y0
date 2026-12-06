@@ -1,0 +1,3 @@
+// coding: utf-8
+// test: {"phase": "compile"}
+struct Flag { bool value; };Flag flag=Flag{value:true};if(flag){}

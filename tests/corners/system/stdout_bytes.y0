@@ -1,0 +1,3 @@
+// coding: utf-8
+// test: {"phase": "run", "raw_stdout": true, "stdout": "中😀\r\nb\rc\n"}
+out("中😀\r\nb\rc\n");

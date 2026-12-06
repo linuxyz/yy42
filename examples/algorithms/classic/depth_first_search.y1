@@ -1,0 +1,7 @@
+// coding: utf-8
+// depth_first_search
+fn zeros(i32 n) i32[*] { i32[*] a; for(i32 i=0;i<n;i+=1){a.append(0);} return a; }
+fn visit(const i32[,] g,i32 u,i32[] seen,i32[*] order){seen[u]=1;order.append(u);for(i32 v=0;v<g[].len;v+=1){if(g[u,v]!=0 && seen[v]==0){visit(g,v,seen,order);}}}
+fn depth_first_search(const i32[,] g,i32 start) i32[*]{i32[*] seen=zeros(g[].len);i32[*] order;visit(g,start,seen,order);return order;}
+i32[4,4] graph=[[0,1,1,0],[1,0,0,1],[1,0,0,1],[0,1,1,0]];assert(depth_first_search(graph,0)==[0,1,3,2]);
+out("ok\n");

@@ -1,0 +1,4 @@
+// coding: utf-8
+// test: {"phase": "run", "args": ["ignored"]}
+str text=R"TAG(\n\r\t\q\u{not-an-escape})TAG"; assert(text=="\\n\\r\\t\\q\\u{not-an-escape}");
+out("ok\n");

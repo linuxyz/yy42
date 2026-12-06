@@ -1,0 +1,8 @@
+/* Shared declaration and implementation list. Define Y1_MATH_UNARY first. */
+Y1_MATH_UNARY(sin, true, "")
+Y1_MATH_UNARY(cos, true, "")
+Y1_MATH_UNARY(sqrt, a >= 0, "sqrt requires a nonnegative argument")
+Y1_MATH_UNARY(exp, true, "")
+Y1_MATH_UNARY(log, a > 0, "log requires a positive argument")
+Y1_MATH_UNARY(floor, true, "")
+Y1_MATH_UNARY(ceil, true, "")

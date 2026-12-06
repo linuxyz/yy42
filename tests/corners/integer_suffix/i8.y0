@@ -1,0 +1,10 @@
+// coding: utf-8
+// test: {"phase": "run"}
+fn tag(i32 n) i32 {return 0;}
+fn tag(i8 n) i32 {return 1;}
+assert(tag(1i8)==1);
+i8 value=127i8;
+assert(value==0x7fi8);
+assert(value%i8(10)==i8(7));
+assert(0b1i8==i8(1));
+out("ok\n");

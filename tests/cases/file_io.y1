@@ -1,0 +1,4 @@
+// coding: utf-8
+// test: {}
+import sys/fs;
+class f=fs.open("test.txt","w+"); assert(f!=nil); fs.print(f,"hello\n\nworld"); assert(fs.tell(f)==i64(12)); assert(fs.seek(f,i64(0),0)); str line; bool ok; line,ok=fs.readline(f); assert(ok && line=="hello"); line,ok=fs.readline(f); assert(ok && line==""); line,ok=fs.readline(f); assert(ok && line=="world"); assert(fs.eof(f)); assert(fs.close(f)); assert(!fs.close(f)); assert(fs.exists("test.txt")); bool exists; i64 size; bool file; bool directory; exists,size,file,directory=fs.stat("test.txt"); assert(exists && file && !directory && size==i64(12)); assert(fs.unlink("test.txt")); out("ok\n");

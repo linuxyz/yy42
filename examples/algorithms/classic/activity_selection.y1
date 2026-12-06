@@ -1,0 +1,6 @@
+// coding: utf-8
+// activity_selection
+struct Activity{i32 start;i32 finish;};
+fn activity_selection(Activity[] a) i32{for(i32 i=1;i<a.len;i+=1){Activity key=a[i];i32 j=i-1;while(j>=0 && a[j].finish>key.finish){a[j+1]=a[j];j-=1;}a[j+1]=key;}i32 count;i32 finish=-1;for(Activity x:a){if(x.start>=finish){count+=1;finish=x.finish;}}return count;}
+Activity[*] a=[Activity{start:1,finish:2},Activity{start:3,finish:4},Activity{start:0,finish:6},Activity{start:5,finish:7},Activity{start:8,finish:9}];assert(activity_selection(a)==4);
+out("ok\n");

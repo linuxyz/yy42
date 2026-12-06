@@ -1,0 +1,32 @@
+// coding: utf-8
+// test: {"args": ["alpha", "two words"], "input": "line\n"}
+import sys/fs;
+import sys/socket;
+import sys/process;
+str line; bool more;
+line,more=in(); assert(more && line=="line");
+str[*] args=process.args();
+assert(args.len==2 && args[0]=="alpha" && args[1]=="two words");
+assert(sprintf("plain %%",i64(7))=="plain %");
+assert(sprintf("%04d",i64(7))=="0007");
+assert(ord(chr(u32(128512)))==u32(128512));
+assert(fs.mkdir("sandbox"));
+class file=fs.open("sandbox/one.txt","w"); assert(file!=nil);
+fs.print(file,"text"); assert(fs.close(file)); assert(!fs.close(file));
+class directory=fs.opendir("sandbox"); assert(directory!=nil);
+str name; name,more=fs.readdir(directory); assert(more && name=="one.txt");
+assert(fs.telldir(directory)==1); fs.seekdir(directory,0);
+name,more=fs.readdir(directory); assert(more && name=="one.txt");
+assert(fs.closedir(directory)); assert(!fs.closedir(directory));
+str[*] names=fs.glob("sandbox/*.txt"); assert(names.len==1);
+assert(fs.unlink("sandbox/one.txt")); assert(fs.rmdir("sandbox"));
+class a; class b; a,b=socket.socketpair(); assert(a!=nil && b!=nil);
+assert(socket.setsockopt(b,"recv_timeout_ms",2000));
+u8[*] data=u8[*]("a\0b"); assert(socket.send(a,data)==3);
+class[*] readers=[b,b]; class[*] writers=[];
+class[*] ready; class[*] writable;
+ready,writable=socket.select(readers,writers,2000);
+assert(ready.len==2 && ready[0]==b && ready[1]==b);
+assert(str(socket.recv(b,3))=="a\0b");
+assert(socket.close(a)); assert(!socket.close(a)); assert(socket.close(b));
+out("ok\n");

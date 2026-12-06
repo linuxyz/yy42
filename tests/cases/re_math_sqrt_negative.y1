@@ -1,0 +1,3 @@
+// coding: utf-8
+// test: {"error": "sqrt requires a nonnegative argument"}
+f64 result=sqrt(-1);

@@ -1,0 +1,199 @@
+// coding: utf-8
+import ./value as v;
+extern { fn _strtod(class text, class end) f64 as "strtod"; fn _strtof(class text,class end) f32 as "strtof"; }
+
+fn _digit(char value) i32 {
+    if (value >= '0' && value <= '9') { return i32(ord(value) - ord('0')); }
+    if (value >= 'a' && value <= 'f') { return i32(ord(value) - ord('a')) + 10; }
+    if (value >= 'A' && value <= 'F') { return i32(ord(value) - ord('A')) + 10; }
+    return -1;
+}
+fn literal_number(const str source) v.Value {
+    str spelling=source; str selected;
+    const str[12] integer_suffixes=["i8","i16","i32","i64","i128","i256","u8","u16","u32","u64","u128","u256"];
+    for (str suffix:integer_suffixes) {
+        if (length(spelling)>length(suffix) && substr(spelling,-length(suffix))==suffix) {
+            selected=suffix; spelling=substr(spelling,0,length(spelling)-length(suffix)); break;
+        }
+    }
+    bool hexadecimal=index(spelling,"0x")==0 || index(spelling,"0X")==0;
+    bool binary_literal=index(spelling,"0b")==0 || index(spelling,"0B")==0;
+    bool floating_literal=hexadecimal ? index(spelling,"p")>=0 || index(spelling,"P")>=0 :
+        !binary_literal && (index(spelling,".")>=0 || index(spelling,"e")>=0 || index(spelling,"E")>=0 || index(spelling,"f")>=0);
+    if (floating_literal) {
+        assert(selected=="","integer suffix on float literal");
+        selected="f64";
+        if (length(spelling)>3 && (substr(spelling,-3)=="f32" || substr(spelling,-3)=="f64")) {
+            selected=substr(spelling,-3); spelling=substr(spelling,0,length(spelling)-3);
+        }
+    }
+    i32 base=hexadecimal?16:binary_literal?2:10;
+    char[*] characters;
+    for (char part:spelling) { characters.append(part); }
+    bool exponent; bool point; bool digit; bool exponent_digit;
+    str clean;
+    for (i32 position=0;position<characters.len;position+=1) {
+        char current=characters[position];
+        if ((hexadecimal || binary_literal) && position<2) { clean+=str(current); continue; }
+        if (current=='_') {
+            assert(position>0 && position+1<characters.len,"invalid numeric separator");
+            i32 before=_digit(characters[position-1]); i32 after=_digit(characters[position+1]);
+            i32 separator_base=exponent?10:base;
+            assert(before>=0 && before<separator_base && after>=0 && after<separator_base,"invalid numeric separator");
+            continue;
+        }
+        i32 number=_digit(current);
+        i32 digit_base=exponent?10:base;
+        if (number>=0 && number<digit_base) { digit=true; if (exponent) { exponent_digit=true; } }
+        else if (floating_literal && current=='.' && !point && !exponent && digit) { point=true; }
+        else if (floating_literal && digit && !exponent && (hexadecimal ? current=='p' || current=='P' : current=='e' || current=='E')) { exponent=true; }
+        else {
+            bool sign=floating_literal && exponent && position>0 && (current=='+' || current=='-') &&
+                (hexadecimal ? characters[position-1]=='p' || characters[position-1]=='P' : characters[position-1]=='e' || characters[position-1]=='E');
+            assert(sign,floating_literal?"invalid float literal":"invalid integer literal");
+        }
+        clean+=str(current);
+    }
+    assert(digit && (!exponent || exponent_digit),floating_literal?"invalid float literal":"invalid integer literal");
+    if (floating_literal) {
+        assert(!hexadecimal || exponent,"hexadecimal float requires exponent");
+        return selected=="f32" ? v.floating(f64(_strtof(cstr(clean),nil)),"f32") : v.floating(_strtod(cstr(clean),nil),"f64");
+    }
+    if (hexadecimal || binary_literal) { clean=substr(clean,2); }
+    i256 result;
+    for (char character:clean) { result=result*i256(base)+i256(_digit(character)); }
+    if (selected!="") { return v.cast(v.number(result,"i256"),selected); }
+    str integer_type="i256";
+    if (result<=i256(2147483647)) { integer_type="i32"; }
+    else if (result<=i256(9223372036854775807)) { integer_type="i64"; }
+    else if (result<(i256(1)<<127)) { integer_type="i128"; }
+    return v.number(result,integer_type);
+}
+fn common(const str a, const str b) str {
+    if (a == b) { return a; }
+    if (v.is_float(a) || v.is_float(b)) {
+        str floating_type = (a == "f64" || b == "f64") ? "f64" : "f32";
+        str integer_type = v.is_integer(a) ? a : v.is_integer(b) ? b : "";
+        if (integer_type != "") {
+            assert(v.width(integer_type) <= 32, "explicit integer to float conversion required");
+            if (v.width(integer_type) > 16) { floating_type = "f64"; }
+        }
+        return floating_type;
+    }
+    assert(v.is_integer(a) && v.is_integer(b), "no common type");
+    i32 left = v.width(a); i32 right = v.width(b);
+    str sign = substr(a, 0, 1);
+    i32 required = left > right ? left : right;
+    if (substr(a, 0, 1) != substr(b, 0, 1)) {
+        sign = "i";
+        i32 unsigned_width = substr(a, 0, 1) == "u" ? left : right;
+        if (required <= unsigned_width) { required = unsigned_width + 1; }
+    }
+    const i32[6] widths = [8, 16, 32, 64, 128, 256];
+    for (i32 bits : widths) { if (bits >= required) { return sign + v.integer_text(i256(bits)); } }
+    assert(false, "no common integer type"); return "";
+}
+fn promote(v.Value value, const str target) v.Value { return value.type == target ? value : v.cast(value, target); }
+fn equal(v.Value a, v.Value b) bool {
+    if (a.type == "nil") { return b.type == "nil" || (b.kind == "class" && b.vacant) || (b.type == "class" && b.resource == nil) || (index(b.type,"fn") == 0 && b.function_id < 0); }
+    if (b.type == "nil") { return equal(b, a); }
+    if (a.kind == "class" || a.kind == "struct") {
+        if (a.type != b.type || a.vacant != b.vacant) { return false; }
+        if (a == b || a.vacant) { return true; }
+        if (a.items.len != b.items.len) { return false; }
+        for (i32 field = 0; field < a.items.len; field += 1) { if (!equal(v.read(a.items[field]), v.read(b.items[field]))) { return false; } }
+        return true;
+    }
+    if ((v.is_integer(a.type) || v.is_float(a.type)) && (v.is_integer(b.type) || v.is_float(b.type))) {
+        str type = common(a.type, b.type); v.Value left = promote(a, type); v.Value right = promote(b, type);
+        return v.is_float(type) ? left.real == right.real : left.integer == right.integer;
+    }
+    if (a.type == "str" && b.type == "str") { return a.text == b.text; }
+    if (a.type == "char" && b.type == "char") { return a.character == b.character; }
+    if (a.type == "bool" && b.type == "bool") { return a.flag == b.flag; }
+    if (a.type == "class" && b.type == "class") { return a.resource == b.resource; }
+    if (index(a.type,"fn") == 0 && index(b.type,"fn") == 0) { bool same_receiver = a.receiver == nil ? b.receiver == nil : b.receiver != nil && a.receiver.identity == b.receiver.identity;
+        bool same_cell = a.receiver_cell == nil ? b.receiver_cell == nil : b.receiver_cell != nil && a.receiver_cell.identity == b.receiver_cell.identity;
+        return a.function_id == b.function_id && same_receiver && same_cell; }
+    if ((v.is_array(a.type) || a.type == "@array") && (v.is_array(b.type) || b.type == "@array")) {
+        if (a.items.len != b.items.len) { return false; }
+        for (i32 i = 0; i < a.items.len; i += 1) { if (!equal(v.read(a.items[i]), v.read(b.items[i]))) { return false; } }
+        return true;
+    }
+    return false;
+}
+fn binary(const str operation, v.Value a, v.Value b) v.Value {
+    if (operation == "==" || operation == "!=") { bool same = equal(a, b); return v.boolean(operation == "==" ? same : !same); }
+    if (operation == "+" && a.type == "str" && b.type == "str") { return v.text(a.text + b.text); }
+    if (operation == "&&" || operation == "||") {
+        assert(a.type == "bool" && b.type == "bool", "logical operation requires bool");
+        return v.boolean(operation == "&&" ? a.flag && b.flag : a.flag || b.flag);
+    }
+    bool ordered = operation == "<" || operation == "<=" || operation == ">" || operation == ">=";
+    if (ordered && a.type == b.type && (a.type == "str" || a.type == "char")) {
+        i32 comparison;
+        if (a.type == "str") { comparison = a.text < b.text ? -1 : a.text > b.text ? 1 : 0; }
+        else { comparison = a.character < b.character ? -1 : a.character > b.character ? 1 : 0; }
+        return v.boolean(operation == "<" ? comparison < 0 : operation == "<=" ? comparison <= 0 : operation == ">" ? comparison > 0 : comparison >= 0);
+    }
+    str type = common(a.type, b.type);
+    v.Value left = promote(a, type); v.Value right = promote(b, type);
+    if (ordered) {
+        i32 compare;
+        if (v.is_float(type)) { compare = left.real < right.real ? -1 : left.real > right.real ? 1 : 0; }
+        else if(type=="i32" && left.small_valid && right.small_valid) { compare=left.small_integer<right.small_integer?-1:left.small_integer>right.small_integer?1:0; }
+        else { compare = left.integer < right.integer ? -1 : left.integer > right.integer ? 1 : 0; }
+        return v.boolean(operation == "<" ? compare < 0 : operation == "<=" ? compare <= 0 : operation == ">" ? compare > 0 : compare >= 0);
+    }
+    if (v.is_float(type)) {
+        f64 result;
+        if (operation == "+") { result = left.real + right.real; }
+        else if (operation == "-") { result = left.real - right.real; }
+        else if (operation == "*") { result = left.real * right.real; }
+        else { assert(operation == "/", "invalid float operation"); result = left.real / right.real; }
+        return v.floating(result, type);
+    }
+    if(type=="i32" && left.small_valid && right.small_valid) {
+        i32 small_left=left.small_integer; i32 small_right=right.small_integer; i32 small_result;
+        if(operation=="+"){small_result=small_left+small_right;}
+        else if(operation=="-"){small_result=small_left-small_right;}
+        else if(operation=="*"){small_result=small_left*small_right;}
+        else if(operation=="/"){small_result=small_left/small_right;}
+        else if(operation=="%"){small_result=small_left%small_right;}
+        else if(operation=="<<"){small_result=small_left<<small_right;}
+        else if(operation==">>"){small_result=small_left>>small_right;}
+        else if(operation=="&"){small_result=small_left&small_right;}
+        else if(operation=="|"){small_result=small_left|small_right;}
+        else {assert(operation=="^","invalid integer operation");small_result=small_left^small_right;}
+        return v.small_number(small_result);
+    }
+    i256 integer;
+    if (operation == "+") { integer = left.integer + right.integer; }
+    else if (operation == "-") { integer = left.integer - right.integer; }
+    else if (operation == "*") { integer = left.integer * right.integer; }
+    else if (operation == "/") { integer = left.integer / right.integer; }
+    else if (operation == "%") { integer = left.integer % right.integer; }
+    else if (operation == "&") { integer = left.integer & right.integer; }
+    else if (operation == "|") { integer = left.integer | right.integer; }
+    else if (operation == "^") { integer = left.integer ^ right.integer; }
+    else {
+        assert(operation == "<<" || operation == ">>", "invalid integer operation");
+        assert(right.integer >= i256(0) && right.integer < i256(v.width(a.type)), "invalid shift count");
+        integer = operation == "<<" ? left.integer << i32(right.integer) : left.integer >> i32(right.integer);
+    }
+    return v.cast(v.number(integer, "i256"), type);
+}
+fn unary(const str operation, v.Value value) v.Value {
+    if (operation == "!") { assert(value.type == "bool", "logical negation requires bool"); return v.boolean(!value.flag); }
+    if (operation == "+" || operation == "*") { return v.copy(value); }
+    if(value.type=="i32" && value.small_valid) {
+        if(operation=="-"){return v.small_number(0-value.small_integer);}
+        if(operation=="~"){return v.small_number(-1-value.small_integer);}
+    }
+    if (operation == "-") { return v.is_float(value.type) ? v.floating(-value.real, value.type) : v.cast(v.number(-value.integer, "i256"), value.type); }
+    assert(operation == "~" && v.is_integer(value.type), "invalid unary operation");
+    i256 integer;
+    if (substr(value.type, 0, 1) == "u") { assert(v.width(value.type) < 256, "full u256 pending in g1 bootstrap"); integer = (i256(1) << v.width(value.type)) - i256(1) - value.integer; }
+    else { integer = ~value.integer; }
+    return v.cast(v.number(integer, "i256"), value.type);
+}

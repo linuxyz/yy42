@@ -1,0 +1,3 @@
+// coding: utf-8
+// test: {"phase": "run"}
+str trace="";i32[2] values;i32 index;fn slot()i32&{trace+="L";i32 selected=index;index+=1;return values[selected];}fn rhs()i32{trace+="R";return 7;}slot(),slot()=rhs(),rhs();assert(trace=="LLRR"&&values==[7,7]);out("ok\n");

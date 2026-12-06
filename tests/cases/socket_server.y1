@@ -1,0 +1,4 @@
+// coding: utf-8
+// test: {}
+import sys/socket;
+class server=socket.socket("ipv4","tcp");assert(server!=nil);assert(socket.setsockopt(server,"reuseaddr",1));assert(socket.bind(server,"127.0.0.1",0));assert(socket.listen(server,2));str host;i32 port;host,port=socket.getsockname(server);assert(port>0);class client=socket.socket("ipv4","tcp");assert(socket.connect(client,host,port));class peer=socket.accept(server);assert(peer!=nil);assert(socket.setsockopt(peer,"recv_timeout_ms",2000));u8[*] bytes=u8[*]("hi");assert(socket.send(client,bytes)==2);assert(str(socket.recv(peer,2))=="hi");socket.close(client);socket.close(peer);socket.close(server);out("ok\n");

@@ -1,0 +1,4 @@
+// coding: utf-8
+// test: {"phase": "run", "args": ["ignored"]}
+str text=R"()"; assert(text=="");
+out("ok\n");

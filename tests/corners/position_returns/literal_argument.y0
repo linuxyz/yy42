@@ -1,0 +1,3 @@
+// coding: utf-8
+// test: {"phase": "runtime"}
+fn first(i32[] input)i32&{return input[0];}out("before\n");first([1,2])=7;

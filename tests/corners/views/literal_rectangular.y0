@@ -1,0 +1,4 @@
+// coding: utf-8
+// test: {"phase": "run"}
+fn size(const i32[,] a)i32{return i32(a.len);} assert(size([[1,2],[3,4]])==4);
+out("ok\n");

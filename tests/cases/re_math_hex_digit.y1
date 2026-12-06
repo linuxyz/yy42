@@ -1,0 +1,3 @@
+// coding: utf-8
+// test: {"error": "hex has invalid digit"}
+u64 result=hex("ffg");

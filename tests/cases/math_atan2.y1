@@ -1,0 +1,9 @@
+// coding: utf-8
+// test: {}
+f64 pi=4.0*atan2(1.0,1.0);
+assert(abs(pi-3.141592653589793)<1.0e-14);
+assert(abs(atan2(1.0,0.0)-pi/2.0)<1.0e-14);
+assert(abs(atan2(-1.0,0.0)+pi/2.0)<1.0e-14);
+assert(abs(atan2(0.0,-1.0)-pi)<1.0e-14);
+assert(atan2(0.0,0.0)==0.0);
+out("ok\n");

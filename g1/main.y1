@@ -1,0 +1,45 @@
+// coding: utf-8
+import sys/process;
+import std/fs;
+import sys/fs as paths;
+import ./src/runtime;
+import ./src/lexer;
+import ./src/tokens as tok;
+import ./src/parser;
+
+str[*] arguments = process.args();
+runtime.Engine interpreter = runtime.create();
+str host_directory = paths.parent($0);
+interpreter.library = paths.join(host_directory, "bootstrap/lib");
+if (!paths.isdir(interpreter.library)) { interpreter.library = paths.join(host_directory, "../build/g0/lib"); }
+str library = interpreter.library;
+if (arguments.len > 0 && arguments[0] != "repl") {
+    for (i32 i = 1; i < arguments.len; i += 1) { interpreter.arguments.append(arguments[i]); }
+    runtime.run_file(interpreter, arguments[0]);
+}
+else {
+    bool interactive = process.is_terminal(0);
+    if (interactive) { out("yy42-g1 bootstrap (Y1 interpreter)\n"); }
+    str pending;
+    while (true) {
+        if (interactive) { out(pending == "" ? "g1> " : "... "); }
+        str line; bool available; line, available = in();
+        if (!available || line == ":quit" || line == ":q") { if (available) { pending = ""; } break; }
+        if (line == ":cancel") { pending = ""; continue; }
+        if (line == ":reset") { interpreter = runtime.create(); interpreter.library = library; pending = ""; continue; }
+        pending += line + "\n";
+        lexer.Scanner scanned = lexer.scan(pending);
+        if (scanned.error=="unterminated raw string" || scanned.error=="unterminated block comment") { continue; }
+        i32 balance;
+        for (tok.Token token : scanned.output) {
+            if (token.kind != tok.SYMBOL) { continue; }
+            if (token.text == "(" || token.text == "[" || token.text == "{") { balance += 1; }
+            if (token.text == ")" || token.text == "]" || token.text == "}") { balance -= 1; }
+        }
+        if (balance > 0) { continue; }
+        parser.Parsed checked = parser.parse(pending);
+        if (checked.error != "") { err("g1: " + checked.error + "\n"); pending = ""; continue; }
+        runtime.run(interpreter, pending); pending = "";
+    }
+    assert(pending == "", "incomplete REPL input");
+}

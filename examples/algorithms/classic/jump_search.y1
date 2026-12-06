@@ -1,0 +1,5 @@
+// coding: utf-8
+// jump_search
+fn jump_search(const i32[] a,i32 x) i32{if(a.len==0){return -1;}i32 step=i32(int(sqrt(f64(a.len))));if(step<1){step=1;}i32 lo;i32 hi=step;while(lo<a.len){i32 end=hi<a.len?hi:a.len;if(a[end-1]>=x){for(i32 i=lo;i<end;i+=1){if(a[i]==x){return i;}}return -1;}lo=hi;hi+=step;}return -1;}
+i32[*] a=[1,3,5,7,9];assert(jump_search(a,7)==3);assert(jump_search(a,4)==-1);
+out("ok\n");

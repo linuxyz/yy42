@@ -1,0 +1,5 @@
+// coding: utf-8
+// accumulate: Sequential specialization; parallel execution policies are outside Y1.
+fn accumulate(const i32[] a,i32 initial) i32{for(i32 x:a){initial+=x;}return initial;}
+i32[*] a=[1,2,3];assert(accumulate(a,10)==16);
+out("ok\n");

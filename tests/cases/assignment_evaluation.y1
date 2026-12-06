@@ -1,0 +1,4 @@
+// coding: utf-8
+// test: {}
+i32 cursor;fn next_index() i32{i32 result=cursor;cursor+=1;return result;}
+i32[*] a=[10,20,30];a[next_index()]=a[next_index()]+1;assert(a==[21,20,30] && cursor==2);cursor=0;a=[10,20,30];a[next_index()]+=1;assert(a==[11,20,30] && cursor==1);out("ok\n");

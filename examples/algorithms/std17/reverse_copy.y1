@@ -1,0 +1,5 @@
+// coding: utf-8
+// reverse_copy
+fn reverse_copy(const i32[] a) i32[*]{i32[*] r;for(i32 i=a.len-1;i>=0;i-=1){r.append(a[i]);}return r;}
+i32[*] a=[1,2,3];assert(reverse_copy(a)==[3,2,1]);
+out("ok\n");

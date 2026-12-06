@@ -1,0 +1,4 @@
+// coding: utf-8
+// test: {"phase": "run"}
+fn replace(i32[] target,const i32[] source){target=source;}i32[*] a=[1,2];i32[2] b=[3,4];replace(a,b);assert(a==[3,4]);a.append(5);assert(a==[3,4,5]);
+out("ok\n");

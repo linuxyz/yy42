@@ -1,0 +1,3 @@
+// coding: utf-8
+// test: {"phase":"run"}
+i32[*] values=[1];i32 calls;fn view()i32[]&{calls+=1;return values;}fn change(i32[] input){input[0]=7;}change(view());assert(calls==1&&values[0]==7);out("ok\n");

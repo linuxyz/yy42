@@ -1,0 +1,14 @@
+// coding: utf-8
+// test: {"phase": "run"}
+struct Item { i32[*] values; };
+fn change(i32[] values){values[0]=9;}
+fn(i32[]) action=change;
+Item item=Item{values:[1,2]};
+action(item); assert(item.values[0]==9);
+fn read(const i32[] values)i32{return values[0];}
+struct Reader { fn(const i32[])i32 action; };
+Reader reader=Reader{action:read};
+fn use(fn(i32[])i32 action)i32{i32[1] values=[7];return action(values);}
+fn(fn(i32[])i32)i32 indirect=use;
+assert(indirect(reader)==7);
+out("ok\n");

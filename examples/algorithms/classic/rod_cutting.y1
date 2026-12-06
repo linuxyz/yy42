@@ -1,0 +1,6 @@
+// coding: utf-8
+// rod_cutting
+fn zeros(i32 n) i32[*] { i32[*] a; for(i32 i=0;i<n;i+=1){a.append(0);} return a; }
+fn rod_cutting(const i32[] prices,i32 length) i32{i32[*] best=zeros(length+1);for(i32 n=1;n<=length;n+=1){for(i32 cut=1;cut<=n;cut+=1){i32 value=prices[cut-1]+best[n-cut];if(value>best[n]){best[n]=value;}}}return best[length];}
+i32[*] p=[1,5,8,9,10,17,17,20];assert(rod_cutting(p,8)==22);
+out("ok\n");

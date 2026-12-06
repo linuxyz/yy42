@@ -1,0 +1,5 @@
+// coding: utf-8
+// find_end
+fn find_end(const i32[] a,const i32[] b) i32 {if(b.len==0){return a.len;}i32 result=a.len;for(i32 i=0;i+b.len<=a.len;i+=1){i32 j;while(j<b.len && a[i+j]==b[j]){j+=1;}if(j==b.len){result=i;}}return result;}
+i32[*] a=[1,2,3,2,3];i32[*] b=[2,3];assert(find_end(a,b)==3);
+out("ok\n");

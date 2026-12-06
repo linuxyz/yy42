@@ -1,0 +1,5 @@
+// coding: utf-8
+// min
+fn min(i32 a,i32 b) i32{return b<a?b:a;}
+assert(min(3,-2)==-2);
+out("ok\n");

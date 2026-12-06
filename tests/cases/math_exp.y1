@@ -1,0 +1,6 @@
+// coding: utf-8
+// test: {}
+assert(exp(0)==1.0);
+assert(abs(exp(1.0)-2.718281828459045)<1.0e-14);
+assert(abs(exp(-1.0)*exp(1.0)-1.0)<1.0e-14);
+out("ok\n");

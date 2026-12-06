@@ -1,0 +1,14 @@
+// coding: utf-8
+// test: {"phase": "run"}
+struct Number { i32 value; };
+i32 calls=0;
+fn make() Number { calls+=1; return Number{value:3}; }
+fn take(i32 value)i32{return value;}
+assert(take(make())==3); assert(calls==1);
+assert(1+make()==4); assert(calls==2);
+struct Item { i32 value; };
+struct Wrapped { Item item; i32 unrelated; };
+fn create() Wrapped { calls+=1; return Wrapped{item:Item{value:4},unrelated:8}; }
+fn change(Item item) { item.value=9; }
+change(*create()); assert(calls==3);
+out("ok\n");

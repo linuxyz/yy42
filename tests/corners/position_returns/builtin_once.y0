@@ -1,0 +1,3 @@
+// coding: utf-8
+// test: {"phase":"run"}
+str text="abc\n";i32 calls;fn slot()str&{calls+=1;return text;}assert(chomp(slot())==1);assert(calls==1&&text=="abc");out("ok\n");

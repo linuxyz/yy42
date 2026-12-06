@@ -1,0 +1,5 @@
+// coding: utf-8
+// is_sorted_until
+fn is_sorted_until(const i32[] a) i32{for(i32 i=1;i<a.len;i+=1){if(a[i]<a[i-1]){return i;}}return a.len;}
+i32[*] a=[1,2,4,3];assert(is_sorted_until(a)==3);
+out("ok\n");

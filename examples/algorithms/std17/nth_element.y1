@@ -1,0 +1,5 @@
+// coding: utf-8
+// nth_element
+fn nth_element(i32[] a,i32 nth){assert(nth>=0 && nth<a.len);i32 lo;i32 hi=a.len-1;while(lo<hi){i32 pivot=a[hi];i32 i=lo;for(i32 j=lo;j<hi;j+=1){if(a[j]<pivot){if(i!=j){a[i],a[j]=a[j],a[i];}i+=1;}}if(i!=hi){a[i],a[hi]=a[hi],a[i];}if(i==nth){return;}if(i<nth){lo=i+1;}else{hi=i-1;}}}
+i32[*] a=[7,2,5,1,9,3];nth_element(a,3);assert(a[3]==5);for(i32 i=0;i<3;i+=1){assert(a[i]<=a[3]);}for(i32 j=4;j<a.len;j+=1){assert(a[j]>=a[3]);}
+out("ok\n");

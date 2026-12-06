@@ -1,0 +1,3 @@
+// coding: utf-8
+// test: {"phase": "run"}
+class Grid{i32[2,3] data;};Grid grid=new Grid();fn row(const Grid source)const i32[]&{return source.data[0];}fn count(const i32[] values)i32{return values.len;}assert(count(row(grid))==3);out("ok\n");

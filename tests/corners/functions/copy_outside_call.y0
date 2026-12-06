@@ -1,0 +1,3 @@
+// coding: utf-8
+// test: {"phase": "compile"}
+i32[2] a=[1,2];i32[2] b=*a;

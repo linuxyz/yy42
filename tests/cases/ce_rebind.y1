@@ -1,0 +1,3 @@
+// coding: utf-8
+// test: {"phase": "compile", "error": "already has release"}
+extern {fn malloc(u64 n) class; fn free(class p);} class p=class(malloc(u64(1)),free); class q=class(p,free);

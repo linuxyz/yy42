@@ -1,0 +1,5 @@
+// coding: utf-8
+// minmax_element
+fn minmax_element(const i32[] a) (i32,i32){if(a.len==0){return 0,0;}i32 lo;i32 hi;for(i32 i=1;i<a.len;i+=1){if(a[i]<a[lo]){lo=i;}if(a[i]>=a[hi]){hi=i;}}return lo,hi;}
+i32[*] a=[3,1,9,1,9];i32 lo;i32 hi;lo,hi=minmax_element(a);assert(lo==1 && hi==4);
+out("ok\n");

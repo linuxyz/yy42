@@ -1,0 +1,14 @@
+// coding: utf-8
+import sys/fs;
+const u8[3] bytes = [u8(0), u8(255), u8(65)];
+class file = fs.open("example-bytes.bin", "wb");
+assert(file != nil);
+assert(fs.write(file, bytes) == 3);
+assert(fs.close(file));
+file = fs.open("example-bytes.bin", "rb");
+assert(file != nil);
+u8[*] loaded = fs.read(file, 3);
+assert(loaded == [u8(0), u8(255), u8(65)]);
+assert(fs.close(file));
+assert(fs.unlink("example-bytes.bin"));
+out("ok\n");

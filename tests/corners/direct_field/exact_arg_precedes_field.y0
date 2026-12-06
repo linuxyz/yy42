@@ -1,0 +1,3 @@
+// coding: utf-8
+// test: {"phase": "run", "stdout": "3"}
+struct Same{i32 value;};fn take(Same x)i32{return x.value;}Same same=Same{value:3};out(take(same));

@@ -1,0 +1,4 @@
+// coding: utf-8
+// test: {"phase": "run", "input": "first\rsecond\r"}
+str first;str second;bool a;bool b;first,a=in();second,b=in();assert(a && b && first=="first" && second=="second");
+out("ok\n");

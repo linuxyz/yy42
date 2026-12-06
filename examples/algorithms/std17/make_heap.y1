@@ -1,0 +1,7 @@
+// coding: utf-8
+// make_heap
+fn sift(i32[] a,i32 root,i32 count){while(root*2+1<count){i32 child=root*2+1;if(child+1<count && a[child]<a[child+1]){child+=1;}if(a[root]>=a[child]){return;}a[root],a[child]=a[child],a[root];root=child;}}
+fn make_heap(i32[] a){for(i32 i=a.len/2-1;i>=0;i-=1){sift(a,i,a.len);}}
+fn is_heap_until(const i32[] a) i32{for(i32 i=1;i<a.len;i+=1){if(a[(i-1)/2]<a[i]){return i;}}return a.len;}
+i32[*] a=[1,7,3,9,2];make_heap(a);assert(a[0]==9);assert(is_heap_until(a)==a.len);
+out("ok\n");

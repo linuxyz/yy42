@@ -1,0 +1,4 @@
+// coding: utf-8
+// test: {"stdout": "42\n"}
+fn add(i32 a,i32 b) i32 { return a+b; }
+out(add(20,22)); out("\n");

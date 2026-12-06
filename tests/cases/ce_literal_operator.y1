@@ -1,0 +1,3 @@
+// coding: utf-8
+// test: {"error": "expected statement end", "phase": "compile"}
+"a" "+" "b";

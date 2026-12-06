@@ -1,0 +1,127 @@
+// coding: utf-8
+// Declaration-time checks for position results. The evaluator checks dynamic provenance.
+import ./ast;
+import ./tokens as tok;
+import ./value as v;
+import ./operators as op;
+class Info {
+    str type;
+    bool location;
+    bool constant;
+    bool local;
+    bool temporary;
+};
+class Symbols {
+    str[*] names;
+    Info[*] entries;
+    Symbols parent;
+    fn bind(const str name, Info info) { this.names.append(name); this.entries.append(info); }
+    fn find(const str name) Info {
+        for (i32 i=this.names.len-1;i>=0;i-=1) { if (this.names[i]==name) { return this.entries[i]; } }
+        return this.parent==nil ? nil : this.parent.find(name);
+    }
+};
+class Checker {
+    fn(Checker,ast.Node,Symbols)Info expression;
+    fn(Checker,ast.Node,Symbols) walk;
+    ast.Node function;
+    ast.Node[*] types;
+    ast.Node[*] functions;
+    str[*] aliases;
+    str[*] targets;
+};
+fn resolve(Checker checker,const str type)str {
+    i32 bracket=index(type,"["); str base=bracket<0?type:substr(type,0,bracket); str tail=bracket<0?"":substr(type,bracket);
+    for(i32 i=checker.aliases.len-1;i>=0;i-=1){if(base==checker.aliases[i]){return checker.targets[i]+tail;}}
+    return type;
+}
+fn definition(Checker checker,const str type)ast.Node {
+    for(ast.Node candidate:checker.types){if(candidate.text==type){return candidate;}}return nil;
+}
+fn expression(Checker checker,ast.Node node,Symbols symbols)Info {
+    Info result=new();
+    if(node.kind=="name") { Info found=symbols.find(node.text); return found==nil?result:found; }
+    if(node.kind=="literal") {
+        if(node.token_kind==tok.STRING){result.type="str";}
+        if(node.token_kind==tok.CHARACTER){result.type="char";}
+        if(node.text=="true"||node.text=="false"){result.type="bool";}
+        else if(node.text=="nil"){result.type="nil";}
+        else if(node.token_kind==tok.NUMBER){result.type=op.literal_number(node.text).type;}
+        return result;
+    }
+    if(node.kind=="index") {
+        Info array=checker.expression(checker,node.left,symbols);
+        result.type=array.type;
+        for(ast.Node subscript:node.args){if(v.is_array(result.type)){result.type=v.element_type(result.type);}}
+        result.location=array.location;result.constant=array.constant;result.local=array.local;return result;
+    }
+    if(node.kind=="member") {
+        Info owner=checker.expression(checker,node.left,symbols);ast.Node record=definition(checker,owner.type);
+        if(record!=nil){for(ast.Node field:record.body.nodes){if(field.kind=="variable"&&field.text==node.text){
+            result.type=resolve(checker,field.type);result.location=record.kind=="class"||owner.location;
+            result.constant=owner.constant||field.constant;result.local=record.kind=="struct"&&owner.local;return result;
+        }}}
+        if(node.text=="len"){result.type="i32";}return result;
+    }
+    if(node.kind=="call") {
+        str name=node.left.text;str owner_type;bool receiver_const;
+        if(node.left.kind=="member") {Info receiver=checker.expression(checker,node.left.left,symbols);owner_type=receiver.type;receiver_const=receiver.constant;}
+        i32 matches;
+        for(ast.Node option:checker.functions){if(option.text==name&&option.type==owner_type){matches+=1;}}
+        if(matches>1){return result;}
+        for(ast.Node candidate:checker.functions){
+            if(candidate.text==name&&candidate.type==owner_type&&candidate.returns.len==1){
+                result.type=resolve(checker,candidate.returns[0]);result.location=candidate.returns_position;
+                ast.Node returned_type=definition(checker,result.type);
+                result.temporary=!candidate.returns_position&&returned_type!=nil&&returned_type.kind=="class";
+                result.location=result.location||result.temporary;result.constant=candidate.result_readonly||receiver_const;return result;
+            }
+        }
+        return result;
+    }
+    if(node.kind=="unary"||node.kind=="binary") {
+        Info operand=checker.expression(checker,node.left,symbols);result.type=operand.type;return result;
+    }
+    return result;
+}
+fn walk(Checker checker,ast.Node node,Symbols symbols){
+    if(node==nil){return;}
+    if(node.kind=="variable") {symbols.bind(node.text,new Info(type:resolve(checker,node.type),location:true,constant:node.constant,local:true));return;}
+    if(node.kind=="return") {
+        assert(node.args.len==1,"position return requires one result");
+        Info info=checker.expression(checker,node.args[0],symbols);
+        if(info.type=="" && (node.args[0].kind=="call" || node.args[0].kind=="member" || node.args[0].kind=="index")){return;}
+        assert(info.location,"position return requires location");
+        assert(!info.local&&!info.temporary,"cannot return local or temporary position");
+        assert(checker.function.result_readonly||!info.constant,"writable position requires writable source");
+        str target=resolve(checker,checker.function.returns[0]);
+        assert(info.type==target||(v.is_array(target)&&v.array_matches(info.type,target)),"position return type mismatch");return;
+    }
+    for(ast.Node child:node.nodes){checker.walk(checker,child,symbols);}
+    checker.walk(checker,node.body,symbols);checker.walk(checker,node.other,symbols);
+}
+fn globals(v.Environment environment,Symbols symbols){
+    if(environment.parent!=nil){globals(environment.parent,symbols);}
+    for(i32 i=0;i<environment.names.len;i+=1){
+        v.Place place=environment.slots[i];
+        symbols.bind(environment.names[i],new Info(type:v.read(place).type,location:true,constant:place.constant));
+    }
+}
+fn check(ast.Node function,v.Environment scope,const ast.Node[] types,const ast.Node[] functions,const str[] aliases,const str[] targets){
+    if(!function.returns_position){return;}
+    Checker checker=new(function:function,types:types,functions:functions,aliases:aliases,targets:targets,expression:expression,walk:walk);
+    Symbols symbols=new();globals(scope,symbols);
+    if(function.type!=""){
+        symbols.bind("this",new Info(type:function.type,location:true));
+        ast.Node owner=definition(checker,function.type);
+        if(owner!=nil){for(ast.Node field:owner.body.nodes){if(field.kind=="variable"){
+            symbols.bind(field.text,new Info(type:resolve(checker,field.type),location:true,constant:field.constant));
+        }}}
+    }
+    for(ast.Node parameter:function.params){
+        str type=resolve(checker,parameter.type);ast.Node record=definition(checker,type);
+        bool composite=type=="str"||v.is_array(type)||(record!=nil&&record.kind=="struct");
+        symbols.bind(parameter.text,new Info(type:type,location:true,constant:parameter.constant,local:!composite));
+    }
+    walk(checker,function.body,symbols);
+}

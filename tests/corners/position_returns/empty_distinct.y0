@@ -1,0 +1,3 @@
+// coding: utf-8
+// test: {"phase":"run"}
+i32[*] a;i32[*] b;fn left()i32[]&{return a;}fn right()i32[]&{return b;}left(),right()=[],[];out("ok\n");

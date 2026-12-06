@@ -1,0 +1,16 @@
+// coding: utf-8
+const i64 population = 1_000_000i64;
+const u64 mask = 0xFF_FFu64;
+assert(population == i64(1000000) && mask == u64(65535));
+assert(0b1010_0110u8 == u8(166));
+assert(0x1.8p+1f32 == 3.0f32);
+assert(0x1p-149f32 > 0.0f32);
+
+str path = R"(C:\DevHome\tools\y1-g0.exe)";
+str source = R"Y1(fn main() { out("hello\n"); })Y1";
+str message = R“TEXT(第一行
+第二行："内容" 和 \n 原样保留。)TEXT”;
+assert(index(path, "DevHome") == 3);
+assert(index(source, R"(out("hello\n"))") >= 0);
+assert(index(message, "\n第二行") >= 0);
+out("ok\n");

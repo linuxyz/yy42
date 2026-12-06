@@ -1,0 +1,20 @@
+// coding: utf-8
+fn fib(i32 n) i32 { return n < 2 ? n : fib(n - 1) + fib(n - 2); }
+assert(fib(10) == 55);
+fn sum(const i32[] input) i32 {
+    i32 result;
+    for (i32 item : input) { result += item; }
+    return result;
+}
+i32[3] fixed = [1, 2, 3];
+assert(sum(fixed) == 6);
+fn split(i32 n) (i32, i32) { return n / 10, n % 10; }
+i32 a; i32 b; a, b = split(42); assert(a == 4 && b == 2);
+i32[*] dynamic; dynamic.append(3); dynamic.append(4); assert(dynamic.pop() == 4);
+assert(dynamic == [3]);
+str unicode = "中😀"; assert(length(unicode) == 2 && unicode.len == 3);
+bool shorted = false && dynamic[90] == 1; assert(!shorted);
+i32 loops;
+for (i32 i = 0; i < 10; i += 1) { if (i == 2) { continue; } if (i == 5) { break; } loops += i; }
+assert(loops == 8);
+out("ok\n");

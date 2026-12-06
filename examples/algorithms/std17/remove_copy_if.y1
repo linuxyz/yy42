@@ -1,0 +1,6 @@
+// coding: utf-8
+// remove_copy_if
+fn positive(i32 x) bool { return x>0; }
+fn remove_copy_if(const i32[] a,fn(i32) bool pred) i32[*] {i32[*] r;for(i32 i=0;i<a.len;i+=1){if(!(pred(a[i]))){r.append(a[i]);}}return r;}
+i32[*] a=[-1,2,0,3];assert(remove_copy_if(a,positive)==[-1,0]);
+out("ok\n");

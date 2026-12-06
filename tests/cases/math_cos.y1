@@ -1,0 +1,7 @@
+// coding: utf-8
+// test: {}
+assert(cos(0)==1.0);
+f64 pi=4.0*atan2(1.0,1.0);
+assert(abs(cos(pi)+1.0)<1.0e-14);
+assert(abs(cos(0.75)-cos(-0.75))<1.0e-14);
+out("ok\n");

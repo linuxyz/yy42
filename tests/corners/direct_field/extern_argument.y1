@@ -1,0 +1,6 @@
+// coding: utf-8
+// test: {"phase": "compile"}
+struct Number { i32 value; };
+extern { fn abs(i32 value)i32; }
+Number number=Number{value:3};
+abs(number);

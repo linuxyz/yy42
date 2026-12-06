@@ -1,0 +1,3 @@
+// test: {"error":"array index out of bounds"}
+i32[*] items = [1];
+out(items[1]);

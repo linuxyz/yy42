@@ -1,0 +1,5 @@
+// coding: utf-8
+// is_heap_until
+fn is_heap_until(const i32[] a) i32{for(i32 i=1;i<a.len;i+=1){if(a[(i-1)/2]<a[i]){return i;}}return a.len;}
+i32[*] a=[9,7,8,1,10];assert(is_heap_until(a)==4);
+out("ok\n");

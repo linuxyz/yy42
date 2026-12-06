@@ -1,0 +1,16 @@
+// coding: utf-8
+import ../src/parser;
+parser.Parsed result=parser.parse(R"SOURCE(
+fn sum(const i32[] values) (i32) { return values.len; }
+fn(const i32[]) i32 reader=sum;
+str text=R"tag(raw \n content)tag";
+u32 mask=0xFFFF_FFFFu32;
+f32 small=0x1p-126f32;
+)SOURCE");
+assert(result.error=="",result.error);
+assert(result.root.nodes[0].params[0].constant);
+assert(result.root.nodes[0].params[0].type=="i32[]");
+assert(result.root.nodes[0].returns.len==1 && result.root.nodes[0].returns[0]=="i32");
+assert(result.root.nodes[1].type=="fn(const i32[]) i32");
+assert(result.root.nodes[2].right.text=="raw \\n content");
+out("ok\n");

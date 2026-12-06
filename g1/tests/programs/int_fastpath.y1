@@ -1,0 +1,7 @@
+// coding: utf-8
+i32 value=2147483647;assert(value-1==2147483646);value=-2147483647;value-=1;
+assert(value/2==-1073741824 && value%-1==0 && value>>31==-1);
+i32 mask=-1;assert((mask&7)==7 && (mask^7)==-8 && ~mask==0);
+i32 total;for(i32 i=0;i<100;i+=1){total+=i;}assert(total==4950);
+i64 wide=i64(2147483647)+i64(2147483647);assert(wide==i64(4294967294));
+out("ok\n");

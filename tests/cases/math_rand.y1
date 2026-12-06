@@ -1,0 +1,16 @@
+// coding: utf-8
+// test: {}
+srand(u64(42));
+for(i32 i=0;i<128;i+=1) {
+    f64 unit=rand();
+    f64 normal=rand(10);
+    f64 tiny=rand(1.0e-300);
+    f64 huge=rand(1.0e300);
+    assert(unit>=0.0 && unit<1.0);
+    assert(normal>=0.0 && normal<10.0);
+    assert(tiny>=0.0 && tiny<1.0e-300);
+    assert(huge>=0.0 && huge<1.0e300);
+}
+i64 die=int(rand(6));
+assert(die>=i64(0) && die<i64(6));
+out("ok\n");

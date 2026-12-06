@@ -1,0 +1,8 @@
+// coding: utf-8
+// test: {"phase": "run"}
+fn inspect(const i32[] view,i32[*] owner){
+    assert(view.len==2);owner.pop();assert(view.len==1 && view[-1]==1);
+    owner.append(7);assert(view.len==2 && view[-1]==7);
+}
+i32[*] a=[1,2];inspect(a,a);
+out("ok\n");

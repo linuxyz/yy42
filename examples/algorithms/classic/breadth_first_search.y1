@@ -1,0 +1,6 @@
+// coding: utf-8
+// breadth_first_search
+fn zeros(i32 n) i32[*] { i32[*] a; for(i32 i=0;i<n;i+=1){a.append(0);} return a; }
+fn breadth_first_search(const i32[,] g,i32 start) i32[*]{i32[*] seen=zeros(g[].len);i32[*] queue=[start];i32 head;seen[start]=1;while(head<queue.len){i32 u=queue[head];head+=1;for(i32 v=0;v<g[].len;v+=1){if(g[u,v]!=0 && seen[v]==0){seen[v]=1;queue.append(v);}}}return queue;}
+i32[4,4] graph=[[0,1,1,0],[1,0,0,1],[1,0,0,1],[0,1,1,0]];assert(breadth_first_search(graph,0)==[0,1,2,3]);
+out("ok\n");

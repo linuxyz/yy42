@@ -1,0 +1,5 @@
+// coding: utf-8
+// test: {"phase": "compile"}
+struct Wrapped { const i32[1] values=[1]; };
+Wrapped wrapped;
+wrapped.values[0]=9;

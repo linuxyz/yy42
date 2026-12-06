@@ -1,0 +1,9 @@
+// coding: utf-8
+// test: {}
+assert(sin(0)==0.0);
+f64 pi=4.0*atan2(1.0,1.0);
+assert(abs(sin(pi/2.0)-1.0)<1.0e-14);
+assert(abs(sin(-pi/2.0)+1.0)<1.0e-14);
+fn(f64) f64 sine=sin;
+assert(sine(0.0)==0.0);
+out("ok\n");

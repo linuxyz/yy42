@@ -1,0 +1,16 @@
+// coding: utf-8
+class Counter {
+    i32 value;
+    fn read() i32 { return value; }
+};
+Counter a = new(value: 1);
+Counter b = new(value: 1);
+Counter alias = a;
+fn() i32 read_a = a.read;
+fn() i32 same = alias.read;
+fn() i32 read_b = b.read;
+assert(read_a == same && read_a != read_b);
+a = b;
+alias.value = 7;
+assert(read_a() == 7 && read_b() == 1);
+out("ok\n");

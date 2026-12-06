@@ -1,0 +1,3 @@
+// coding: utf-8
+// test: {"error": "overflow"}
+u64 result=hex("10000000000000000");

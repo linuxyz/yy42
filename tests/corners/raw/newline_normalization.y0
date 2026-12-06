@@ -1,0 +1,6 @@
+// coding: utf-8
+// test: {"phase": "run"}
+str text=R"TAG(first
+  secondthird
+)TAG"; assert(text=="first\n  second\nthird\n");
+out("ok\n");

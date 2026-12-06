@@ -1,0 +1,6 @@
+// coding: utf-8
+// bucket_sort
+fn insertion(i32[] a) { for(i32 i=1;i<a.len;i+=1){i32 key=a[i];i32 j=i-1;while(j>=0 && a[j]>key){a[j+1]=a[j];j-=1;}a[j+1]=key;} }
+fn bucket_sort(i32[] a,i32 width,i32 bucket_count){i32[*][*] buckets;for(i32 i=0;i<bucket_count;i+=1){i32[*] empty;buckets.append(empty);}for(i32 x:a){assert(x>=0 && x/width<bucket_count);buckets[x/width].append(x);}i32 end;for(i32 b=0;b<bucket_count;b+=1){insertion(buckets[b]);for(i32 v:buckets[b]){a[end]=v;end+=1;}}}
+i32[*] a=[29,25,3,49,9,37,21,43];bucket_sort(a,10,5);assert(a==[3,9,21,25,29,37,43,49]);
+out("ok\n");

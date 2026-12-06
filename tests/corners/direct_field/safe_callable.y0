@@ -1,0 +1,3 @@
+// coding: utf-8
+// test: {"phase": "run", "stdout": "7"}
+fn read(const i32[] a)i32{return a[0];}fn(i32[])i32 f=read;i32[1] a=[7];out(f(a));

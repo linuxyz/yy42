@@ -1,0 +1,5 @@
+// coding: utf-8
+// lexicographical_compare
+fn lexicographical_compare(const i32[] a,const i32[] b) bool{i32 i;while(i<a.len && i<b.len){if(a[i]<b[i]){return true;}if(b[i]<a[i]){return false;}i+=1;}return a.len<b.len;}
+i32[*] a=[1,2];i32[*] b=[1,2,0];assert(lexicographical_compare(a,b));assert(!lexicographical_compare(b,a));
+out("ok\n");

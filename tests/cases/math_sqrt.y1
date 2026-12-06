@@ -1,0 +1,7 @@
+// coding: utf-8
+// test: {}
+assert(sqrt(0)==0.0);
+assert(sqrt(9)==3.0);
+assert(abs(sqrt(2.0)*sqrt(2.0)-2.0)<1.0e-14);
+assert(sqrt(4.0f32)==2.0);
+out("ok\n");

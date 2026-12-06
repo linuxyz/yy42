@@ -1,0 +1,34 @@
+// coding: utf-8
+import ./value as v;
+
+fn rank(const str source, const str target) i32 {
+    if (source == "@array" && v.is_array(target)) { return 500; }
+    if (source != target && v.array_matches(source,target)) { return 100; }
+    if (source == target || (source == "nil" && target == "class")) { return 0; }
+    if (v.is_integer(source) && v.is_integer(target)) {
+        i32 source_width = v.width(source); i32 target_width = v.width(target);
+        if (substr(source, 0, 1) == substr(target, 0, 1) && source_width < target_width) { return 100 + target_width - source_width; }
+        if (substr(source, 0, 1) == "u" && substr(target, 0, 1) == "i" && source_width < target_width) { return 200 + target_width - source_width; }
+    }
+    if (source == "f32" && target == "f64") { return 132; }
+    if (v.is_integer(source) && v.is_float(target) && v.width(source) <= (target == "f32" ? 24 : 53)) { return 300 + v.width(target); }
+    return 1000000;
+}
+fn unbox_0(v.Value value) u8[*] {
+    u8[*] result; for (v.Cell item : value.items) { result.append(u8(v.read(item).integer)); } return result;
+}
+fn unbox_1(v.Value value) str[*] {
+    str[*] result; for (v.Cell item : value.items) { result.append(v.read(item).text); } return result;
+}
+fn unbox_2(v.Value value) class[*] {
+    class[*] result; for (v.Cell item : value.items) { result.append(v.read(item).resource); } return result;
+}
+fn box_0(const u8[] value) v.Value {
+    v.Value result = new(type: "u8[*]"); for (u8 item : value) { result.items.append(v.cell(v.number(i256(item), "u8"))); } return result;
+}
+fn box_1(const str[] value) v.Value {
+    v.Value result = new(type: "str[*]"); for (str item : value) { result.items.append(v.cell(v.text(item))); } return result;
+}
+fn box_2(const class[] value) v.Value {
+    v.Value result = new(type: "class[*]"); for (class item : value) { result.items.append(v.cell(new v.Value(type: "class", resource: item))); } return result;
+}

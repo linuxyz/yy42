@@ -1,0 +1,5 @@
+// coding: utf-8
+// rotate_copy
+fn rotate_copy(const i32[] a,i32 middle) i32[*]{i32[*] r;for(i32 i=middle;i<a.len;i+=1){r.append(a[i]);}for(i32 j=0;j<middle;j+=1){r.append(a[j]);}return r;}
+i32[*] a=[1,2,3,4];assert(rotate_copy(a,2)==[3,4,1,2]);
+out("ok\n");

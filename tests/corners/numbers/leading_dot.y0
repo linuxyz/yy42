@@ -1,0 +1,3 @@
+// coding: utf-8
+// test: {"phase": "compile"}
+f64 value=.5;

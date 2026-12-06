@@ -1,0 +1,4 @@
+// coding: utf-8
+// test: {"phase": "run", "args": ["ignored"]}
+str text=R"TEXT(中😀“你好”)TEXT"; assert(text=="中😀“你好”");
+out("ok\n");

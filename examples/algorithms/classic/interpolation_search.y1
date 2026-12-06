@@ -1,0 +1,5 @@
+// coding: utf-8
+// interpolation_search
+fn interpolation_search(const i32[] a,i32 x) i32{i32 lo;i32 hi=a.len-1;while(lo<=hi && x>=a[lo] && x<=a[hi]){if(a[lo]==a[hi]){return a[lo]==x?lo:-1;}i32 mid=lo+i32((i64(x-a[lo])*i64(hi-lo))/i64(a[hi]-a[lo]));if(a[mid]==x){return mid;}if(a[mid]<x){lo=mid+1;}else{hi=mid-1;}}return -1;}
+i32[*] a=[10,20,30,40,50];assert(interpolation_search(a,40)==3);assert(interpolation_search(a,35)==-1);
+out("ok\n");

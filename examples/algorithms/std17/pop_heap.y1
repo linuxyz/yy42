@@ -1,0 +1,6 @@
+// coding: utf-8
+// pop_heap
+fn sift(i32[] a,i32 root,i32 count){while(root*2+1<count){i32 child=root*2+1;if(child+1<count && a[child]<a[child+1]){child+=1;}if(a[root]>=a[child]){return;}a[root],a[child]=a[child],a[root];root=child;}}
+fn pop_heap(i32[] a){if(a.len>1){a[0],a[-1]=a[-1],a[0];sift(a,0,a.len-1);}}
+i32[*] a=[9,7,8,1];pop_heap(a);assert(a[-1]==9);assert(a[0]==8);
+out("ok\n");

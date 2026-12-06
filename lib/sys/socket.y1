@@ -1,0 +1,21 @@
+// coding: utf-8
+// Generated from the g0 builtin registry; do not edit.
+extern {
+    fn socket(const str family, const str kind) class;
+    fn socketpair() (class, class);
+    fn close(class handle) bool;
+    fn bind(class handle, const str host, i32 port) bool;
+    fn connect(class handle, const str host, i32 port) bool;
+    fn listen(class handle, i32 backlog) bool;
+    fn accept(class handle) class;
+    fn send(class handle, const u8[] bytes) i32;
+    fn send(class handle, const u8[] bytes, i32 flags) i32;
+    fn recv(class handle, i32 count) u8[*];
+    fn recv(class handle, i32 count, i32 flags) u8[*];
+    fn getpeername(class handle) (str, i32);
+    fn getsockname(class handle) (str, i32);
+    fn setsockopt(class handle, const str option, i32 value) bool;
+    fn getsockopt(class handle, const str option) i32;
+    fn shutdown(class handle, i32 direction) bool;
+    fn select(const class[] readers, const class[] writers, i32 timeout_ms) (class[*], class[*]);
+}

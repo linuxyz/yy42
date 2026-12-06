@@ -1,0 +1,4 @@
+// coding: utf-8
+// test: {"phase": "run"}
+i8 value=i8(-128); assert(value==i8(-127)-i8(1));
+out("ok\n");

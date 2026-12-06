@@ -1,0 +1,3 @@
+// coding: utf-8
+// test: {"phase": "compile"}
+class Node{};Node a=true?nil:nil;

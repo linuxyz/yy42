@@ -1,0 +1,4 @@
+// coding: utf-8
+// test: {"phase": "run"}
+str[2] pieces=["中","a"];assert(join(",",pieces)=="中,a");
+out("ok\n");

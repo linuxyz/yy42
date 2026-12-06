@@ -1,0 +1,30 @@
+// coding: utf-8
+// Usage: y1-g0 qbe_native.y1 QBE CC OUTPUT TARGET
+import std/qbe;
+import sys/process;
+import sys/fs;
+
+assert($# == 4, "expected QBE, CC, OUTPUT and TARGET arguments");
+str qbe_tool = $1;
+str cc_tool = $2;
+str output = fs.absolute($3);
+str target = $4;
+str[*] lines = [
+    "function w $answer(w %a, w %b) {", "@start", "%r =w add %a, %b", "ret %r", "}",
+    "export function w $main() {", "@start", "%r =w call $answer(w 20, w 22)", "ret %r", "}"
+];
+str il = join("\n", lines) + "\n";
+
+i32 status;
+str standard;
+str diagnostic;
+status, standard, diagnostic = qbe.build_native(il, output, qbe_tool, cc_tool, target);
+if (status != 0) { err(diagnostic); }
+assert(status == 0, "native build failed");
+str[*] arguments = [output];
+status, standard, diagnostic = process.run(arguments);
+assert(status == 42, "unexpected native exit status");
+assert(standard == "");
+status, standard, diagnostic = qbe.emit_assembly("invalid IL\n", output + ".invalid.s", qbe_tool, target);
+assert(status != 0 && length(diagnostic) > 0, "QBE diagnostics were not captured");
+out("ok\n");

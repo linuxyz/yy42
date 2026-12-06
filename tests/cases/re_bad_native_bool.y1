@@ -1,0 +1,3 @@
+// coding: utf-8
+// test: {"error": "invalid native bool"}
+extern("y1_native_fixture"){fn bad_bool() bool;} bool b=bad_bool();

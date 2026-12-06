@@ -1,0 +1,3 @@
+// coding: utf-8
+// test: {"phase": "compile"}
+str text=R“TAG(body)TAG";

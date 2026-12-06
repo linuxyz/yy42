@@ -1,0 +1,6 @@
+// coding: utf-8
+// rabin_karp
+fn chars(str s) char[*]{char[*] a;for(char c:s){a.append(c);}return a;}
+fn rabin_karp(str text,str pattern) i32{char[*] t=chars(text);char[*] p=chars(pattern);if(p.len==0){return 0;}if(p.len>t.len){return -1;}i64 base=257;i64 mod=1000000007;i64 ph;i64 th;i64 power=1;for(i32 i=0;i<p.len;i+=1){ph=(ph*base+i64(ord(p[i])))%mod;th=(th*base+i64(ord(t[i])))%mod;if(i+1<p.len){power=power*base%mod;}}for(i32 start=0;start+p.len<=t.len;start+=1){if(ph==th){i32 j;while(j<p.len && t[start+j]==p[j]){j+=1;}if(j==p.len){return start;}}if(start+p.len<t.len){th=((th-i64(ord(t[start]))*power%mod+mod)*base+i64(ord(t[start+p.len])))%mod;}}return -1;}
+assert(rabin_karp("abracadabra","cada")==4);assert(rabin_karp("abc","x")==-1);
+out("ok\n");

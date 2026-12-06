@@ -1,0 +1,6 @@
+// coding: utf-8
+// any_of
+fn positive(i32 x) bool { return x>0; }
+fn any_of(const i32[] a,fn(i32) bool pred) bool { for(i32 x:a){if(pred(x)){return true;}}return false; }
+i32[*] yes=[1,2,3]; i32[*] empty; i32[*] mixed=[-1,2]; assert(any_of(yes,positive)==true); assert(any_of(empty,positive)==false); assert(any_of(mixed,positive)==true);
+out("ok\n");

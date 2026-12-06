@@ -1,0 +1,19 @@
+// coding: utf-8
+import sys/process as proc;
+import sys/fs as files;
+import sys/socket as net;
+assert(proc.args().len == 0);
+assert(abs(-4) == 4 && sqrt(9.0) == 3.0);
+assert(hex("ff") == u64(255));
+assert(substr("中😀abc", 1, 2) == "😀a");
+assert(join(",", ["中", "a"]) == "中,a");
+str filename = "g1-host-" + sprintf("%d", i64(proc.pid())) + ".tmp";
+class file = files.open(filename, "wb"); assert(file != nil);
+u8[*] data = [u8(0), u8(255), u8(42)];
+assert(files.write(file, data) == 3); assert(files.close(file));
+file = files.open(filename, "rb"); assert(files.read(file, 9) == data);
+assert(files.close(file)); assert(files.unlink(filename));
+class left; class right; left, right = net.socketpair();
+assert(net.send(left, data) == 3); assert(net.recv(right, 3) == data);
+assert(net.close(left) && net.close(right));
+out("ok\n");

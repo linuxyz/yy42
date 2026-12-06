@@ -1,0 +1,6 @@
+// coding: utf-8
+// test: {}
+struct Point { i32 x; i32 y=2; };
+class Node { i32 value; Node next; fn set(i32 v){value=v;} };
+fn bump(Point p){p.x+=1;}
+Point p=Point{x:3}; Point q=p; bump(q); assert(p.x==3 && q.x==4); Node a=new(value:1); Node b=a; b.set(5); assert(a.value==5); assert(a==new Node(value:5)); a.next=a; assert(a.next==a); out("ok\n");

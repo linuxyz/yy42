@@ -1,0 +1,3 @@
+// coding: utf-8
+// test: {"phase":"compile"}
+str text="abc\n";fn slot()const str&{return text;}chomp(slot());

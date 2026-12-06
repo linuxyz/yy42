@@ -1,0 +1,4 @@
+// coding: utf-8
+// test: {"phase": "runtime"}
+struct Counter{i32 value;fn get()i32{return value;}};fn make()fn()i32{Counter local=Counter{value:9};return local.get;}fn()i32 f=make();out("before\n");f();
+

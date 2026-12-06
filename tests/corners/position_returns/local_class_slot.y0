@@ -1,0 +1,3 @@
+// coding: utf-8
+// test: {"phase": "compile"}
+class Node{i32 value;};fn bad()Node&{Node local=new Node();return local;}

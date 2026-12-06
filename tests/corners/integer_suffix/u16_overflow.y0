@@ -1,0 +1,3 @@
+// coding: utf-8
+// test: {"phase": "compile"}
+u16 value=65536u16;

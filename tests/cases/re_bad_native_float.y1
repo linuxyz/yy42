@@ -1,0 +1,3 @@
+// coding: utf-8
+// test: {"error": "non-finite native"}
+extern("y1_native_fixture"){fn not_finite() f64;} f64 n=not_finite();

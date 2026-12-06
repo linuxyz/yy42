@@ -1,0 +1,6 @@
+// coding: utf-8
+// edmonds_karp
+fn zeros(i32 n) i32[*] { i32[*] a; for(i32 i=0;i<n;i+=1){a.append(0);} return a; }
+fn edmonds_karp(const i32[,] capacity,i32 source,i32 sink) i32{i32 n=capacity[].len;i32[*][*] r;for(i32 i=0;i<n;i+=1){i32[*] row;for(i32 j=0;j<n;j+=1){row.append(capacity[i,j]);}r.append(row);}i32 total;while(true){i32[*] parent=zeros(n);for(i32 v=0;v<n;v+=1){parent[v]=-1;}parent[source]=source;i32[*] queue=[source];i32 head;while(head<queue.len && parent[sink]<0){i32 u=queue[head];head+=1;for(i32 w=0;w<n;w+=1){if(parent[w]<0 && r[u][w]>0){parent[w]=u;queue.append(w);}}}if(parent[sink]<0){break;}i32 flow=1000000;i32 x=sink;while(x!=source){i32 edge=r[parent[x]][x];if(edge<flow){flow=edge;}x=parent[x];}x=sink;while(x!=source){r[parent[x]][x]-=flow;r[x][parent[x]]+=flow;x=parent[x];}total+=flow;}return total;}
+i32[4,4] g=[[0,3,2,0],[0,0,1,2],[0,0,0,3],[0,0,0,0]];assert(edmonds_karp(g,0,3)==5);
+out("ok\n");

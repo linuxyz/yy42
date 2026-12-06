@@ -1,0 +1,8 @@
+// coding: utf-8
+// test: {"phase": "run"}
+class Counter{i32 value;fn get()i32{return value;}};
+Counter a=new(value:1);Counter b=new(value:1);Counter alias=a;
+fn() i32 first=a.get;fn() i32 same=alias.get;fn() i32 second=b.get;
+assert(first==same && first!=second);a=b;alias.value=7;
+assert(first()==7 && second()==1);
+out("ok\n");

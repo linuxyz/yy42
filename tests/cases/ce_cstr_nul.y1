@@ -1,0 +1,3 @@
+// coding: utf-8
+// test: {"phase": "compile", "error": "NUL"}
+class s=cstr("a\0b");

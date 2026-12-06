@@ -1,0 +1,3 @@
+// coding: utf-8
+// test: {"phase": "run"}
+struct Point{i32 x;};Point point;fn at()Point&{return point;}fn change(Point item){item.x+=1;}at().x=7;change(at());change(*at());assert(point.x==8);out("ok\n");

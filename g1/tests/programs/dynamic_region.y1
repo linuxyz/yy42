@@ -1,0 +1,15 @@
+// coding: utf-8
+// test: {}
+fn sum(const i32[] items) i32 {
+    i32 result; for (i32 item:items) { result+=item; } return result;
+}
+fn grow(i32[] view,i32[*] owner) i32 { owner.append(3); return view.len; }
+fn replace(i32[] view,const i32[] source) { view=source; }
+i32[*] items=[1,2];
+assert(sum(items)==3 && sum([4,5])==9 && sum([])==0);
+assert(grow(items,items)==3 && sum(items)==6);
+replace(items,[7,8,9]); assert(items==[7,8,9]);
+i32[*] saved=items; saved.append(10); assert(items.len==3);
+fn(const i32[]) i32 reader=sum;
+assert(reader(items)==24);
+out("ok\n");

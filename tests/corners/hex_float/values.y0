@@ -1,0 +1,7 @@
+// coding: utf-8
+// test: {"phase": "run"}
+assert(0x1.8p+1==3.0); assert(0X1P0f32==1.0f32);
+assert(0x0.8p0==0.5); assert(0x1.p0==1.0);
+assert(0x1.AB_CDp+1_0==0x1.ABCDp10);
+assert(0x1p1_0==1024.0); assert(0x1p-1==0.5);
+out("ok\n");

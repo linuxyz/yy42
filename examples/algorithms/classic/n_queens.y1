@@ -1,0 +1,6 @@
+// coding: utf-8
+// n_queens
+fn search(i32 mask,i32 columns,i32 left,i32 right) i32{if(columns==mask){return 1;}i32 available=mask & ~(columns|left|right);i32 count;while(available!=0){i32 bit=available & -available;available-=bit;count+=search(mask,columns|bit,((left|bit)<<1)&mask,(right|bit)>>1);}return count;}
+fn n_queens(i32 n) i32{assert(n>=1 && n<=15);return search((1<<n)-1,0,0,0);}
+assert(n_queens(4)==2);assert(n_queens(8)==92);
+out("ok\n");

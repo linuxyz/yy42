@@ -1,0 +1,6 @@
+// coding: utf-8
+// test: {}
+struct A {i32 value; fn read() i32{return value;} };
+struct B {A first; A second;};
+fn get(A a) i32 {return a.value;}
+B b=B{first:A{value:3},second:A{value:8}}; assert(get(b)==3); assert(b.first.read()==3); assert(b.first==A{value:3}); out("ok\n");

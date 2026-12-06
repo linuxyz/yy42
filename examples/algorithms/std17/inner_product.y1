@@ -1,0 +1,5 @@
+// coding: utf-8
+// inner_product
+fn inner_product(const i32[] a,const i32[] b,i32 initial) i32{assert(a.len==b.len);for(i32 i=0;i<a.len;i+=1){initial+=a[i]*b[i];}return initial;}
+i32[*] a=[1,2,3];i32[*] b=[4,5,6];assert(inner_product(a,b,0)==32);
+out("ok\n");

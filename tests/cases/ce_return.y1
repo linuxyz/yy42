@@ -1,0 +1,3 @@
+// coding: utf-8
+// test: {"phase": "compile", "error": "fall through"}
+fn f() i32 {i32 n;}

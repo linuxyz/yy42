@@ -1,0 +1,7 @@
+// coding: utf-8
+// kruskal
+struct Edge{i32 source;i32 target;i32 weight;};
+fn root(i32[] parent,i32 x) i32{while(parent[x]!=x){parent[x]=parent[parent[x]];x=parent[x];}return x;}
+fn kruskal(i32 n,Edge[] edges) i32{for(i32 i=1;i<edges.len;i+=1){Edge key=edges[i];i32 j=i-1;while(j>=0 && edges[j].weight>key.weight){edges[j+1]=edges[j];j-=1;}edges[j+1]=key;}i32[*] parent;for(i32 v=0;v<n;v+=1){parent.append(v);}i32 total;i32 count;for(Edge edge:edges){i32 a=root(parent,edge.source);i32 b=root(parent,edge.target);if(a!=b){parent[b]=a;total+=edge.weight;count+=1;}}assert(count==n-1);return total;}
+Edge[*] e=[Edge{source:0,target:1,weight:1},Edge{source:1,target:2,weight:2},Edge{source:0,target:2,weight:4}];assert(kruskal(3,e)==3);
+out("ok\n");

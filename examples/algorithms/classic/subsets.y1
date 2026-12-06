@@ -1,0 +1,5 @@
+// coding: utf-8
+// subsets
+fn subsets(const i32[] a) i32[*]{assert(a.len<=20);i32[*] sums;for(i32 mask=0;mask<(1<<a.len);mask+=1){i32 sum;for(i32 i=0;i<a.len;i+=1){if((mask&(1<<i))!=0){sum+=a[i];}}sums.append(sum);}return sums;}
+i32[*] a=[1,2,4];assert(subsets(a)==[0,1,2,3,4,5,6,7]);
+out("ok\n");

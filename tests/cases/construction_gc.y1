@@ -1,0 +1,13 @@
+// coding: utf-8
+// test: {}
+class Result { str kind; i32 value; };
+fn work() i32 {
+    i32 value;
+    for (i32 i=0;i<300;i+=1) { value+=1; }
+    return value;
+}
+fn create() Result { return new Result(kind:"ready",value:work()); }
+for (i32 round=0;round<3;round+=1) {
+    Result result=create(); assert(result.kind=="ready" && result.value==300);
+}
+out("ok\n");

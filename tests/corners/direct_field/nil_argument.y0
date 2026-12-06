@@ -1,0 +1,6 @@
+// coding: utf-8
+// test: {"phase": "runtime"}
+class Wrapped { i32 value; };
+fn take(i32 value){}
+Wrapped wrapped;
+out("before\n"); take(wrapped);

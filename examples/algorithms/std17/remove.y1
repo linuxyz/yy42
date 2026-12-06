@@ -1,0 +1,5 @@
+// coding: utf-8
+// remove: Removal returns logical new end; trailing elements retained.
+fn remove(i32[] a,i32 value) i32 {i32 end;for(i32 i=0;i<a.len;i+=1){if(!(a[i]==value)){a[end]=a[i];end+=1;}}return end;}
+i32[*] a=[1,2,3,2];i32 end=remove(a,2);assert(end==2);assert(a[0]==1 && a[1]==3);
+out("ok\n");

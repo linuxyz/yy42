@@ -1,0 +1,5 @@
+// coding: utf-8
+// fill_n
+fn fill_n(i32[] a,i32 n,i32 value) {for(i32 i=0;i<n;i+=1){a[i]=value;}}
+i32[*] a=[1,2,3];fill_n(a,2,9);assert(a==[9,9,3]);
+out("ok\n");

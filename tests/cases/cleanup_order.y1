@@ -1,0 +1,5 @@
+// coding: utf-8
+// test: {}
+extern("y1_native_fixture"){fn acquire() class;fn release(class p) i32;fn note(i32 n);fn events() i32;}
+class Owner{class handle;~Owner(){note(1);}};
+Owner owner=new(handle:class(acquire(),release));owner=nil;for(i32 i=0;i<300;i+=1){i32 scratch=i;}assert(events()==12);out("ok\n");

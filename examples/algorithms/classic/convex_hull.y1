@@ -1,0 +1,7 @@
+// coding: utf-8
+// convex_hull
+struct Point{i32 x;i32 y;};
+fn cross(Point a,Point b,Point c) i64{return i64(b.x-a.x)*i64(c.y-a.y)-i64(b.y-a.y)*i64(c.x-a.x);}
+fn convex_hull(Point[] points) Point[*]{for(i32 i=1;i<points.len;i+=1){Point key=points[i];i32 j=i-1;while(j>=0 && (points[j].x>key.x || (points[j].x==key.x && points[j].y>key.y))){points[j+1]=points[j];j-=1;}points[j+1]=key;}Point[*] hull;for(Point p:points){while(hull.len>=2 && cross(hull[-2],hull[-1],p)<=i64(0)){hull.pop();}hull.append(p);}i32 lower=hull.len;for(i32 k=points.len-2;k>=0;k-=1){while(hull.len>lower && cross(hull[-2],hull[-1],points[k])<=i64(0)){hull.pop();}hull.append(points[k]);}if(hull.len>1){hull.pop();}return hull;}
+Point[*] p=[Point{x:0,y:0},Point{x:2,y:0},Point{x:2,y:2},Point{x:0,y:2},Point{x:1,y:1}];Point[*] h=convex_hull(p);assert(h.len==4);
+out("ok\n");

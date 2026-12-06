@@ -1,0 +1,3 @@
+// coding: utf-8
+// test: {"phase": "run"}
+i32 value=7;fn read()const i32&{return value;}assert(read()==7);value=9;assert(read()==9);out("ok\n");

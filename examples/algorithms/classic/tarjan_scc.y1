@@ -1,0 +1,7 @@
+// coding: utf-8
+// tarjan_scc
+fn zeros(i32 n) i32[*] { i32[*] a; for(i32 i=0;i<n;i+=1){a.append(0);} return a; }
+fn visit(const i32[,] g,i32 u,i32[] index,i32[] low,i32[*] stack,i32[] active,i32[] clock,i32[] count){clock[0]+=1;index[u]=clock[0];low[u]=index[u];stack.append(u);active[u]=1;for(i32 v=0;v<g[].len;v+=1){if(g[u,v]!=0){if(index[v]==0){visit(g,v,index,low,stack,active,clock,count);if(low[v]<low[u]){low[u]=low[v];}}else if(active[v]!=0 && index[v]<low[u]){low[u]=index[v];}}}if(low[u]==index[u]){count[0]+=1;while(true){i32 x=stack.pop();active[x]=0;if(x==u){break;}}}}
+fn tarjan_scc(const i32[,] g) i32{i32[*] index=zeros(g[].len);i32[*] low=zeros(g[].len);i32[*] active=zeros(g[].len);i32[*] stack;i32[1] clock;i32[1] count;for(i32 u=0;u<g[].len;u+=1){if(index[u]==0){visit(g,u,index,low,stack,active,clock,count);}}return count[0];}
+i32[4,4] g=[[0,1,0,0],[1,0,1,0],[0,0,0,1],[0,0,1,0]];assert(tarjan_scc(g)==2);
+out("ok\n");

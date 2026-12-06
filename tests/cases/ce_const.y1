@@ -1,0 +1,3 @@
+// coding: utf-8
+// test: {"phase": "compile", "error": "writable"}
+const i32 n=1; n=2;

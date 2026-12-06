@@ -1,0 +1,10 @@
+// coding: utf-8
+// test: {}
+assert(hex("ff")==u64(255));
+assert(hex("0xAf")==u64(175));
+assert(hex("XAf")==u64(175));
+assert(hex("F_F")==u64(255));
+assert(hex("0b10")==u64(2832));
+assert(hex("0")==u64(0));
+assert(hex("ffffffffffffffff")==u64(18446744073709551615));
+out("ok\n");

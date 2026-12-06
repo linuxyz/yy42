@@ -1,0 +1,3 @@
+// coding: utf-8
+// test: {"error": "log requires a positive argument"}
+f64 result=log(0);

@@ -1,0 +1,8 @@
+// coding: utf-8
+// test: {"phase":"run"}
+fn fill(i32[] values){for(i32 i=0;i<values.len;i+=1){if(i==1){continue;}values[i]=i;if(i==3){break;}}}
+i32[5] values;fill(values);assert(values==[0,0,2,3,0]);
+i32 count;while(count<4){const i32 local=count;assert(local==count);count+=1;}
+assert(false&&values[99]==0 || true);
+fn choose(i32 n)i32{if(n<0){return -n;}while(n>1){n-=1;if(n==2){return 7;}}return n;}
+assert(choose(-3)==3&&choose(5)==7&&choose(1)==1);out("ok\n");

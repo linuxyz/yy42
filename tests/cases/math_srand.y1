@@ -1,0 +1,17 @@
+// coding: utf-8
+// test: {}
+srand(u64(42));
+f64 first=rand();
+f64 second=rand();
+srand(u64(42));
+assert(rand()==first);
+assert(rand()==second);
+srand(u64(0));
+f64 zero_seed=rand();
+srand(u64(0));
+assert(rand()==zero_seed);
+srand(u64(18446744073709551615));
+f64 maximum_seed=rand();
+srand(u64(18446744073709551615));
+assert(rand()==maximum_seed);
+out("ok\n");

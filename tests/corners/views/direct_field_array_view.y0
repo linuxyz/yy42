@@ -1,0 +1,8 @@
+// coding: utf-8
+// test: {"phase":"run"}
+struct Numbers { i32[*] data; };
+fn change(i32[] values) { values[0] = 7; }
+Numbers numbers = Numbers{data:[1,2]};
+change(numbers);
+assert(numbers.data[0] == 7);
+out("ok\n");

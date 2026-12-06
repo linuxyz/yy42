@@ -1,0 +1,16 @@
+// coding: utf-8
+// test: {}
+class Node {
+    Node next;
+    i32 value;
+    fn find(i32 wanted) Node {
+        if (value == wanted) { return this; }
+        if (next != nil) { return next.find(wanted); }
+        return nil;
+    }
+};
+Node first = new(value: 1);
+first.next = new Node(value: 2);
+assert(first.find(2).value == 2);
+assert(first.find(3) == nil);
+out("ok\n");

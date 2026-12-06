@@ -1,0 +1,3 @@
+// test: {"stdout":""}
+i32 n=1;
+fn get() i32{return n;}

@@ -1,0 +1,3 @@
+// coding: utf-8
+// test: {}
+str s="A😀\r\n";assert(chomp(s)==2);assert(s=="A😀");assert(chop(s)=='😀');assert(s=="A");assert(chr(u32(20013))=='中');assert(ord("中")==u32(20013));out("ok\n");

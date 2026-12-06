@@ -1,0 +1,3 @@
+// coding: utf-8
+// test: {"phase": "run"}
+class Node{i32 value;};Node node;fn slot()const Node&{return node;}assert(slot()==nil);Node other=new Node();node=other;Node copied=slot();assert(copied==other);out("ok\n");

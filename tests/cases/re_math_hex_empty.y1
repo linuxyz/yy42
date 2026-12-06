@@ -1,0 +1,3 @@
+// coding: utf-8
+// test: {"error": "hex requires digits"}
+u64 result=hex("0x");

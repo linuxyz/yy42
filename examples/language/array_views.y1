@@ -1,0 +1,24 @@
+// coding: utf-8
+fn sum(const i32[] values) i32 {
+    i32 result;
+    for (i32 value : values) { result += value; }
+    return result;
+}
+fn increment(i32[] values) {
+    for (i32 i = 0; i < values.len; i += 1) { values[i] += 1; }
+}
+fn grow(i32[*] values) { values.append(10); }
+fn snapshot(const i32[] values) i32[*] { return values; }
+
+i32[3] fixed = [1, 2, 3];
+i32[*] dynamic = [4, 5];
+assert(sum(fixed) == 6 && sum(dynamic) == 9);
+assert(sum([7, 8]) == 15 && sum([]) == 0);
+increment(fixed);
+increment(dynamic);
+grow(dynamic);
+assert(fixed == [2, 3, 4] && dynamic == [5, 6, 10]);
+i32[*] saved = snapshot(fixed);
+saved[0] = 99;
+assert(fixed[0] == 2 && saved[0] == 99);
+out("ok\n");

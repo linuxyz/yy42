@@ -1,0 +1,15 @@
+// coding: utf-8
+// test: {}
+u8 byte=255u8; u32 mask=0xFFFF_FFFFu32; i64 count=42i64;
+assert(byte==u8(255) && mask==u32(4294967295) && count==i64(42));
+assert(1_000+0b10_01==1009);
+assert(0x1.8p+1==3.0 && 0x1fp-2f32==7.75f32);
+assert(0x1f32==7986);
+f32 rounded=1.0000000596046447753906250000000000000000000001f32;
+assert(rounded==1.00000011920928955078125f32);
+str raw=R"TAG(\n /* raw */ “中”
+line)TAG";
+assert(raw=="\\n /* raw */ “中”\nline");
+str typography=R“(全角；\t)”;
+assert(typography=="全角；\\t");
+out("ok\n");

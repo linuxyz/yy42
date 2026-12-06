@@ -1,0 +1,4 @@
+// coding: utf-8
+// test: {"phase": "run"}
+struct Counter{i32 value;fn get()i32{return value;}};Counter a=Counter{value:1};Counter b=a;fn()i32 f=a.get;fn()i32 g=b.get;assert(f!=g);a.value=9;assert(f()==9 && g()==1);
+out("ok\n");

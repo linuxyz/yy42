@@ -1,0 +1,5 @@
+// coding: utf-8
+// replace_copy
+fn replace_copy(const i32[] a,i32 old_value,i32 new_value) i32[*] {i32[*] r;for(i32 i=0;i<a.len;i+=1){r.append((a[i]==old_value)?new_value:a[i]);}return r;}
+i32[*] a=[-1,2,0];assert(replace_copy(a,2,9)==[-1,9,0]);
+out("ok\n");

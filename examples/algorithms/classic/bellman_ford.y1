@@ -1,0 +1,6 @@
+// coding: utf-8
+// bellman_ford
+fn zeros(i32 n) i32[*] { i32[*] a; for(i32 i=0;i<n;i+=1){a.append(0);} return a; }
+fn bellman_ford(const i32[,] g,i32 start) (i32[*],bool){i32 n=g[].len;i32[*] d=zeros(n);for(i32 i=0;i<n;i+=1){d[i]=1000000;}d[start]=0;for(i32 k=1;k<n;k+=1){for(i32 u=0;u<n;u+=1){for(i32 v=0;v<n;v+=1){if(g[u,v]!=0 && d[u]!=1000000 && d[u]+g[u,v]<d[v]){d[v]=d[u]+g[u,v];}}}}bool valid=true;for(i32 a=0;a<n;a+=1){for(i32 b=0;b<n;b+=1){if(g[a,b]!=0 && d[a]!=1000000 && d[a]+g[a,b]<d[b]){valid=false;}}}return d,valid;}
+i32[4,4] graph=[[0,4,1,0],[0,0,0,1],[0,2,0,5],[0,0,0,0]];i32[*] d;bool valid;d,valid=bellman_ford(graph,0);assert(valid && d==[0,3,1,4]);
+out("ok\n");

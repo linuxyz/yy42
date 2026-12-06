@@ -1,0 +1,6 @@
+// coding: utf-8
+// coin_change
+fn zeros(i32 n) i32[*] { i32[*] a; for(i32 i=0;i<n;i+=1){a.append(0);} return a; }
+fn coin_change(const i32[] coins,i32 amount) i32{i32[*] dp=zeros(amount+1);for(i32 i=1;i<=amount;i+=1){dp[i]=1000000;for(i32 c:coins){if(c<=i && dp[i-c]+1<dp[i]){dp[i]=dp[i-c]+1;}}}return dp[amount]==1000000?-1:dp[amount];}
+i32[*] c=[1,3,4];assert(coin_change(c,6)==2);
+out("ok\n");

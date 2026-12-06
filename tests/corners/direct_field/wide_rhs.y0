@@ -1,0 +1,3 @@
+// coding: utf-8
+// test: {"phase": "compile"}
+struct Wide{i64 value;};Wide wide=Wide{value:3};out(i32(1+wide));

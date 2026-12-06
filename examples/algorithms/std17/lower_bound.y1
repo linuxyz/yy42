@@ -1,0 +1,5 @@
+// coding: utf-8
+// lower_bound
+fn lower_bound(const i32[] a,i32 value) i32{i32 lo;i32 hi=a.len;while(lo<hi){i32 mid=lo+(hi-lo)/2;if(a[mid]<value){lo=mid+1;}else{hi=mid;}}return lo;}
+i32[*] a=[1,2,2,4];assert(lower_bound(a,2)==1);assert(lower_bound(a,9)==4);
+out("ok\n");

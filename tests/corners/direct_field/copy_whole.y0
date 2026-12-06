@@ -1,0 +1,3 @@
+// coding: utf-8
+// test: {"phase": "run", "stdout": "3"}
+struct Item{i32 value;};struct Wrapped{Item item;};fn modify(Item item){item.value=9;}Wrapped wrapped=Wrapped{item:Item{value:3}};modify(*wrapped);out(wrapped.item.value);

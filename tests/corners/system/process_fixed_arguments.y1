@@ -1,0 +1,4 @@
+// coding: utf-8
+// test: {"phase": "run"}
+import sys/process;str value;bool present;value,present=process.env("YY42_CORNER_CHILD");assert(present);str[2] args=[value,"--version"];i32 status;str output;str errors;status,output,errors=process.run(args);assert(status==0 && length(output)>0);
+out("ok\n");

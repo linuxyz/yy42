@@ -1,0 +1,5 @@
+// coding: utf-8
+// unique_copy
+fn unique_copy(const i32[] a) i32[*]{i32[*] r;for(i32 x:a){if(r.len==0 || r[-1]!=x){r.append(x);}}return r;}
+i32[*] a=[1,1,2,2,1];assert(unique_copy(a)==[1,2,1]);
+out("ok\n");

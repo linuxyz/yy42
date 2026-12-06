@@ -1,0 +1,6 @@
+// coding: utf-8
+// disjoint_set_union
+fn root(i32[] parent,i32 x) i32{while(parent[x]!=x){parent[x]=parent[parent[x]];x=parent[x];}return x;}
+fn unite(i32[] parent,i32 a,i32 b){a=root(parent,a);b=root(parent,b);if(a!=b){parent[b]=a;}}
+i32[*] p=[0,1,2,3];unite(p,0,1);unite(p,2,3);assert(root(p,0)==root(p,1));assert(root(p,0)!=root(p,2));
+out("ok\n");

@@ -1,0 +1,4 @@
+// coding: utf-8
+// test: {"phase": "run", "args": ["ignored"]}
+str text=R"TOKEN(// # /* */ $0 $1 $# +== 0x1p0)TOKEN"; assert(text=="// # /* */ $0 $1 $# +== 0x1p0");
+out("ok\n");

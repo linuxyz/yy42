@@ -1,0 +1,3 @@
+// coding: utf-8
+// test: {"phase": "runtime"}
+fn f(const i32[] a){out("before\n");i32[3] b=a;} i32[2] a=[1,2];f(a);

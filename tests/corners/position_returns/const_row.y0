@@ -1,0 +1,3 @@
+// coding: utf-8
+// test: {"phase": "compile"}
+class Grid{i32[2,3] data;};Grid grid=new Grid();fn row(const Grid source)i32[]&{return source.data[0];}

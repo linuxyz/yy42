@@ -1,0 +1,3 @@
+// coding: utf-8
+// test: {"phase": "runtime"}
+i32 value;fn slot()i32&{return value;}fn rhs()i32{out("unexpected");return 1;}out("before\n");slot(),slot()=rhs(),rhs();

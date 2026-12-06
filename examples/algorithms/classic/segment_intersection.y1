@@ -1,0 +1,9 @@
+// coding: utf-8
+// segment_intersection
+struct Point{i32 x;i32 y;};
+fn cross(Point a,Point b,Point c) i64{return i64(b.x-a.x)*i64(c.y-a.y)-i64(b.y-a.y)*i64(c.x-a.x);}
+fn between(i32 x,i32 a,i32 b) bool{return (a<=x && x<=b)||(b<=x && x<=a);}
+fn on_segment(Point a,Point b,Point p) bool{return cross(a,b,p)==i64(0) && between(p.x,a.x,b.x) && between(p.y,a.y,b.y);}
+fn segment_intersection(Point a,Point b,Point c,Point d) bool{i64 x=cross(a,b,c);i64 y=cross(a,b,d);i64 z=cross(c,d,a);i64 w=cross(c,d,b);if(on_segment(a,b,c)||on_segment(a,b,d)||on_segment(c,d,a)||on_segment(c,d,b)){return true;}return ((x<i64(0))!=(y<i64(0))) && ((z<i64(0))!=(w<i64(0)));}
+Point a=Point{x:0,y:0};Point b=Point{x:4,y:4};Point c=Point{x:0,y:4};Point d=Point{x:4,y:0};assert(segment_intersection(a,b,c,d));
+out("ok\n");

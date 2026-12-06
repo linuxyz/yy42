@@ -1,0 +1,5 @@
+// coding: utf-8
+// floyd_warshall
+fn floyd_warshall(i32[,] d){i32 n=d[].len;for(i32 k=0;k<n;k+=1){for(i32 i=0;i<n;i+=1){for(i32 j=0;j<n;j+=1){if(d[i,k]<1000000 && d[k,j]<1000000 && d[i,k]+d[k,j]<d[i,j]){d[i,j]=d[i,k]+d[k,j];}}}}}
+i32[3,3] d=[[0,4,10],[1000000,0,3],[1000000,1000000,0]];floyd_warshall(d);assert(d[0,2]==7);
+out("ok\n");

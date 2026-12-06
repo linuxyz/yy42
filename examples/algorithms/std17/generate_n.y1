@@ -1,0 +1,7 @@
+// coding: utf-8
+// generate_n
+i32 next_value;
+fn next() i32{next_value+=1;return next_value;}
+fn generate_n(i32 n,fn() i32 gen) i32[*]{i32[*] a;for(i32 i=0;i<n;i+=1){a.append(gen());}return a;}
+assert(generate_n(3,next)==[1,2,3]);
+out("ok\n");

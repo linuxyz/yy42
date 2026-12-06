@@ -1,0 +1,4 @@
+// coding: utf-8
+// test: {"phase": "run"}
+import sys/fs;u8[3] data=[u8(0),u8(255),u8(65)];class h=fs.open("bytes.bin","wb");assert(h!=nil && fs.write(h,data)==3);assert(fs.close(h));h=fs.open("bytes.bin","rb");u8[*] got=fs.read(h,9);assert(got.len==3 && got[0]==u8(0) && got[1]==u8(255) && got[2]==u8(65));assert(fs.close(h) && fs.unlink("bytes.bin"));
+out("ok\n");

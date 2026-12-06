@@ -1,0 +1,3 @@
+// coding: utf-8
+// test: {"error": "invalid digit separator"}
+u64 result=hex("0x_FF");

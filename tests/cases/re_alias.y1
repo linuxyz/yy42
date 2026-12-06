@@ -1,0 +1,3 @@
+// coding: utf-8
+// test: {"error": "out of bounds"}
+fn change(i32[*] a,i32[*] b){a.pop(); b[0]=1;} i32[*] a=[1]; change(a,a);
