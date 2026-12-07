@@ -27,6 +27,7 @@ def main():
     if args.jobs < 1:
         parser.error('--jobs must be positive')
     subprocess.run([sys.executable,str(ROOT/'tools/generate_runtime_api.py')],check=True)
+    subprocess.run([sys.executable,str(ROOT/'tools/generate_c_templates.py')],check=True)
     windows = os.name == 'nt'
     llvm = Path('C:/DevHome/.tools/llvm-mingw/bin/clang.exe')
     w64 = Path('C:/Apps/w64devkit/bin/gcc.exe')
@@ -74,7 +75,7 @@ def main():
                          'runtime_linkage': args.runtime_linkage}, sort_keys=True)
     settings = build/'compile-settings.json'
     rebuild = not settings.exists() or settings.read_text() != config
-    headers = [p for p in (ROOT/'g0').rglob('*') if p.suffix in ('.h', '.inc', '.def')]
+    headers = [p for p in (ROOT/'g0').rglob('*') if p.suffix in ('.h', '.inc', '.def') and 'compiler' not in p.relative_to(ROOT/'g0').parts and p.name!='compiler.h']
     if not system_ffi:
         headers += list((ROOT/'third_party/libffi').glob('*.h'))
     newest_header = max(p.stat().st_mtime for p in headers)
@@ -83,7 +84,10 @@ def main():
 
     def compile_one(source):
         obj = build/source.relative_to(ROOT/'g0').with_suffix('.o').as_posix().replace('/', '_')
-        if rebuild or not obj.exists() or obj.stat().st_mtime < max(source.stat().st_mtime, newest_header):
+        dependency=max(source.stat().st_mtime,newest_header)
+        if 'compiler' in source.relative_to(ROOT/'g0').parts:dependency=max(dependency,(ROOT/'g0/include/compiler.h').stat().st_mtime)
+        if source==ROOT/'g0/compiler/emit_c.c':dependency=max(dependency,*(p.stat().st_mtime for p in (ROOT/'g0/compiler').glob('*.inc')))
+        if rebuild or not obj.exists() or obj.stat().st_mtime < dependency:
             print('CC', source.relative_to(ROOT), flush=True)
             subprocess.run([compiler, *flags, '-c', str(source), '-o', str(obj)], check=True)
         return obj
@@ -104,6 +108,11 @@ def main():
         return result
     runtime_archive = archive('y1_runtime',runtime_objects)
     core_archive = archive('y1_core',core_objects)
+    native_vm=build/'native_vm.o'
+    subprocess.run([compiler,*flags,'-DY1_AOT_ONLY','-c',str(ROOT/'g0/runtime/vm.c'),'-o',str(native_vm)],check=True)
+    native_objects=[obj for src,obj in zip(sources,objects) if 'shared' not in src.parts and
+                    src.name!='main.c' and src!=ROOT/'g0/runtime/vm.c' and 'compiler' not in src.parts and 'frontend' not in src.parts]
+    archive('y1_native',[*native_objects,native_vm])
     shared_objects = []
     for source in sorted((ROOT/'g0/runtime/shared').glob('*.c')):
         obj = build/('shared_'+source.stem+'.o')
@@ -130,10 +139,16 @@ def main():
             if attempt == 29:
                 raise SystemExit(f'Executable is in use; completed candidate: {linked}')
             time.sleep(0.1)
+    compiler_main=build/'compiler_main.o'
+    subprocess.run([compiler,*flags,'-DY1_COMPILER_ENTRY','-c',str(ROOT/'g0/main.c'),'-o',str(compiler_main)],check=True)
+    subprocess.run([compiler,str(compiler_main),*link_inputs,*link_flags,*libraries,'-o',str(build/('y1-g0c'+suffix))],check=True)
+    (build/'compiler.path').write_text(str(compiler)+'\n',encoding='utf-8')
     settings.write_text(config)
     (build/'include').mkdir(exist_ok=True)
-    for header in ['y1_runtime.h','y1_std.h','y1_math.def','y1_std_api.inc','y1_core_api.inc']:
+    for header in ['y1_runtime.h','y1_std.h','y1_math.def','y1_std_api.inc','y1_core_api.inc','yy42.h','builtins.h','platform.h','y1_aot.h','scalar_plan.h']:
         shutil.copy2(ROOT/'g0/include'/header,build/'include'/header)
+    (build/'builtins').mkdir(exist_ok=True)
+    shutil.copy2(ROOT/'g0/builtins/table.def',build/'builtins/table.def')
     shutil.copytree(ROOT/'lib', build/'lib', dirs_exist_ok=True)
     (build/'lib/sys/abi.y1').write_text('// coding: utf-8\nusing Size = u%d;\nusing Int = i%d;\nusing Long = i%d;\n' %
         (ctypes.sizeof(ctypes.c_size_t)*8, ctypes.sizeof(ctypes.c_int)*8, ctypes.sizeof(ctypes.c_long)*8), encoding='utf-8')

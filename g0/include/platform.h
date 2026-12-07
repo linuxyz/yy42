@@ -49,4 +49,5 @@ char *y_executable_file(Y *, const char *);
 void y_binary_stdio(void);
 int y_is_terminal(int);
 void y_make_directory(Y *, const char *);
+bool y_same_file(Y *,const char *,const char *);
 #endif

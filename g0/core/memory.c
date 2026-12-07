@@ -44,6 +44,7 @@ _Noreturn void y_fail(Y *y, YLoc loc, const char *format, ...) {
     vsnprintf(y->error, sizeof(y->error), format, ap);
     va_end(ap);
     y->error_loc = loc;
+    if(y->scalar_context) y_flush_scalar(y);
     longjmp(y->failure, 1);
 }
 void y_destroy(Y *y) {

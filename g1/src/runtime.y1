@@ -3,6 +3,7 @@ import ./ast;
 import ./tokens as tok;
 import ./parser;
 import ./positions;
+import ./scalar;
 import ./value as v;
 import ./operators as op;
 import ./host;
@@ -46,10 +47,58 @@ class Engine {
     str library;
     str entry;
     v.Value[*] literals;
+    scalar.Plan[*] scalar_plans;
     v.Value[*] temporaries;
     v.Frame[*] frames;
     ast.Node[*] declarations;
 };
+// This pass runs over the parsed unit before any guest statement executes.
+fn prepare_literals(Engine engine,ast.Node node){
+    if(node==nil){return;}
+    if(node.kind=="literal"&&node.literal_id<0){
+        v.Value value;
+        if(node.token_kind==tok.STRING){value=v.text(node.text);}
+        else if(node.token_kind==tok.CHARACTER){char character;for(char part:node.text){character=part;}value=v.character(character);}
+        else if(node.text=="true"||node.text=="false"){value=v.boolean(node.text=="true");}
+        else if(node.text=="nil"){value=new v.Value();}
+        else {value=op.literal_number(node.text);}
+        node.literal_id=engine.literals.len;engine.literals.append(value);
+    }
+    prepare_literals(engine,node.left);prepare_literals(engine,node.right);prepare_literals(engine,node.condition);
+    prepare_literals(engine,node.body);prepare_literals(engine,node.other);prepare_literals(engine,node.step);
+    for(ast.Node arg:node.args){prepare_literals(engine,arg);}for(ast.Node child:node.nodes){prepare_literals(engine,child);}
+    for(ast.Node parameter:node.params){prepare_literals(engine,parameter);}
+}
+fn scope_types(v.Environment scope)scalar.Types {
+    scalar.Types types=new();if(scope.parent!=nil){types.parent=scope_types(scope.parent);}
+    for(i32 i=0;i<scope.names.len;i+=1){
+        v.Place place=scope.slots[i];if(place.slot.alive&&place.slot.value!=nil){types.bind(scope.names[i],place.slot.value.type);}
+    }
+    return types;
+}
+fn prepare_regions(Engine engine,ast.Node node,scalar.Types types,bool position_result=false){
+    if(node==nil){return;}
+    if(node.kind=="function"||node.kind=="class"||node.kind=="struct"){return;}
+    if(node.kind=="while"||node.kind=="for"){
+        if(!position_result){
+            scalar.Plan plan=scalar.compile(node,types,engine.literals);
+            if(plan!=nil){node.scalar_plan=engine.scalar_plans.len;engine.scalar_plans.append(plan);return;}
+        }
+        scalar.Types loop_types=new(parent:types);prepare_regions(engine,node.left,loop_types,position_result);
+        prepare_regions(engine,node.body,new scalar.Types(parent:loop_types),position_result);return;
+    }
+    if(node.kind=="variable"){types.bind(node.text,node.type);return;}
+    if(node.kind=="block"){for(ast.Node child:node.nodes){prepare_regions(engine,child,types,position_result);}return;}
+    if(node.kind=="if"){
+        // Branch-local declarations cannot establish unconditional type facts.
+        prepare_regions(engine,node.body,new scalar.Types(parent:types),position_result);
+        prepare_regions(engine,node.other,new scalar.Types(parent:types),position_result);return;
+    }
+    if(node.kind=="each"){
+        if(node.left.kind=="variable"){types.bind(node.left.text,node.left.type);}
+        prepare_regions(engine,node.body,new scalar.Types(parent:types),position_result);
+    }
+}
 fn resolve(Engine engine, const str type) str {
     i32 bracket = index(type, "[");
     str base = bracket < 0 ? type : substr(type, 0, bracket);
@@ -165,6 +214,7 @@ fn evaluate_value(Engine engine, ast.Node node, v.Environment scope) v.Value {
         return object;
     }
     if (node.kind == "literal") {
+        if(node.literal_id>=0){return engine.literals[node.literal_id];}
         if (node.token_kind == tok.STRING) { return v.text(node.text); }
         if (node.token_kind == tok.CHARACTER) {
             char result; for (char item : node.text) { result = item; } return v.character(result);
@@ -433,7 +483,13 @@ fn execute_statement(Engine engine, ast.Node node, v.Environment scope) Flow {
                 method_definition.type = node.text; method_definition.module_id = engine.current_module; engine.functions.append(method_definition);
             }
         }
-        for(ast.Node checked_method:node.body.nodes){if(checked_method.kind=="function"){positions.check(checked_method,scope,engine.types,engine.functions,engine.alias_names,engine.alias_types);}}
+        for(ast.Node checked_method:node.body.nodes){if(checked_method.kind=="function"){
+            positions.check(checked_method,scope,engine.types,engine.functions,engine.alias_names,engine.alias_types);
+            scalar.Types method_types=scope_types(scope);
+            for(ast.Node numeric_field:node.body.nodes){if(numeric_field.kind=="variable"){method_types.bind(numeric_field.text,numeric_field.type);}}
+            for(ast.Node numeric_parameter:checked_method.params){method_types.bind(numeric_parameter.text,numeric_parameter.type);}
+            prepare_regions(engine,checked_method.body,method_types,checked_method.returns_position);
+        }}
         if (node.kind == "struct") { v.type_defaults[default_index]=engine.evaluate(engine,new ast.Node(kind:"new",type:node.text),scope); }
         return normal;
     }
@@ -460,6 +516,9 @@ fn execute_statement(Engine engine, ast.Node node, v.Environment scope) Flow {
         node.module_id = engine.current_module;
         i32 id = engine.functions.len; engine.functions.append(node);
         positions.check(node,scope,engine.types,engine.functions,engine.alias_names,engine.alias_types);
+        scalar.Types types=scope_types(scope);
+        for(ast.Node parameter:node.params){types.bind(parameter.text,parameter.type);}
+        prepare_regions(engine,node.body,types,node.returns_position);
         if (scope.local(node.text) >= 0) {
             v.Value previous = v.read(scope.find(node.text)); assert(previous.type == "fn", "duplicate declaration: " + node.text);
             if (previous.overloads.len == 0) { previous.overloads.append(previous.function_id); }
@@ -523,19 +582,31 @@ fn execute_statement(Engine engine, ast.Node node, v.Environment scope) Flow {
     }
     if (node.kind == "each") {
         v.Value collection = engine.evaluate(engine, node.right, scope);
+        v.Place each_target;
+        if(node.left.kind=="variable"){
+            assert(scope.local(node.left.text)<0,"duplicate declaration: "+node.left.text);
+            each_target=v.owned(scope,v.default_value(resolve(engine,node.left.type)),node.left.constant);
+            scope.bind(node.left.text,each_target);
+        }
+        else {
+            ast.Node each_destination=node.left.args[0];
+            if(each_destination.kind!="name"||each_destination.text!="_"){each_target=engine.place(engine,each_destination,scope);}
+        }
         if (collection.type == "str") {
             for (char character : collection.text) {
-                v.Environment text_scope = new(parent: scope, frame: scope.frame); text_scope.bind(node.left.text, v.owned(text_scope, v.character(character), node.left.constant));
+                v.Environment text_scope = new(parent: scope, frame: scope.frame);
+                if(each_target!=nil){v.assign(each_target,v.cast(v.character(character),v.read(each_target).type));}
                 Flow text_flow = engine.execute(engine, node.body, text_scope);
                 if (text_flow.kind == "return") { return text_flow; } if (text_flow.kind == "break") { break; }
             }
         }
         else {
             assert(v.is_array(collection.type), "foreach requires array or str");
-            i32 position;
-            while (position < collection.items.len) {
+            i32 position;i32 each_count=collection.items.len;
+            while (position < each_count) {
+                assert(position<collection.items.len,"array index out of bounds");
                 v.Environment item_scope = new(parent: scope, frame: scope.frame);
-                item_scope.bind(node.left.text, v.location(collection.items[position], node.left.constant));
+                if(each_target!=nil){v.assign(each_target,v.cast(v.read(collection.items[position]),v.read(each_target).type));}
                 Flow item_flow = engine.execute(engine, node.body, item_scope);
                 if (item_flow.kind == "return") { return item_flow; } if (item_flow.kind == "break") { break; }
                 position += 1;
@@ -547,6 +618,10 @@ fn execute_statement(Engine engine, ast.Node node, v.Environment scope) Flow {
 }
 fn execute(Engine engine, ast.Node node, v.Environment scope) Flow {
     i32 start = engine.temporaries.len;
+    if(node!=nil&&node.scalar_plan>=0){
+        scalar.Result numeric=scalar.run(engine.scalar_plans[node.scalar_plan],scope);
+        if(numeric.used){return new Flow(kind:numeric.returned?"return":"",values:numeric.values);}
+    }
     Flow result = engine.statement(engine,node,scope);
     if (result.kind != "return") { trim_temporaries(engine,start); }
     return result;
@@ -567,6 +642,7 @@ fn display(v.Value value) str {
 fn run(Engine engine, const str source) {
     parser.Parsed parsed = parser.parse(source);
     assert(parsed.error == "", "g1:" + v.integer_text(i256(parsed.line)) + ":" + v.integer_text(i256(parsed.column)) + ": " + parsed.error);
+    prepare_literals(engine,parsed.root);prepare_regions(engine,parsed.root,scope_types(engine.globals));
     for (ast.Node statement : parsed.root.nodes) {
         if (statement.kind == "expression") {
             v.Value[*] shown = engine.values(engine, statement.args, engine.globals);
@@ -588,6 +664,7 @@ fn load(Engine engine, const str filename) i32 {
     engine.current_module = id;
     parser.Parsed parsed = parser.parse(hostfiles.read_text(canonical));
     assert(parsed.error == "", canonical + ":" + v.integer_text(i256(parsed.line)) + ": " + parsed.error);
+    prepare_literals(engine,parsed.root);prepare_regions(engine,parsed.root,scope_types(module_scope));
     Flow result = engine.execute(engine, parsed.root, module_scope); assert(result.kind == "", "invalid module control flow");
     engine.module_loading[id] = false; engine.current_module = previous; return id;
 }

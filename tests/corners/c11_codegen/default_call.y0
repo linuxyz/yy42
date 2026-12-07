@@ -1,0 +1,3 @@
+// coding: utf-8
+// test: {"phase": "compile", "error": "parameter default cannot call functions"}
+fn make()i32{return 1;}fn use(i32 value=make()){}

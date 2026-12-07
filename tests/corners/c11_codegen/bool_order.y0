@@ -1,0 +1,3 @@
+// coding: utf-8
+// test: {"phase": "compile", "error": "ordered comparison requires"}
+bool x=false<true;

@@ -1,0 +1,19 @@
+// coding: utf-8
+// test: {"stdout":"ok\n"}
+i32 scalar=5;
+fn assign(i32 value=scalar){value=9;}
+assign();assign();assert(scalar==5);
+class Node {i32 value;}
+Node root=new Node(value:1);
+fn replace(Node value=root){value=new Node(value:2);}
+replace();assert(root.value==1);
+i32[*] values=[1,2];
+fn bump(i32[] view=values){view[0]+=1;}
+bump();values.append(3);bump();assert(values[0]==3 && values.len==3);
+struct Wrapped {i32 value;}
+Wrapped wrapped=Wrapped{value:7};
+fn read(i32 value=wrapped)i32{return value;}
+assert(read()==7);
+fn temporary(const i32[] view=[4,5])i32{return view[0]+view[1];}
+assert(temporary()==9 && temporary()==9);
+out("ok\n");

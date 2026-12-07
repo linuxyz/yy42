@@ -30,6 +30,7 @@ struct YBuiltin {
     unsigned effects;
     const char *id, *runtime_symbol, *runtime_adapter;
 };
+const YBuiltin *y_builtin_specs(size_t *);
 #define Y_BUILTIN(id, module, signature, handler, effects)
 #define Y_RUNTIME(id, module, signature, kind, symbol, effects) void y_adapter_##id(YBuiltinContext *);
 #include "../builtins/table.def"

@@ -43,6 +43,8 @@ def main():
         ('cancel', 'fn abandoned() {\n:cancel\ni32 x=3;\nx\n', '3\n', 0, ''),
         ('incomplete EOF', 'fn unfinished() {\n', '', 1, 'incomplete input'),
         ('command error', ':unknown\n42\n', '42\n', 1, 'unknown REPL command'),
+        ('IR error keeps scalar writes', 'i32 x;\nx=7; i32 fail=1/0;\nfn slot()i32&{return x;}\nslot()\n', '7\n', 1, 'division by zero'),
+        ('IR error keeps array writes', 'i32[1] a;\na[0]=7; i32 fail=1/0;\na==[7]\n', 'true\n', 1, 'division by zero'),
         ('position result', 'i32 value;\nfn slot()i32&{return value;}\nslot()=7;\nvalue\n:type slot()\n', '7\ni32\n', 0, ''),
         ('borrowed receiver error cleanup', 'struct Counter{i32 x;fn get()i32{return this.x;}};\nfn()i32 saved;\nfn crash(){Counter local;saved=local.get;i32 fail=1/0;}\ncrash();\nsaved()\n42\n', '42\n', 1, 'invalidated interior binding'),
         ('quit', ':quit\nout("must not run");\n', '', 0, ''),

@@ -25,6 +25,9 @@ def main():
         ('hex_float', '0x1.8p+1\n', '3\n', 0),
         ('position_result', 'i32 x=1;\nfn slot()i32&{return x;}\nslot()=7;\nslot()\n', '7\n', 0),
         ('readonly_position', 'i32 x=3;\nfn slot()const i32&{return x;}\nslot()\n', '3\n', 0),
+        ('numeric_loop', 'i32 total;\nfor(i32 i=0;i<10;i+=1){total+=i;}\ntotal\n', '45\n', 0),
+        ('numeric_reset', 'i32 n;\nwhile(n<3){n+=1;}\n:reset\ni32 n;\nwhile(n<2){n+=1;}\nn\n', '2\n', 0),
+        ('foreach_value_copy', 'i32[1] a=[1];\nfor(i32 item:a){item+=2;}\na\nitem\n', '[1]\n3\n', 0),
         ('incomplete', 'fn unfinished() {\n', '', 1),
     ]
     observations = []

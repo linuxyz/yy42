@@ -1,0 +1,4 @@
+// coding: utf-8
+// test: {"error":"overflow"}
+i32 value=2147483647;
+while(true){value+=1;}

@@ -6,6 +6,7 @@ class Value {
         bool alive = true;
         bool constant;
         i32 identity;
+        i32 scalar_epoch;
     };
     str type = "nil";
     i256 integer;

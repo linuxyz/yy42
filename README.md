@@ -6,13 +6,15 @@ Y0 定义类型、表达式、数组、类、函数和控制流，源文件后�
 
 ## 构建和执行
 
-默认从 `g0/` 构建 C11 解释器，支持 Windows x86-64 和 Linux x86-64。Windows 默认使用 LLVM-MinGW；`--toolchain w64devkit` 使用 `C:\Apps\w64devkit` 的 GCC，并将产物放到独立目录。详细选项见 [构建说明](docs/BUILDING.md)。
+默认从 `g0/` 构建 C11 编写的解释器 `y1-g0`、Y1 → C11 编译器 `y1-g0c` 及运行库 SDK，支持 Windows x86-64 和 Linux x86-64。Windows 默认使用 LLVM-MinGW；`--toolchain w64devkit` 使用 `C:\Apps\w64devkit` 的 GCC，并将产物放到独立目录。详细选项见 [构建说明](docs/BUILDING.md)。
 
 ```powershell
 python tools/build.py
 build/g0/y1-g0.exe examples/language/array_views.y1
 build/g0/y1-g0.exe --check examples/language/literals.y1
 build/g0/y1-g0.exe examples/algorithms/classic/quick_sort.y1
+build/g0/y1-g0c.exe -O2 examples/algorithms/classic/quick_sort.y1 -o build/quick.exe
+build/quick.exe
 ```
 
 无参数启动或执行 `repl` 进入持久会话，支持多行输入、表达式展示、`:help`、`:type EXPR`、`:cancel`、`:reset` 和 `:quit`。
@@ -36,6 +38,8 @@ ctest --test-dir build/cmake-g0-c11 --output-on-failure
 
 - [增加内建函数](docs/ADDING_BUILTINS.md)
 - [已注册签名](docs/BUILTINS.md)
+- [Y1 → C11 编译器与优化模式](docs/C11-COMPILER.md)
+- [C11 生成逻辑审查与验证边界](docs/C11-REVIEW.md)
 - [示例说明](examples/README.md)
 - [边界测试说明](tests/corners/README.md)
 
@@ -56,6 +60,8 @@ python tools/test_runtime.py
 python tools/test_repl.py
 python tools/test_process.py
 python tools/test_source_encoding.py
+python tools/test_compiler_modes.py
+python tools/test_compiler.py --modes 0 1 2 x
 build/g0/builtin_registry_test.exe
 ```
 
@@ -69,7 +75,7 @@ build/g0/builtin_registry_test.exe
 python tools/generations.py g0-c11-r1 --binary build/g0/y1-g0.exe
 ```
 
-`build/g0/generation.json` 记录实现语言、执行文件及源码哈希。`g1/` 保存 Y1 编写的引导解释器，使用独立目录和固定的宿主文件；本次工作只调整 g0。
+`build/g0/generation.json` 记录实现语言、执行文件及源码哈希。`g1/` 保存 Y1 编写的引导解释器，使用独立目录和固定的宿主文件。
 
 ## Vim 高亮
 

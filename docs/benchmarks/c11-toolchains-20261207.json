@@ -1,0 +1,221 @@
+{
+  "n": 9,
+  "repeats": 9,
+  "source_sha256": "a80e9fa22b03cfe1acab85f6f3370d24ac0b2421d19df9d829003bc6d1efa41f",
+  "methodology": "Identical generated C per mode, matched SDK and compiler; one warmup, alternating fresh processes, startup included; median wall and process CPU time.",
+  "summary": [
+    {
+      "mode": "2",
+      "wall_seconds": {
+        "llvm": 0.6988640000345185,
+        "gcc": 0.7733377999393269
+      },
+      "cpu_seconds": {
+        "llvm": 0.5625,
+        "gcc": 0.625
+      },
+      "bytes": {
+        "llvm": 1058816,
+        "gcc": 781792
+      },
+      "gcc_over_llvm": 1.106564080995916
+    },
+    {
+      "mode": "x",
+      "wall_seconds": {
+        "llvm": 0.7165463999845088,
+        "gcc": 0.782787499949336
+      },
+      "cpu_seconds": {
+        "llvm": 0.5625,
+        "gcc": 0.640625
+      },
+      "bytes": {
+        "gcc": 878262,
+        "llvm": 1049600
+      },
+      "gcc_over_llvm": 1.0924449553668254
+    },
+    {
+      "mode": "interpreter",
+      "wall_seconds": {
+        "llvm": 1.1309845000505447,
+        "gcc": 1.318555900012143
+      },
+      "cpu_seconds": {
+        "llvm": 0.921875,
+        "gcc": 1.109375
+      },
+      "bytes": {
+        "llvm": 484864,
+        "gcc": 541696
+      },
+      "gcc_over_llvm": 1.1658478961941703
+    }
+  ],
+  "toolchains": {
+    "llvm": {
+      "version": "clang version 23.1.5 (https://github.com/llvm/llvm-project.git 392dfff97d29b59d77e5cac6d4b6ef2585fe7117)",
+      "g0_bytes": 484864,
+      "g0c_bytes": 550912,
+      "g0_sha256": "a6f1255780c5c6e69aa26f3338f36063d9571745fcd449aa5baf85921acb6e91",
+      "g0c_sha256": "507d845439f51370332b00466f8250ca5bbcdb44741841941446930eb8fb1410",
+      "build": {
+        "compiler": "C:\\DevHome\\.tools\\llvm-mingw\\bin\\clang.exe",
+        "ffi_headers": "bundled",
+        "flags": [
+          "-std=c11",
+          "-pedantic-errors",
+          "-Wall",
+          "-Wextra",
+          "-Wno-parentheses",
+          "-Wno-misleading-indentation",
+          "-IC:\\Users\\yzhao4\\OneDrive - London Stock Exchange Group\\ZSoftware\\yy42\\g0\\include",
+          "-O2",
+          "-IC:\\Users\\yzhao4\\OneDrive - London Stock Exchange Group\\ZSoftware\\yy42\\third_party\\libffi"
+        ],
+        "platform": "win32",
+        "runtime_linkage": "static"
+      }
+    },
+    "gcc": {
+      "version": "gcc.exe (GCC) 16.2.0",
+      "g0_bytes": 541696,
+      "g0c_bytes": 604160,
+      "g0_sha256": "e7f349ee6b197ba888bb0a0ba43146caafcc2a340b4190f2b4c2d51d4c765c79",
+      "g0c_sha256": "64aec3d09aef01b1e34239d5d96421b353b87a88fc23d917f19715f4ef67739a",
+      "build": {
+        "compiler": "C:\\Apps\\w64devkit\\bin\\gcc.exe",
+        "ffi_headers": "bundled",
+        "flags": [
+          "-std=c11",
+          "-pedantic-errors",
+          "-Wall",
+          "-Wextra",
+          "-Wno-parentheses",
+          "-Wno-misleading-indentation",
+          "-IC:\\Users\\yzhao4\\OneDrive - London Stock Exchange Group\\ZSoftware\\yy42\\g0\\include",
+          "-O2",
+          "-IC:\\Users\\yzhao4\\OneDrive - London Stock Exchange Group\\ZSoftware\\yy42\\third_party\\libffi"
+        ],
+        "platform": "win32",
+        "runtime_linkage": "static"
+      }
+    }
+  },
+  "stripped_sizes": [
+    {
+      "binary": "gcc-O0.exe",
+      "original_bytes": 1803265,
+      "stripped_bytes": 1677824
+    },
+    {
+      "binary": "gcc-O1.exe",
+      "original_bytes": 1342288,
+      "stripped_bytes": 1217024
+    },
+    {
+      "binary": "gcc-O2.exe",
+      "original_bytes": 781792,
+      "stripped_bytes": 656384
+    },
+    {
+      "binary": "gcc-Ox.exe",
+      "original_bytes": 878262,
+      "stripped_bytes": 751104
+    },
+    {
+      "binary": "llvm-O0.exe",
+      "original_bytes": 1376256,
+      "stripped_bytes": 1287168
+    },
+    {
+      "binary": "llvm-O1.exe",
+      "original_bytes": 1014784,
+      "stripped_bytes": 926208
+    },
+    {
+      "binary": "llvm-O2.exe",
+      "original_bytes": 1058816,
+      "stripped_bytes": 970240
+    },
+    {
+      "binary": "llvm-Ox.exe",
+      "original_bytes": 1049600,
+      "stripped_bytes": 961024
+    }
+  ],
+  "sdk_imports": [
+    {
+      "sdk": "g0",
+      "file": "y1-g0.exe",
+      "bytes": 484864,
+      "dlls": [
+        "SHELL32.dll",
+        "api-ms-win-crt-stdio-l1-1-0.dll",
+        "api-ms-win-crt-locale-l1-1-0.dll",
+        "api-ms-win-crt-runtime-l1-1-0.dll",
+        "api-ms-win-crt-heap-l1-1-0.dll",
+        "api-ms-win-crt-private-l1-1-0.dll",
+        "api-ms-win-crt-string-l1-1-0.dll",
+        "KERNEL32.dll",
+        "api-ms-win-crt-filesystem-l1-1-0.dll",
+        "api-ms-win-crt-convert-l1-1-0.dll",
+        "api-ms-win-crt-environment-l1-1-0.dll",
+        "WS2_32.dll",
+        "api-ms-win-crt-math-l1-1-0.dll",
+        "api-ms-win-crt-utility-l1-1-0.dll"
+      ]
+    },
+    {
+      "sdk": "g0",
+      "file": "y1-g0c.exe",
+      "bytes": 550912,
+      "dlls": [
+        "SHELL32.dll",
+        "api-ms-win-crt-stdio-l1-1-0.dll",
+        "api-ms-win-crt-runtime-l1-1-0.dll",
+        "api-ms-win-crt-locale-l1-1-0.dll",
+        "api-ms-win-crt-heap-l1-1-0.dll",
+        "api-ms-win-crt-private-l1-1-0.dll",
+        "api-ms-win-crt-string-l1-1-0.dll",
+        "KERNEL32.dll",
+        "api-ms-win-crt-environment-l1-1-0.dll",
+        "api-ms-win-crt-filesystem-l1-1-0.dll",
+        "api-ms-win-crt-math-l1-1-0.dll",
+        "api-ms-win-crt-convert-l1-1-0.dll",
+        "WS2_32.dll",
+        "api-ms-win-crt-utility-l1-1-0.dll"
+      ]
+    },
+    {
+      "sdk": "g0c-w64devkit",
+      "file": "y1-g0.exe",
+      "bytes": 541696,
+      "dlls": [
+        "KERNEL32.dll",
+        "msvcrt.dll",
+        "SHELL32.dll",
+        "WS2_32.dll"
+      ]
+    },
+    {
+      "sdk": "g0c-w64devkit",
+      "file": "y1-g0c.exe",
+      "bytes": 604160,
+      "dlls": [
+        "KERNEL32.dll",
+        "msvcrt.dll",
+        "SHELL32.dll",
+        "WS2_32.dll"
+      ]
+    }
+  ],
+  "notes": [
+    "Final timing run started after large g1 compilation and CMake policy tests ended. Background OS activity was not controlled.",
+    "Wall and process CPU times are medians of nine fresh processes following one warmup; toolchain order alternates.",
+    "Native programs use identical generated C for each mode, with each toolchain linking its matching SDK.",
+    "Native size table compares stripped copies; execution measurements used original unstripped binaries.",
+    "Large g1 single-translation-unit compilation was stopped by the operator; no completed native g1 result is claimed."
+  ]
+}

@@ -1,6 +1,6 @@
 # C11 g0 实现
 
-默认入口 `python tools/build.py` 从 `g0/` 构建 C11 解释器。Windows 输出 `build/g0/y1-g0.exe`，Linux 输出 `build/g0/y1-g0`；w64devkit 可使用独立产物目录。CMake 工程只启用 C 语言。具体命令见 [构建说明](BUILDING.md)。
+默认入口 `python tools/build.py` 从 `g0/` 构建 C11 编写的解释器、Y1 → C11 编译器和运行库 SDK。Windows 输出 `build/g0/y1-g0.exe` 与 `build/g0/y1-g0c.exe`，Linux 不带 `.exe`；w64devkit 使用独立产物目录。CMake 工程只启用 C 语言。具体命令见 [构建说明](BUILDING.md)。
 
 ## 源码结构
 
@@ -9,6 +9,7 @@
 | `g0/include/` | 编译与运行上下文、类型和值、内建函数及平台接口 |
 | `g0/platform/` | Windows/POSIX 文件路径、标准流和程序定位 |
 | `g0/frontend/` | 源文件解码、Unicode 词法、语法、类型与模块检查 |
+| `g0/compiler/` | C11 输出、优化模式、检查配置、工具链驱动 |
 | `g0/core/` | 内存、UTF-8 和宽整数公共服务的解释器适配 |
 | `g0/runtime/` | 值复制与转换、位置绑定、解释执行、资源回收、C ABI |
 | `g0/runtime/shared/` | 独立公共运行库：分配、Unicode、数值、字符串、文件目录、进程、网络、ABI 函数表 |
@@ -21,6 +22,12 @@
 
 类与外部资源由运行系统追踪存活，支持类环和析构。环境、调用帧、临时类值和类方法接收者中的拥有引用参与存活追踪；结构体方法、复合形参及返回位置借用原存储，不延长所属对象的生命周期。函数退出使其拥有的局部位置失效，数组删除、整体替换与对象释放递归使相应内部位置失效。位置在读取及写回前检查有效性，复用物理存储不能恢复已失效的绑定。AST 与普通值的分配内存在解释会话结束时统一释放；外部资源有独立的关闭和释放过程。
 
+检查结束后，`y_prepare` 准备已解析的数值字面量、局部变量槽索引、定长数组步长和合法常量下标偏移，运行时直接使用这些结果。
+
+`runtime/scalar.inc` 处理已检查的布尔值与不超过 32 位整数表达式；`runtime/scalar_ir.inc` 将符合条件的无调用代码块和循环降为寄存器指令。指令操作机器整数和数组元素位置，保留溢出、负下标、越界与只读检查。控制流上的确定初始化分析消除重复的有效性检查；执行期间修改整数槽，退出区域或发生运行期错误时同步通用值，保留错误发生前已经完成的写入。该路径要求没有待追踪类对象、没有有限步数预算且所在函数不返回位置；其他情形使用带安全点的标量执行器或通用 AST 执行器。数组仍使用稳定元素槽，尚未统一改为紧凑数值缓冲。
+
+编译器将已检查操作生成 C 函数和控制流，`-O2/-Ox` 将合格数值计划直接生成 C 寄存器和基本块。通用操作复用托管值和位置支持，原生库以 `Y1_AOT_ONLY` 构建，不包含解释执行入口。语义模板由 `tools/generate_c_templates.py` 从运行实现提取。环境、类型和绑定支持集中在 `runtime/types.c`，解析内建签名的工作位于 `frontend/builtins.c`，使原生运行库无需链接前端。能力和限制见 [C11 编译器](C11-COMPILER.md)。
+
 ## 内建函数
 
 `g0/builtins/table.def` 是内建 ID、签名、模块、运行符号、适配方式及副作用的集中描述。`Y_RUNTIME` 生成类型化公共服务的解释器适配器，当前全部 144 个重载使用 `Y_RUNTIME` 调用公共实现。注册时解析 Y1 签名；调用入口统一校验参数与返回结果。C 处理函数使用 `YBuiltinContext` 和带类型的参数／结果辅助接口；修改参数通过 `y_assign` 检查只读约定与修改标志。
@@ -32,6 +39,8 @@
 ## 运行文件
 
 - `y1-g0.exe`：解释器及无参数 REPL。
+- `y1-g0c.exe`：Y0/Y1 → C11 → 本机执行文件；支持 `-O0/1/2/x`。
+- `liby1_native.a`、`include/`、`builtins/`、`compiler.path`：编译输出所需的私有 SDK，不含前端。
 - `lib/`：系统类型、库映射、Y1 标准模块及生成的 `builtins.json`。
 - `liby1_runtime.a`、`y1_runtime.dll` / `liby1_runtime.so`：公共运行服务；解释器默认静态链接。
 - `liby1_core.a`：解释器库。
@@ -49,6 +58,7 @@ python tools/build.py
 python tools/test.py
 python tools/test_corners.py
 python tools/test_integer.py
+python tools/test_vm_integer.py
 python tools/test_runtime.py
 python tools/test_repl.py
 python tools/test_process.py

@@ -1,0 +1,3 @@
+// coding: utf-8
+// test: {"phase": "runtime", "error": "left shift requires nonnegative value", "stdout": "before\n"}
+fn left()i32{return -1;}out("before\n");out(left()<<1);

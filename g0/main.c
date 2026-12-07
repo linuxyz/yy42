@@ -1,6 +1,10 @@
 #include "yy42.h"
 #include "y1_std.h"
 #include "builtins.h"
+#ifdef Y1_COMPILER_ENTRY
+#include "compiler.h"
+#define y_cli y_compiler_cli
+#endif
 #include <string.h>
 #include <stdlib.h>
 #include <locale.h>
@@ -10,6 +14,7 @@
 #include <shellapi.h>
 #endif
 
+#ifndef Y1_COMPILER_ENTRY
 static void diagnostic(Y *y) {
     fprintf(stderr, "%s:%d:%d: error: %s\n",
             y->error_loc.file ? y->error_loc.file
@@ -379,6 +384,7 @@ done:
     free(y);
     return status;
 }
+#endif
 #ifdef _WIN32
 int main(void) {
     int argc;

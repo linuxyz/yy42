@@ -1,4 +1,5 @@
 #include "yy42.h"
+#include "y1_aot.h"
 #include <string.h>
 #include <math.h>
 #include <stdlib.h>
@@ -95,17 +96,17 @@ void y_invalidate(YValue value) {
         y_end_storage(value.aggregate);
 }
 void y_write(Y *y, YCell *cell, YValue v, YLoc loc) {
-    if (!cell || !cell->alive)
+    if ((y->native_checks & Y_CHECK_LIFETIME) && (!cell || !cell->alive))
         y_fail(y, loc, "invalidated interior binding");
     if (cell->readonly)
         y_fail(y, loc, "write through const binding");
     if (cell->alias) { y_write(y, cell->alias, v, loc); return; }
     YValue old = cell->value;
-    if (old.aggregate && old.aggregate->storage_dead)
+    if ((y->native_checks & Y_CHECK_LIFETIME) && old.aggregate && old.aggregate->storage_dead)
         y_fail(y, loc, "invalidated interior binding");
     if (old.type->kind == Y_ARRAY && v.type->kind == Y_ARRAY && v.type->shape[0] == -1) {
-        if (old.aggregate->rank != v.aggregate->rank ||
-            memcmp(old.aggregate->shape, v.aggregate->shape, old.aggregate->rank * sizeof(int64_t)))
+        if ((y->native_checks & Y_CHECK_SHAPE) && (old.aggregate->rank != v.aggregate->rank ||
+            memcmp(old.aggregate->shape, v.aggregate->shape, old.aggregate->rank * sizeof(int64_t))))
             y_fail(y, loc, "array view shape mismatch");
         YValue snapshot = y_copy(y, v);
         for (size_t i = 0; i < old.aggregate->size; ++i)
@@ -137,7 +138,7 @@ YValue y_convert(Y *y, YValue v, YType *t, YLoc loc) {
             return v;
         }
         if (v.type->shape[0] == -1) {
-            if (t->shape[0] != -2 &&
+            if ((y->native_checks & Y_CHECK_SHAPE) && t->shape[0] != -2 &&
                 memcmp(t->shape, v.aggregate->shape, t->rank * sizeof(int64_t)))
                 y_fail(y, loc, "array copy shape mismatch");
             v = y_copy(y, v);
@@ -192,7 +193,7 @@ YValue y_convert(Y *y, YValue v, YType *t, YLoc loc) {
             v.integer = y_int(v.character);
         } else if (v.type->kind != Y_INT)
             y_fail(y, loc, "unsupported integer conversion");
-        if (!y_int_fits(v.integer, t->bits, t->sign))
+        if ((y->native_checks & Y_CHECK_OVERFLOW) && !y_int_fits(v.integer, t->bits, t->sign))
             y_fail(y, loc, "integer overflow or conversion outside target range");
         v.type = t;
         return v;
@@ -201,7 +202,7 @@ YValue y_convert(Y *y, YValue v, YType *t, YLoc loc) {
         double n = v.type->kind == Y_INT ? y_int_real(v.integer) : v.real;
         if (t->bits == 32)
             n = (double)(float)n;
-        if (!isfinite(n))
+        if ((y->native_checks & Y_CHECK_FINITE) && !isfinite(n))
             y_fail(y, loc, "non-finite float conversion");
         if (v.type->kind == Y_INT && y_int_compare(y_int_from_real(y, n, loc), v.integer))
             y_fail(y, loc, "inexact integer to float conversion");
@@ -256,6 +257,11 @@ static bool equal_inner(Y *y, YValue a, YValue b, YVec *seen) {
     if (a.type->kind == Y_NIL || b.type->kind == Y_NIL) {
         YValue v = a.type->kind == Y_NIL ? b : a;
         return !v.aggregate && !v.function;
+    }
+    if(a.type->kind==Y_INT&&b.type->kind==Y_INT)return !y_int_compare(a.integer,b.integer);
+    if((a.type->kind==Y_INT||a.type->kind==Y_FLOAT)&&(b.type->kind==Y_INT||b.type->kind==Y_FLOAT)){
+        double left=a.type->kind==Y_INT?y_int_real(a.integer):a.real;
+        double right=b.type->kind==Y_INT?y_int_real(b.integer):b.real;return left==right;
     }
     if (a.type != b.type) {
         if (y_match(a.type, b.type) >= 0)

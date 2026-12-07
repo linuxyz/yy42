@@ -54,7 +54,7 @@ YEnv *y_import(Y *y, const char *from, const char *name, YLoc loc) {
     path = y_absolute_file(y, path);
     for (size_t i = 0; i < y->modules.size; ++i) {
         YModule *m = y->modules.data[i];
-        if (!strcmp(m->file, path)) {
+        if (!strcmp(m->file, path) || y_same_file(y,m->file,path)) {
             if (m->phase == 1)
                 y_fail(y, loc, "circular import");
             return m->scope;

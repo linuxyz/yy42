@@ -31,7 +31,7 @@ Y_RUNTIME(global_length_str, "", "fn length(const str text) i32;",
 
 `Y_RUNTIME` 经 C 宏生成解释器适配器及描述信息；适配器负责值转换、补齐缺省参数、结果封装和可写参数更新。实际语义在类型化函数中实现。可写形参继续通过 `y_assign` 写入原绑定，数组视图保持原有别名和形状规则。
 
-当前注册的全部 144 个重载均使用 `Y_RUNTIME`。`Y_BUILTIN` 扩展点仍可供嵌入解释器的专用处理函数使用；这类私有函数必须另外提供编译执行路径，才能成为可移植的 Y1 标准接口。语言内在操作的类型检查、对象与数组表示、类析构执行和循环回收仍在 VM 内，后续 native 后端须实现相应表示及调用约定。
+当前注册的全部 144 个重载均使用 `Y_RUNTIME`。解释器与 C11 后端共用内建适配器。`Y_BUILTIN` 扩展点可供专用 C 处理函数使用；处理函数应只依赖运行服务，避免依赖前端。对象、数组位置、用户函数调用、析构及循环回收在 `liby1_native.a` 中复用，原生构建排除解析器、检查器及 AST 解释执行路径。
 
 描述信息可从以下入口取得：
 
@@ -59,7 +59,7 @@ python tools/test_runtime.py build/g0
 
 CMake 使用 `-DY1_RUNTIME_LINKAGE=static` 或 `shared` 选择解释器的链接方式；两种运行库均构建。`runtime_static`、`runtime_shared`、`runtime_std_static`、`runtime_std_shared` 四项 CTest 分别运行独立客户端。客户端仅包含公共头文件、链接公共运行库，并加载不链接 runtime 的测试扩展；不链接 `y1_core`。
 
-当前库为 native 后端准备了可独立链接的服务边界；Y1 到 C11 的代码生成器不在这次重构中实现。后端接入后应使用同一批 Y1 程序比较解释执行、静态编译执行及动态编译执行的结果与错误。
+`y1-g0c` 已接入 C11 代码生成。编译程序链接 `liby1_native.a` 及静态或动态公共运行库；前者使用随 SDK 发布的私有语言对象接口，后者继续使用本文的公共服务接口。语言对象接口尚未作为稳定扩展 ABI 发布。`tools/test_compiler.py` 比较编译执行的语言结果与错误，`tools/test_compiler_modes.py` 验证静态／动态链接及检查配置。
 
 ## 标准服务上下文
 

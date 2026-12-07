@@ -4,40 +4,6 @@
 #include <stdlib.h>
 #include <limits.h>
 
-YEnv *y_env(Y *y, YEnv *parent, const char *file) {
-    YEnv *e = y_alloc(y, sizeof(*e));
-    e->parent = parent;
-    e->file = file;
-    return e;
-}
-YBinding *y_find(YEnv *e, const char *name) {
-    for (; e; e = e->parent)
-        for (size_t i = 0; i < e->bindings.size; ++i) {
-            YBinding *b = e->bindings.data[i];
-            if (!strcmp(b->name, name))
-                return b;
-        }
-    return NULL;
-}
-YBinding *y_bind(Y *y, YEnv *e, const char *name, YLoc loc) {
-    for (size_t i = 0; i < e->bindings.size; ++i)
-        if (!strcmp(((YBinding *)e->bindings.data[i])->name, name))
-            y_fail(y, loc, "duplicate name: %s", name);
-    YBinding *b = y_alloc(y, sizeof(*b));
-    b->name = name;
-    b->scope = e;
-    b->slot_index = e->bindings.size;
-    y_push(y, &e->bindings, b);
-    return b;
-}
-YType *y_type(Y *y, const char *name) {
-    for (size_t i = 0; i < y->types.size; ++i) {
-        YType *t = y->types.data[i];
-        if (t->name && !strcmp(t->name, name))
-            return t;
-    }
-    return NULL;
-}
 static YType *primitive(Y *y, const char *name, YKind kind, int bits, bool sign) {
     YType *t = y_alloc(y, sizeof(*t));
     t->name = y_string(y, name, strlen(name));
@@ -58,6 +24,7 @@ void y_init(Y *y) {
     y1_srand(y_runtime(y), 1);
     y->next_collection = 128;
     y->step_limit = UINT64_MAX;
+    y->native_checks = 511;
     primitive(y, "void", Y_VOID, 0, false);
     y->boolean_type = primitive(y, "bool", Y_BOOL, 1, false);
     primitive(y, "char", Y_CHAR, 32, false);
@@ -75,59 +42,6 @@ void y_init(Y *y) {
     primitive(y, "f64", Y_FLOAT, 64, true);
     y_register_builtins(y);
 }
-YType *y_array_type(Y *y, YType *element, const int64_t *shape, size_t rank) {
-    for (size_t i = 0; i < y->types.size; ++i) {
-        YType *t = y->types.data[i];
-        if (t->kind == Y_ARRAY && t->element == element && t->rank == rank &&
-            !memcmp(t->shape, shape, rank * sizeof(*shape)))
-            return t;
-    }
-    YType *t = y_alloc(y, sizeof(*t));
-    t->kind = Y_ARRAY;
-    t->element = element;
-    t->rank = rank;
-    t->shape = y_alloc(y, rank * sizeof(*shape));
-    memcpy(t->shape, shape, rank * sizeof(*shape));
-    bool fixed=true;size_t stride=1;
-    for(size_t dimension=rank;dimension--;){
-        if(shape[dimension]<=0 || (uint64_t)shape[dimension]>SIZE_MAX/stride){fixed=false;break;}
-        stride*=(size_t)shape[dimension];
-    }
-    if(fixed){
-        t->strides=y_alloc(y,rank*sizeof(*t->strides));stride=1;
-        for(size_t dimension=rank;dimension--;){t->strides[dimension]=stride;stride*=(size_t)shape[dimension];}
-    }
-    t->name = "array";
-    y_push(y, &y->types, t);
-    return t;
-}
-YType *y_function_type(Y *y, YVec params, YVec results, const bool *ro) {
-    for (size_t i = 0; i < y->types.size; ++i) {
-        YType *t = y->types.data[i];
-        if (t->kind != Y_FUNCTION || t->params.size != params.size ||
-            t->results.size != results.size)
-            continue;
-        bool same = true;
-        for (size_t j = 0; j < params.size; ++j)
-            if (t->params.data[j] != params.data[j] || t->readonly[j] != (ro && ro[j]))
-                same = false;
-        for (size_t j = 0; j < results.size; ++j)
-            if (t->results.data[j] != results.data[j])
-                same = false;
-        if (same)
-            return t;
-    }
-    YType *t = y_alloc(y, sizeof(*t));
-    t->kind = Y_FUNCTION;
-    t->name = "fn";
-    t->params = params;
-    t->results = results;
-    t->readonly = y_alloc(y, params.size * sizeof(bool));
-    if (ro)
-        memcpy(t->readonly, ro, params.size * sizeof(bool));
-    y_push(y, &y->types, t);
-    return t;
-}
 static bool region(YType *t) {
     return t && t->kind == Y_ARRAY && t->shape[0] == -1;
 }
@@ -137,7 +51,26 @@ static bool composite(YType *t) {
 static bool numeric(YType *t) {
     return t->kind == Y_INT || t->kind == Y_FLOAT;
 }
+static bool source_y0(Y*y){const char*file=y->current->file;size_t n=file?strlen(file):0;return n>=3&&!strcmp(file+n-3,".y0");}
+static bool public_type(YType*t,int depth) {
+    if(!t)return true;if(depth>128)return false;
+    if(t->kind==Y_ARRAY)return public_type(t->element,depth+1);
+    if(t->kind==Y_FUNCTION){for(size_t i=0;i<t->params.size;++i)if(!public_type(t->params.data[i],depth+1))return false;for(size_t i=0;i<t->results.size;++i)if(!public_type(t->results.data[i],depth+1))return false;return true;}
+    if(t->kind!=Y_CLASS&&t->kind!=Y_STRUCT)return true;
+    bool named=false;
+    for(YEnv*e=t->scope?t->scope->parent:NULL;e;e=e->parent)for(size_t i=0;i<e->bindings.size;++i){YBinding*b=e->bindings.data[i];if(b->is_type&&b->type==t){named=true;if(b->name[0]!='_'&&(!e->owner||public_type(e->owner,depth+1)))return true;}}
+    return !named;
+}
+bool y_function_exported(YFunction*f) {
+    if(!f->name||f->name[0]=='_'||!public_type(f->owner,0))return false;
+    for(size_t i=0;i<f->params.size;++i)if(!public_type(((YParam*)f->params.data[i])->type,0))return false;
+    for(size_t i=0;i<f->results.size;++i)if(!public_type(f->results.data[i],0))return false;return true;
+}
+static bool visible_function(Y*y,YFunction*f) {
+    return (f->loc.file&&y->current->file&&!strcmp(f->loc.file,y->current->file))||y_function_exported(f);
+}
 static YBinding *argument_root(YNode *node) {
+    if(!node)return NULL;
     if (node->kind == YN_NAME)
         return node->binding;
     if (node->kind == YN_MEMBER || node->kind == YN_INDEX)
@@ -149,17 +82,18 @@ static void call_warnings(Y *y, YFunction *function, YNode *call) {
         y->active->mutates_shape = true;
     if (!y->warnings)
         return;
-    for (size_t i = 0; i < call->body.size; ++i) {
-        YNode *arg = call->body.data[i];
+    for (size_t i = 0; i < function->params.size; ++i) {
         YParam *param = function->params.data[i];
+        YNode *arg = i<call->body.size?call->body.data[i]:param->initial;
+        if(!arg)continue;
         if (arg->copy_arg && param->readonly)
             fprintf(stderr, "%s:%d:%d: warning: copy argument for const parameter\n",
                     arg->token.loc.file, arg->token.loc.line, arg->token.loc.column);
         if (!function->mutates_shape || !composite(arg->type))
             continue;
         YBinding *root = argument_root(arg);
-        for (size_t j = i + 1; root && j < call->body.size; ++j)
-            if (root == argument_root(call->body.data[j])) {
+        for (size_t j = i + 1; root && j < function->params.size; ++j)
+            if (root == argument_root(j<call->body.size?call->body.data[j]:((YParam*)function->params.data[j])->initial)) {
                 fprintf(stderr,
                         "%s:%d:%d: warning: aliased composite arguments may be invalidated by "
                         "array length changes\n",
@@ -167,37 +101,6 @@ static void call_warnings(Y *y, YFunction *function, YNode *call) {
                 return;
             }
     }
-}
-int y_match(YType *a, YType *b) {
-    if (a == b)
-        return 0;
-    if (!a || !b)
-        return -1;
-    if (a->kind == Y_NIL && (b->kind == Y_CLASS || b->kind == Y_RESOURCE || b->kind == Y_FUNCTION))
-        return 0;
-    if (a->kind == Y_ARRAY && region(b) && a->rank == b->rank && a->element == b->element)
-        return 50;
-    if (a->kind == Y_FUNCTION && b->kind == Y_FUNCTION && a->params.size == b->params.size &&
-        a->results.size == b->results.size) {
-        for (size_t i = 0; i < a->params.size; ++i)
-            if (a->params.data[i] != b->params.data[i] || b->readonly[i] && !a->readonly[i])
-                return -1;
-        for (size_t i = 0; i < a->results.size; ++i)
-            if (a->results.data[i] != b->results.data[i])
-                return -1;
-        return 50;
-    }
-    if (a->kind == Y_INT && b->kind == Y_INT) {
-        if (a->bits < b->bits && a->sign == b->sign)
-            return 100 + b->bits - a->bits;
-        if (a->bits < b->bits && !a->sign && b->sign)
-            return 200 + b->bits - a->bits;
-    }
-    if (a->kind == Y_FLOAT && b->kind == Y_FLOAT && a->bits < b->bits)
-        return 100 + b->bits - a->bits;
-    if (a->kind == Y_INT && b->kind == Y_FLOAT && a->bits <= (b->bits == 32 ? 24 : 53))
-        return 300 + b->bits;
-    return -1;
 }
 static YType *common(Y *y, YType *a, YType *b, YLoc loc) {
     if (a == b) {
@@ -406,9 +309,10 @@ static YBinding *member_binding(Y *y, YNode *n) {
         return NULL;
     YBinding *owner = n->a->binding;
     YEnv *module = owner ? owner->value.module : n->a->module;
-    YBinding *b = y_find(module, n->name);
+    YBinding *b = NULL;for(size_t i=0;i<module->bindings.size;++i){YBinding*candidate=module->bindings.data[i];if(!strcmp(candidate->name,n->name)){b=candidate;break;}}
     if (!b || n->name[0] == '_')
         y_fail(y, n->token.loc, "unknown exported name: %s", n->name);
+    if(b->type&&b->type->kind==Y_MODULE)y_fail(y,n->token.loc,"import binding is not exported: %s",n->name);
     return b;
 }
 YType *y_infer(Y *y, YNode *n, YType *expected) {
@@ -458,6 +362,7 @@ YType *y_infer(Y *y, YNode *n, YType *expected) {
         if (b->functions.size) {
             for (size_t i = 0; i < b->functions.size; ++i) {
                 YFunction *f = b->functions.data[i];
+                if(!visible_function(y,f))continue;
                 if (!expected || y_match(f->type, expected) >= 0) {
                     if (expected && f->returns_position)
                         y_fail(y, loc, "position-return function has no ordinary function-value type");
@@ -522,6 +427,7 @@ YType *y_infer(Y *y, YNode *n, YType *expected) {
             if (b->functions.size) {
                 for (size_t i = 0; i < b->functions.size; ++i) {
                     YFunction *f = b->functions.data[i];
+                if(!visible_function(y,f))continue;
                     if (!expected || y_match(f->type, expected) >= 0) {
                         n->function = f;
                         t = f->type;
@@ -561,6 +467,7 @@ YType *y_infer(Y *y, YNode *n, YType *expected) {
         if (!t)
             for (size_t i = 0; i < owner->methods.size; ++i) {
                 YFunction *f = owner->methods.data[i];
+                if(!visible_function(y,f))continue;
                 if (!strcmp(f->name, n->name) && member_visible(y, owner, f->name) &&
                     (!expected || y_match(f->type, expected) >= 0)) {
                     if (expected && f->returns_position)
@@ -604,6 +511,9 @@ YType *y_infer(Y *y, YNode *n, YType *expected) {
         } else if (!strcmp(n->op, "!")) {
             if (t->kind != Y_BOOL)
                 y_fail(y, loc, "logical not requires bool");
+        } else if (!strcmp(n->op, "~")) {
+            if (t->kind != Y_INT)
+                y_fail(y, loc, "bitwise not requires integer");
         } else if (!numeric(t))
             y_fail(y, loc, "numeric operand required");
         break;
@@ -618,7 +528,9 @@ YType *y_infer(Y *y, YNode *n, YType *expected) {
                 common(y, a, b, loc);
             t = y_type(y, "bool");
         } else if (strchr("<>", n->op[0]) && strcmp(n->op, "<<") && strcmp(n->op, ">>")) {
-            common(y, a, b, loc);
+            YType *ordered = common(y, a, b, loc);
+            if (!numeric(ordered) && ordered->kind != Y_CHAR && ordered->kind != Y_STR)
+                y_fail(y, loc, "ordered comparison requires numeric, char or str operands");
             t = y_type(y, "bool");
         } else if (!strcmp(n->op, "+") && a->kind == Y_STR && b == a)
             t = a;
@@ -635,6 +547,9 @@ YType *y_infer(Y *y, YNode *n, YType *expected) {
                 t = common(y, a, b, loc);
             if (!numeric(t))
                 y_fail(y, loc, "numeric operands required");
+            if ((!strcmp(n->op, "%") || !strcmp(n->op, "<<") || !strcmp(n->op, ">>") ||
+                 !strcmp(n->op, "&") || !strcmp(n->op, "|") || !strcmp(n->op, "^")) && t->kind != Y_INT)
+                y_fail(y, loc, "operator requires integer operands");
         }
         break;
     }
@@ -665,7 +580,7 @@ YType *y_infer(Y *y, YNode *n, YType *expected) {
         break;
     }
     case YN_SIZEOF:
-        if (y->current->file && strstr(y->current->file, ".y0"))
+        if (source_y0(y))
             y_fail(y, loc, "sizeof is Y1-only");
         n->syntax = resolve(y, n->syntax, loc);
         size_t size, align;
@@ -765,6 +680,7 @@ YType *y_infer(Y *y, YNode *n, YType *expected) {
         if (b && b->functions.size) {
             for (size_t k = 0; k < b->functions.size; ++k) {
                 YFunction *f = b->functions.data[k];
+                if(!visible_function(y,f))continue;
                 size_t required = f->params.size;
                 while (required && ((YParam *)f->params.data[required - 1])->initial)
                     --required;
@@ -881,6 +797,13 @@ static void check_function(Y *y, YFunction *f) {
     y->active = active;
     y->loops = loops;
 }
+static bool default_without_calls(YNode*n) {
+    if(!n)return true;
+    if(n->kind==YN_NEW||n->kind==YN_RECORD)return false;
+    if(n->kind==YN_CALL&&(!n->op||strcmp(n->op,"cast")))return false;
+    YNode*children[]={n->a,n->b,n->c};for(size_t i=0;i<sizeof(children)/sizeof(*children);++i)if(!default_without_calls(children[i]))return false;
+    for(size_t i=0;i<n->body.size;++i)if(!default_without_calls(n->body.data[i]))return false;return true;
+}
 static void each_target(Y *y, YNode *decl, YType *item) {
     if (decl->kind == YN_VARIABLE) {
         check_stmt(y, decl);
@@ -951,14 +874,22 @@ static void check_stmt(Y *y, YNode *n) {
         YFunction *f = n->function;
         y_push(y, &y->functions, f);
         YVec params = {0}, results = {0};
+        bool has_default=false;
         bool *ro = y_alloc(y, f->params.size * sizeof(bool));
         for (size_t i = 0; i < f->params.size; ++i) {
             YParam *p = f->params.data[i];
             p->type = resolve(y, p->type, p->loc);
             ro[i] = p->readonly;
             y_push(y, &params, p->type);
-            if (p->initial)
-                require(y, p->initial, p->type, false);
+            if (p->initial) {
+                has_default=true;YEnv*saved=y->current;YFunction*active=y->active;
+                while(y->current->parent&&y->current->parent!=y->prelude)y->current=y->current->parent;
+                y->active=NULL;
+                if(argument_match(y,p->initial,p->type,p->readonly,!f->external,&p->argument_field)<0)
+                    y_fail(y,p->loc,"default argument has incompatible type or access");
+                if(!default_without_calls(p->initial))y_fail(y,p->loc,"parameter default cannot call functions or construct objects");
+                y->current=saved;y->active=active;
+            } else if(has_default)y_fail(y,p->loc,"parameter after a default must also have a default");
         }
         for (size_t i = 0; i < f->results.size; ++i) {
             YType *t = resolve(y, f->results.data[i], loc);
@@ -997,7 +928,7 @@ static void check_stmt(Y *y, YNode *n) {
         if (f->owner && !n->op)
             y_push(y, &f->owner->methods, f);
         if (f->external) {
-            if (y->current->file && strstr(y->current->file, ".y0"))
+            if (source_y0(y))
                 y_fail(y, loc, "extern is Y1-only");
         } else
             check_function(y, f);
@@ -1058,6 +989,19 @@ static void check_stmt(Y *y, YNode *n) {
         break;
     }
     case YN_ASSIGN:
+        if (n->op && strcmp(n->op, "=")) {
+            if (n->left.size != 1 || n->right.size != 1)
+                y_fail(y, loc, "compound assignment requires one target and one value");
+            YNode *target=n->left.data[0];YType *a=y_infer(y,target,NULL),*b=y_infer(y,n->right.data[0],a);
+            if (!target->location || !target->writable)y_fail(y,loc,"assignment requires writable location");
+            YNode operation={0};operation.kind=YN_BINARY;operation.token=n->token;operation.a=target;operation.b=n->right.data[0];
+            operation.op=y_string(y,n->op,strlen(n->op)-1);
+            if (b->kind==Y_STRUCT || b->kind==Y_CLASS)y_fail(y,loc,"compound assignment does not perform direct field matching");
+            YType *result=y_infer(y,&operation,NULL);
+            if (y_match(result,a)<0)y_fail(y,loc,"compound result cannot be implicitly converted to target");
+            n->syntax=result;
+            break;
+        }
         if (n->left.size != n->right.size) {
             if (n->right.size != 1)
                 y_fail(y, loc, "assignment arity mismatch");
@@ -1159,8 +1103,12 @@ static void check_stmt(Y *y, YNode *n) {
 }
 void y_check(Y *y, YNode *n, YEnv *scope) {
     YEnv *saved = y->current;
+    size_t first_function=y->functions.size;
     y->current = scope;
     check_stmt(y, n);
+    if(y->warnings)for(size_t i=first_function;i<y->functions.size;++i){YFunction*f=y->functions.data[i];
+        if(f->loc.file&&scope->file&&!strcmp(f->loc.file,scope->file)&&f->name[0]!='_'&&public_type(f->owner,0)&&!y_function_exported(f))
+            fprintf(stderr,"%s:%d:%d: warning: function signature contains a private type; callable only within its module\n",f->loc.file,f->loc.line,f->loc.column);}
     y_prepare(y,n);
     y->current = saved;
 }

@@ -16,7 +16,8 @@ def source_files():
             if path.is_file() and '__pycache__' not in path.parts:
                 yield path
     for name in ('README.md', 'NFR-Y0.md', 'NFR-Y1.md', 'AGENT-y1.md', 'CMakeLists.txt', '.clang-format'):
-        yield ROOT / name
+        path=ROOT/name
+        if path.is_file():yield path
 
 
 def sha256(path):
@@ -27,6 +28,10 @@ def write_metadata(binary):
     hashes = {path.relative_to(ROOT).as_posix(): sha256(path) for path in source_files()}
     data = {'generation': 'g0', 'language': 'y1', 'implementation': 'C11', 'kind': 'interpreter',
             'binary': binary.name, 'binary_sha256': sha256(binary), 'sources': hashes}
+    compiler=binary.with_name('y1-g0c'+binary.suffix)
+    if compiler.is_file():
+        data['compiler']={'binary':compiler.name,'sha256':sha256(compiler),'backend':'C11'}
+        data['native_sdk']={path.name:sha256(path) for path in sorted(binary.parent.glob('liby1_*.a'))}
     (binary.parent / 'generation.json').write_text(json.dumps(data, indent=2), encoding='utf-8')
 
 

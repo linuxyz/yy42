@@ -1,4 +1,9 @@
 // Private checked scalar execution; included by vm.c after its shared helpers.
+#ifdef Y1_AOT_ONLY
+#define SCALAR_CHECK(y,flag) (((y)->native_checks & (flag)) != 0)
+#else
+#define SCALAR_CHECK(y,flag) true
+#endif
 /* A checked scalar tree evaluates in machine registers. It admits no calls or
    user conversions, so reads cannot mutate or invalidate another operand. */
 enum { FS_NONE, FS_ADD, FS_SUB, FS_MUL, FS_DIV, FS_MOD, FS_SHL, FS_SHR,
@@ -70,6 +75,7 @@ static bool scalar_tree(Y *y, YNode *node) {
 }
 static int64_t scalar_checked(Y *y, int64_t value, YType *type, YLoc loc) {
     if (type->kind == Y_BOOL) return value != 0;
+    if(!SCALAR_CHECK(y,1u))return value;
     int64_t maximum = (INT64_C(1) << (type->bits - (type->sign ? 1 : 0))) - 1;
     int64_t minimum = type->sign ? -(INT64_C(1) << (type->bits - 1)) : 0;
     if (value < minimum || value > maximum)
@@ -82,13 +88,14 @@ static int64_t scalar_operation(Y *y, unsigned char opcode, int64_t x, int64_t z
     case FS_ADD: result=x+z; break;
     case FS_SUB: result=x-z; break;
     case FS_MUL:
-        if(x>0 && z>0 && z>INT64_MAX/x) y_fail(y,loc,"integer overflow or conversion outside target range");
+        if(SCALAR_CHECK(y,1u) && x>0 && z>0 && z>INT64_MAX/x) y_fail(y,loc,"integer overflow or conversion outside target range");
         result=x*z; break;
     case FS_DIV: case FS_MOD:
-        if(!z) y_fail(y,loc,"division by zero");
+        if(SCALAR_CHECK(y,2u) && !z) y_fail(y,loc,"division by zero");
         result=opcode==FS_DIV?x/z:x%z; break;
     case FS_SHL: case FS_SHR: {
-        if(z<0 || z>=type->bits) y_fail(y,loc,"invalid shift count");
+        if(SCALAR_CHECK(y,4u) && (z<0 || z>=type->bits)) y_fail(y,loc,"invalid shift count");
+        if(SCALAR_CHECK(y,4u) && opcode==FS_SHL && x<0) y_fail(y,loc,"left shift requires nonnegative value");
         int64_t factor=INT64_C(1)<<(unsigned)z;
         result=opcode==FS_SHL?x*factor:x>=0?x/factor:-((-x+factor-1)/factor); break;
     }
@@ -105,7 +112,7 @@ static int64_t scalar_operation(Y *y, unsigned char opcode, int64_t x, int64_t z
 }
 static YCell *scalar_cell(Y *y, YCell *cell, bool write, YLoc loc) {
     for (;;) {
-        if(!cell || !cell->alive) y_fail(y,loc,"invalidated interior binding");
+        if(SCALAR_CHECK(y,64u) && (!cell || !cell->alive)) y_fail(y,loc,"invalidated interior binding");
         if(write && cell->readonly) y_fail(y,loc,"write through const binding");
         if(!cell->alias) return cell;
         cell=cell->alias;

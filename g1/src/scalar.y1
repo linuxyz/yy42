@@ -1,0 +1,269 @@
+// coding: utf-8
+// Call-free i32/bool regions: compile once, execute without guest Value temporaries.
+import ./ast;
+import ./value as v;
+
+class Types {
+    str[*] names;
+    str[*] types;
+    Types parent;
+    fn find(const str name) str {
+        for(i32 i=this.names.len-1;i>=0;i-=1){if(this.names[i]==name){return this.types[i];}}
+        return this.parent==nil?"":this.parent.find(name);
+    }
+    fn bind(const str name,const str type){this.names.append(name);this.types.append(type);}
+};
+class Scope {
+    str[*] names;
+    i32[*] registers;
+    Scope parent;
+    fn find(const str name)i32 {
+        for(i32 i=this.names.len-1;i>=0;i-=1){if(this.names[i]==name){return this.registers[i];}}
+        return this.parent==nil?-1:this.parent.find(name);
+    }
+};
+// MOVE=1, BINARY=2, UNARY=3, LOAD=4, CHECK=5, STORE=6,
+// GET=7, LOCATE=8, PUT=9, LENGTH=10, JUMP=11, ZERO=12,
+// INIT=13, READ=14, RESET=15, RETURN=16, BASE=17, OLD=18.
+class Instruction {i32 code; i32 op; i32 out; i32 a; i32 b; i32 target; Scope scope;};
+class Loop {Loop parent;i32[*] breaks;i32[*] continues;};
+class Plan {
+    Instruction[*] code;
+    str[*] types;
+    i32[*] constants;
+    bool[*] constant;
+    str[*] external_names;
+    i32[*] external_registers;
+    i32[*] returned;
+    bool failed;
+};
+class Builder {
+    Plan plan;Types types;Loop loop;v.Value[*] literals;
+    fn(Builder,Scope,ast.Node)i32 expression;
+    fn(Builder,Scope,ast.Node) statement;
+};
+fn reg(Builder b,const str type)i32 {
+    i32 result=b.plan.types.len;b.plan.types.append(type);b.plan.constants.append(0);b.plan.constant.append(false);return result;
+}
+fn emit(Builder b,i32 code,i32 out=0,i32 a=0,i32 other=0,i32 op=0)i32 {
+    i32 at=b.plan.code.len;b.plan.code.append(new Instruction(code:code,out:out,a:a,b:other,op:op));return at;
+}
+fn opcode(const str op)i32 {
+    const str[21] names=["","+","-","*","/","%","<<",">>","&","|","^","==","!=","<","<=",">",">=","&&","||","!","~"];
+    for(i32 i=1;i<names.len;i+=1){if(op==names[i]){return i;}}return 0;
+}
+fn scalar_type(const str type)bool{return type=="i32"||type=="bool";}
+fn array_type(const str type)bool{return v.is_array(type)&&v.dimensions(type)==1&&v.element_type(type)=="i32";}
+fn symbol(Builder b,Scope scope,const str name)i32 {
+    i32 local=scope.find(name);if(local>=0){return local;}
+    for(i32 i=0;i<b.plan.external_names.len;i+=1){if(b.plan.external_names[i]==name){return b.plan.external_registers[i];}}
+    str type=b.types.find(name);if(!scalar_type(type)&&!array_type(type)){b.plan.failed=true;return reg(b,"?");}
+    i32 result=reg(b,type);b.plan.external_names.append(name);b.plan.external_registers.append(result);return result;
+}
+fn external(Plan plan,i32 slot)bool {
+    for(i32 candidate:plan.external_registers){if(candidate==slot){return true;}}return false;
+}
+fn array(Builder b,Scope scope,ast.Node node,bool location)i32 {
+    if(node.left==nil||node.left.kind!="name"||node.args.len!=1){b.plan.failed=true;return reg(b,"?");}
+    i32 base=symbol(b,scope,node.left.text);
+    if(!array_type(b.plan.types[base])){b.plan.failed=true;return reg(b,"?");}
+    emit(b,17,0,base);
+    i32 index=b.expression(b,scope,node.args[0]);
+    if(b.plan.types[index]!="i32"){b.plan.failed=true;}
+    i32 result=reg(b,"i32");emit(b,location?8:7,result,base,index);return result;
+}
+fn expression(Builder b,Scope scope,ast.Node node)i32 {
+    if(node==nil){b.plan.failed=true;return reg(b,"?");}
+    if(node.kind=="literal"&&node.literal_id>=0){
+        v.Value literal_value=b.literals[node.literal_id];i32 literal_result=reg(b,literal_value.type);
+        if(!scalar_type(literal_value.type)){b.plan.failed=true;return literal_result;}
+        b.plan.constant[literal_result]=true;b.plan.constants[literal_result]=literal_value.type=="bool"?(literal_value.flag?1:0):literal_value.small_integer;return literal_result;
+    }
+    if(node.kind=="name"){
+        i32 name_source=symbol(b,scope,node.text);
+        if(!scalar_type(b.plan.types[name_source])){b.plan.failed=true;}
+        if(external(b.plan,name_source)){i32 name_result=reg(b,b.plan.types[name_source]);emit(b,4,name_result,name_source);return name_result;}
+        emit(b,14,0,name_source);return name_source;
+    }
+    if(node.kind=="index"){return array(b,scope,node,false);}
+    if(node.kind=="member"&&node.text=="len"&&node.left.kind=="name"){
+        i32 length_source=symbol(b,scope,node.left.text);if(!array_type(b.plan.types[length_source])){b.plan.failed=true;}
+        i32 length_result=reg(b,"i32");emit(b,10,length_result,length_source);return length_result;
+    }
+    if(node.kind=="unary"){
+        i32 unary_input=b.expression(b,scope,node.left);str unary_type=b.plan.types[unary_input];
+        i32 unary_op=opcode(node.text);
+        if((unary_op==19&&unary_type!="bool")||((unary_op==1||unary_op==2||unary_op==20)&&unary_type!="i32")||(unary_op!=19&&unary_op!=1&&unary_op!=2&&unary_op!=20)){b.plan.failed=true;}
+        i32 unary_result=reg(b,unary_type);emit(b,3,unary_result,unary_input,0,unary_op);return unary_result;
+    }
+    if(node.kind=="call"&&node.left.kind=="name"&&node.left.text=="i32"&&node.args.len==1){
+        i32 cast_input=b.expression(b,scope,node.args[0]);if(b.plan.types[cast_input]!="i32"){b.plan.failed=true;}return cast_input;
+    }
+    if(node.kind=="conditional"){
+        i32 choice_condition=b.expression(b,scope,node.condition);if(b.plan.types[choice_condition]!="bool"){b.plan.failed=true;}
+        i32 choice_alternate=emit(b,12,0,choice_condition);i32 choice_yes=b.expression(b,scope,node.left);i32 choice_result=reg(b,b.plan.types[choice_yes]);emit(b,1,choice_result,choice_yes);
+        i32 choice_end=emit(b,11);b.plan.code[choice_alternate].target=b.plan.code.len;
+        i32 choice_no=b.expression(b,scope,node.right);if(b.plan.types[choice_no]!=b.plan.types[choice_yes]){b.plan.failed=true;}emit(b,1,choice_result,choice_no);b.plan.code[choice_end].target=b.plan.code.len;return choice_result;
+    }
+    if(node.kind=="binary"){
+        i32 binary_op=opcode(node.text);i32 binary_left=b.expression(b,scope,node.left);str binary_type=b.plan.types[binary_left];
+        bool binary_logical=binary_op==17||binary_op==18;bool binary_comparison=binary_op>=11&&binary_op<=16;
+        if(binary_op==0||(!scalar_type(binary_type))||(binary_logical&&binary_type!="bool")||(!binary_logical&&!binary_comparison&&binary_type!="i32")){b.plan.failed=true;}
+        i32 binary_result=reg(b,binary_logical||binary_comparison?"bool":binary_type);
+        if(binary_logical){
+            emit(b,1,binary_result,binary_left);i32 branch;
+            if(binary_op==17){branch=emit(b,12,0,binary_left);}
+            else {i32 inverted=reg(b,"bool");emit(b,3,inverted,binary_left,0,19);branch=emit(b,12,0,inverted);}
+            i32 other_right=b.expression(b,scope,node.right);if(b.plan.types[other_right]!="bool"){b.plan.failed=true;}emit(b,1,binary_result,other_right);b.plan.code[branch].target=b.plan.code.len;
+        }
+        else {
+            // Freeze the binary_left value before evaluating the arithmetic_right expression.
+            i32 arithmetic_right=b.expression(b,scope,node.right);if(b.plan.types[arithmetic_right]!=binary_type||(binary_type=="bool"&&binary_op!=11&&binary_op!=12)){b.plan.failed=true;}
+            emit(b,2,binary_result,binary_left,arithmetic_right,binary_op);
+        }
+        return binary_result;
+    }
+    b.plan.failed=true;return reg(b,"?");
+}
+fn patch(Builder b,const i32[] sites,i32 target){for(i32 site:sites){b.plan.code[site].target=target;}}
+fn statement(Builder b,Scope scope,ast.Node node){
+    if(node==nil||b.plan.failed||node.kind=="empty"){return;}
+    if(node.kind=="block"){for(ast.Node child:node.nodes){b.statement(b,scope,child);}return;}
+    if(node.kind=="variable"){
+        if(!scalar_type(node.type)||scope.find(node.text)>=0){b.plan.failed=true;return;}
+        i32 initial;
+        if(node.right==nil){initial=reg(b,node.type);b.plan.constant[initial]=true;}
+        else {initial=b.expression(b,scope,node.right);}
+        if(b.plan.types[initial]!=node.type){b.plan.failed=true;}
+        i32 declared_register=reg(b,node.type);scope.names.append(node.text);scope.registers.append(declared_register);
+        emit(b,13,declared_register,initial,0,node.constant?1:0);return;
+    }
+    if(node.kind=="assignment"){
+        if(node.args.len!=1||node.nodes.len!=1){b.plan.failed=true;return;}
+        ast.Node target=node.args[0];bool named=target.kind=="name";
+        if(!named&&target.kind!="index"){b.plan.failed=true;return;}
+        i32 destination=named?symbol(b,scope,target.text):array(b,scope,target,true);
+        if(!scalar_type(b.plan.types[destination])){b.plan.failed=true;return;}
+        if(named){emit(b,5,0,destination);}
+        i32 old;
+        if(node.text!="="){
+            if(b.plan.types[destination]!="i32"){b.plan.failed=true;}
+            old=reg(b,"i32");emit(b,named?4:18,old,destination,0,named&&!external(b.plan,destination)?1:0);
+        }
+        i32 source=b.expression(b,scope,node.nodes[0]);
+        if(node.text!="="){
+            i32 op=opcode(substr(node.text,0,length(node.text)-1));i32 result=reg(b,"i32");
+            if(op<1||op>10){b.plan.failed=true;}emit(b,2,result,old,source,op);source=result;
+        }
+        if(b.plan.types[source]!=b.plan.types[destination]){b.plan.failed=true;}
+        emit(b,named?6:9,destination,source,0,named&&!external(b.plan,destination)?1:0);return;
+    }
+    if(node.kind=="if"){
+        i32 if_condition=b.expression(b,scope,node.condition);if(b.plan.types[if_condition]!="bool"){b.plan.failed=true;}
+        i32 alternate=emit(b,12,0,if_condition);b.statement(b,scope,node.body);i32 end=emit(b,11);
+        b.plan.code[alternate].target=b.plan.code.len;b.statement(b,scope,node.other);b.plan.code[end].target=b.plan.code.len;return;
+    }
+    if(node.kind=="for"||node.kind=="while"){
+        Scope loop_scope=new(parent:scope);b.statement(b,loop_scope,node.left);i32 start=b.plan.code.len;i32 exit=-1;
+        if(node.condition!=nil){i32 condition=b.expression(b,loop_scope,node.condition);if(b.plan.types[condition]!="bool"){b.plan.failed=true;}exit=emit(b,12,0,condition);}
+        Loop loop=new(parent:b.loop);b.loop=loop;Scope body_scope=new(parent:loop_scope);
+        i32 reset=emit(b,15);b.plan.code[reset].scope=body_scope;b.statement(b,body_scope,node.body);
+        patch(b,loop.continues,b.plan.code.len);b.statement(b,loop_scope,node.step);i32 jump=emit(b,11);b.plan.code[jump].target=start;
+        if(exit>=0){b.plan.code[exit].target=b.plan.code.len;}patch(b,loop.breaks,b.plan.code.len);b.loop=loop.parent;return;
+    }
+    if(node.kind=="break"||node.kind=="continue"){
+        if(b.loop==nil){b.plan.failed=true;return;}i32 site=emit(b,11);
+        if(node.kind=="break"){b.loop.breaks.append(site);}else {b.loop.continues.append(site);}return;
+    }
+    if(node.kind=="return"){
+        i32 offset=b.plan.returned.len;
+        for(ast.Node value:node.args){b.plan.returned.append(b.expression(b,scope,value));}
+        emit(b,16,0,offset,node.args.len);return;
+    }
+    b.plan.failed=true;
+}
+fn compile(ast.Node node,Types types,const v.Value[] literals)Plan {
+    Builder b=new(plan:new Plan(),types:types,expression:expression,statement:statement,literals:literals);
+    statement(b,new Scope(),node);return b.plan.failed?nil:b.plan;
+}
+
+class Result {bool used;bool returned;i32 offset;i32 count;v.Value[*] values;};
+class Machine {
+    Plan plan;i32[*] values;bool[*] valid;bool[*] readonly;
+    bool[*] checked;v.Cell[*] cells;v.Value[*] arrays;i32 epoch;
+};
+i32 _epoch;
+fn calculate(i32 op,i32 a,i32 b)i32 {
+    if(op==1){return a+b;}if(op==2){return a-b;}if(op==3){return a*b;}
+    if(op==4){return a/b;}if(op==5){return a%b;}if(op==6){return a<<b;}if(op==7){return a>>b;}
+    if(op==8){return a&b;}if(op==9){return a|b;}if(op==10){return a^b;}
+    if(op==11){return a==b?1:0;}if(op==12){return a!=b?1:0;}if(op==13){return a<b?1:0;}
+    if(op==14){return a<=b?1:0;}if(op==15){return a>b?1:0;}assert(op==16,"invalid scalar opcode");return a>=b?1:0;
+}
+fn number(v.Value value)i32{return value.type=="bool"?(value.flag?1:0):value.small_integer;}
+fn store(Machine m,v.Cell cell,i32 value){
+    assert(cell!=nil&&cell.alive,"invalidated binding");assert(!cell.constant,"write through const binding");
+    if(cell.scalar_epoch!=m.epoch){
+        cell.value=cell.value.type=="bool"?v.boolean(value!=0):v.small_number(value);cell.scalar_epoch=m.epoch;return;
+    }
+    if(cell.value.type=="bool"){cell.value.flag=value!=0;}
+    else {cell.value.small_integer=value;cell.value.integer=i256(value);}
+}
+fn execute_code(Machine m,i32[] values,bool[] valid,bool[] readonly,bool[] checked,v.Cell[] cells,const v.Value[] arrays,const Instruction[] instructions)Result {
+    Result result=new(used:true);i32 pc;
+    while(pc<instructions.len){
+        Instruction instruction=instructions[pc];pc+=1;i32 code=instruction.code;i32 out=instruction.out;i32 a=instruction.a;i32 b=instruction.b;
+        if(code==1){values[out]=values[a];}
+        else if(code==2){values[out]=calculate(instruction.op,values[a],values[b]);}
+        else if(code==3){i32 input=values[a];i32 op=instruction.op;values[out]=op==19?(input==0?1:0):op==20?~input:op==2?-input:input;}
+        else if(code==4){
+            if(instruction.op==1){values[out]=values[a];}
+            else {v.Cell loaded=cells[a];assert(loaded.alive,"invalidated binding");values[out]=loaded.value.type=="bool"?(loaded.value.flag?1:0):loaded.value.small_integer;}
+        }
+        else if(code==5){assert(valid[a],"unknown or uninitialized variable");assert(!readonly[a],"write through const binding");}
+        else if(code==6){if(instruction.op==1){values[out]=values[a];}else {store(m,cells[out],values[a]);}}
+        else if(code==7||code==8){
+            v.Value array=arrays[a];i32 index=values[b];if(index<0){index+=array.items.len;}
+            assert(index>=0&&index<array.items.len,"array index out of bounds");v.Cell cell=array.items[index];
+            if(code==7){values[out]=cell.value.small_integer;}
+            else {assert(!readonly[a]&&!cell.constant,"write through const binding");cells[out]=cell;}
+        }
+        else if(code==9){store(m,cells[out],values[a]);}
+        else if(code==10){if(!checked[a]){v.check_value(arrays[a]);checked[a]=true;}values[out]=arrays[a].items.len;}
+        else if(code==11){pc=instruction.target;}
+        else if(code==12){if(values[a]==0){pc=instruction.target;}}
+        else if(code==13){values[out]=values[a];valid[out]=true;readonly[out]=instruction.op!=0;}
+        else if(code==14){assert(valid[a],"unknown or uninitialized variable");}
+        else if(code==15){for(i32 local:instruction.scope.registers){valid[local]=false;readonly[local]=false;}}
+        else if(code==16){
+            result.returned=true;result.offset=a;result.count=b;return result;
+        }
+        else if(code==17){if(!checked[a]){v.check_value(arrays[a]);checked[a]=true;}}
+        else {assert(code==18,"invalid scalar instruction");values[out]=cells[a].value.small_integer;}
+    }
+    return result;
+}
+
+fn run(Plan plan,v.Environment scope)Result {
+    Result result=new();Machine m=new(plan:plan);
+    for(i32 i=0;i<plan.types.len;i+=1){m.values.append(plan.constants[i]);m.valid.append(plan.constant[i]);m.readonly.append(false);m.checked.append(false);m.cells.append(nil);m.arrays.append(nil);}
+    // Guard all assumptions before effects. Unsupported bindings use the AST path.
+    for(i32 binding_index=0;binding_index<plan.external_names.len;binding_index+=1){
+        v.Place place=scope.find(plan.external_names[binding_index]);if(place==nil||!place.slot.alive){return result;}
+        v.Value value=place.slot.value;i32 binding_slot=plan.external_registers[binding_index];str expected=plan.types[binding_slot];
+        if(value==nil||value.expired||value.type!=expected&&!v.array_matches(value.type,expected)){return result;}
+        if(value.type=="i32"&&!value.small_valid){return result;}
+        m.cells[binding_slot]=place.slot;m.readonly[binding_slot]=place.constant||place.slot.constant;m.valid[binding_slot]=true;
+        if(array_type(expected)){m.arrays[binding_slot]=value;}
+    }
+    _epoch+=1;m.epoch=_epoch;
+    Result executed=execute_code(m,m.values,m.valid,m.readonly,m.checked,m.cells,m.arrays,plan.code);
+    if(executed.returned){
+        for(i32 result_index=0;result_index<executed.count;result_index+=1){
+            i32 slot=plan.returned[executed.offset+result_index];
+            executed.values.append(plan.types[slot]=="bool"?v.boolean(m.values[slot]!=0):v.small_number(m.values[slot]));
+        }
+    }
+    return executed;
+}
+

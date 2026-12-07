@@ -20,6 +20,7 @@ typedef struct {
     Prepare prepare;
     Invoke invoke;
     YVec libraries;
+    const char *configuration;
 } Native;
 typedef struct {
     ffi_cif cif;
@@ -110,9 +111,9 @@ static void unload(YLibrary library) {
 }
 static Native *native(Y *y, YLoc loc) {
     Native *n = y->native;
-    if (n)
+    if (n && n->ffi)
         return n;
-    n = y_alloc(y, sizeof(*n));
+    if (!n) n = y_alloc(y, sizeof(*n));
     y->native = n;
     const char *override = getenv("YY42_LIBFFI");
     if (override)
@@ -132,6 +133,9 @@ static Native *native(Y *y, YLoc loc) {
     if (!n->prepare || !n->invoke)
         y_fail(y, loc, "libffi runtime unavailable");
     return n;
+}
+void y_native_configuration(Y *y,const char *configuration) {
+    Native*n=y->native;if(!n){n=y_alloc(y,sizeof(*n));y->native=n;}n->configuration=configuration;
 }
 static ffi_type *ffi_scalar(Y *y, Native *n, const char *name, YLoc loc) {
     char key[64];
@@ -181,12 +185,15 @@ static YLibrary library(Y *y, Native *n, const char *name, YLoc loc) {
 #else
     const char *filename = !strcmp(key, "c") ? "libc.so.6" : key;
 #endif
-    char config[32768];
-    snprintf(config, sizeof(config), "%s/libraries.conf", y->stdlib);
-    FILE *f = fopen(config, "rb");
-    if (f) {
+    size_t config_size=strlen(y->stdlib)+sizeof("/libraries.conf");char*config=y_alloc(y,config_size);
+    snprintf(config, config_size, "%s/libraries.conf", y->stdlib);
+    FILE *f = y->native_program?NULL:y_open_file(y,(YText){config,strlen(config)},"rb");
+    const char *remaining=n->configuration;
+    if (f || remaining) {
         char line[32768];
-        while (fgets(line, sizeof(line), f)) {
+        for (;;) {
+            if(remaining){if(!*remaining)break;const char*end=strchr(remaining,'\n');size_t size=end?(size_t)(end-remaining):strlen(remaining);if(size>=sizeof(line))y_fail(y,loc,"native library mapping line too long");memcpy(line,remaining,size);line[size]=0;remaining=end?end+1:remaining+size;}
+            else if(!fgets(line,sizeof(line),f))break;
             if (line[0] == '#')
                 continue;
             char *equal = strchr(line, '=');
@@ -212,7 +219,7 @@ static YLibrary library(Y *y, Native *n, const char *name, YLoc loc) {
             } else
                 filename = y_string(y, equal, size);
         }
-        fclose(f);
+        if(f)fclose(f);
     }
     YLibrary lib = load(y, filename);
     if (!lib && filename == key) {

@@ -1,0 +1,4 @@
+// coding: utf-8
+// test: {"error":"array index out of bounds"}
+i32[1] values;
+while(true){values[4]=1/0;}

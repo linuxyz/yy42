@@ -25,8 +25,15 @@ FILE *y_open_file(Y *y, YText path, const char *mode) {
 char *y_absolute_file(Y *y, const char *path) {
 #ifdef _WIN32
     wchar_t wide[32768];
-    if (!GetFullPathNameW(y_wide(y, (YText){(char *)path, strlen(path)}), 32768, wide, NULL))
+    DWORD length=GetFullPathNameW(y_wide(y, (YText){(char *)path, strlen(path)}), 32768, wide, NULL);
+    if (!length || length>=32768)
         y_fail(y, (YLoc){path, 1, 1}, "cannot resolve path");
+    HANDLE file=CreateFileW(wide,0,FILE_SHARE_READ|FILE_SHARE_WRITE|FILE_SHARE_DELETE,NULL,OPEN_EXISTING,FILE_FLAG_BACKUP_SEMANTICS,NULL);
+    if(file!=INVALID_HANDLE_VALUE){wchar_t final[32768];DWORD n=GetFinalPathNameByHandleW(file,final,32768,FILE_NAME_NORMALIZED|VOLUME_NAME_DOS);CloseHandle(file);
+        if(n&&n<32768){
+            if(!wcsncmp(final,L"\\\\?\\UNC\\",8)){wchar_t*unc=y_alloc(y,((size_t)n+1)*sizeof(*unc));unc[0]='\\';unc[1]='\\';wcscpy(unc+2,final+8);return y_narrow(y,unc).data;}
+            return y_narrow(y,!wcsncmp(final,L"\\\\?\\",4)?final+4:final).data;
+        }}
     return y_narrow(y, wide).data;
 #else
     char *absolute = realpath(path, NULL);
@@ -79,5 +86,17 @@ void y_make_directory(Y *y, const char *path) {
 #else
     (void)y;
     mkdir(path, 0755);
+#endif
+}
+bool y_same_file(Y*y,const char*a,const char*b) {
+#ifdef _WIN32
+    HANDLE first=CreateFileW(y_wide(y,(YText){(char*)a,strlen(a)}),FILE_READ_ATTRIBUTES,FILE_SHARE_READ|FILE_SHARE_WRITE|FILE_SHARE_DELETE,NULL,OPEN_EXISTING,FILE_FLAG_BACKUP_SEMANTICS,NULL);
+    if(first==INVALID_HANDLE_VALUE)return false;
+    HANDLE second=CreateFileW(y_wide(y,(YText){(char*)b,strlen(b)}),FILE_READ_ATTRIBUTES,FILE_SHARE_READ|FILE_SHARE_WRITE|FILE_SHARE_DELETE,NULL,OPEN_EXISTING,FILE_FLAG_BACKUP_SEMANTICS,NULL);
+    if(second==INVALID_HANDLE_VALUE){CloseHandle(first);return false;}BY_HANDLE_FILE_INFORMATION x,z;
+    bool same=GetFileInformationByHandle(first,&x)&&GetFileInformationByHandle(second,&z)&&x.dwVolumeSerialNumber==z.dwVolumeSerialNumber&&x.nFileIndexHigh==z.nFileIndexHigh&&x.nFileIndexLow==z.nFileIndexLow;
+    CloseHandle(first);CloseHandle(second);return same;
+#else
+    (void)y;struct stat x,z;return !stat(a,&x)&&!stat(b,&z)&&x.st_dev==z.st_dev&&x.st_ino==z.st_ino;
 #endif
 }

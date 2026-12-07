@@ -1,0 +1,3 @@
+// coding: utf-8
+// test: {"phase": "compile", "error": "numeric operands required"}
+bool x;x+=true;

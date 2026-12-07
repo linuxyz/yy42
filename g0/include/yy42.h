@@ -15,6 +15,8 @@ typedef struct YCell YCell;
 typedef struct YFunction YFunction;
 typedef struct YAggregate YAggregate;
 typedef struct YBuiltin YBuiltin;
+typedef struct YScalarPlan YScalarPlan;
+typedef struct YFlow YFlow;
 typedef struct {
     const char *file;
     YEnv *scope;
@@ -78,7 +80,7 @@ typedef struct {
     YEnv *module;
 } YValue;
 struct YCell {
-    bool alive, readonly, temporary_argument;
+    bool alive, readonly, temporary_argument, scalar_dirty;
     YCell *alias;
     int64_t scalar;
     YValue value;
@@ -151,6 +153,9 @@ typedef enum {
     YN_CONTINUE
 } YNodeKind;
 struct YNode {
+    YValue (*native_value)(Y *, YNode *);
+    YCell *(*native_place)(Y *, YNode *);
+    YFlow (*native_statement)(Y *, YNode *);
     YNodeKind kind;
     YToken token;
     const char *name, *op, *path;
@@ -161,6 +166,7 @@ struct YNode {
     unsigned char fast_mode, fast_opcode, fast_statement;
     bool prepared, fixed_index;
     size_t fixed_offset;
+    YScalarPlan *scalar_plan;
     YFunction *function;
     YEnv *module;
     bool readonly, is_class, location, writable, fallback, copy_arg, readonly_path;
@@ -175,6 +181,7 @@ typedef struct {
     bool readonly;
     YNode *initial;
     YLoc loc;
+    int argument_field;
 } YParam;
 struct YFunction {
     const char *name, *library, *external_symbol;
@@ -205,12 +212,18 @@ struct YEnv {
     YVec bindings, params, owned;
     const char *file;
     YType *owner;
+    size_t scalar_capacity;
+    int64_t *scalar_values;
+    YCell **scalar_cells, **scalar_locations;
+    YBinding **scalar_bindings;
+    YAggregate **scalar_arrays;
+    YVec scalar_dirty;
 };
-typedef struct {
+struct YFlow {
     int flow;
     YVec values;
     YCell *position;
-} YFlow;
+};
 struct Y {
     Y1Context *runtime;
     void *native;
@@ -227,7 +240,10 @@ struct Y {
     int argc;
     char **argv;
     bool check, warnings, collecting, scalar_running;
+    bool native_program;
+    unsigned native_checks;
     uint64_t scalar_epoch;
+    void *scalar_context;
     int depth, loops;
     jmp_buf failure;
     YLoc error_loc;
@@ -268,6 +284,7 @@ YBinding *y_bind(Y *, YEnv *, const char *, YLoc);
 YType *y_infer(Y *, YNode *, YType *);
 void y_check(Y *, YNode *, YEnv *);
 void y_prepare(Y *, YNode *);
+void y_flush_scalar(Y *);
 YEnv *y_import(Y *, const char *, const char *, YLoc);
 YValue y_default(Y *, YType *);
 YValue y_copy(Y *, YValue);
@@ -277,6 +294,7 @@ YCell *y_locate(Y *, YNode *);
 YValue y_eval(Y *, YNode *);
 YFlow y_exec(Y *, YNode *);
 YValue y_call(Y *, YFunction *, YVec, YCell *, YLoc);
+bool y_function_exported(YFunction *);
 void y_append(Y *, YAggregate *, YValue);
 void y_write(Y *, YCell *, YValue, YLoc);
 void y_invalidate(YValue);

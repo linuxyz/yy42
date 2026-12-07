@@ -1,0 +1,3 @@
+// coding: utf-8
+// test: {"phase": "compile", "error": "bitwise not requires integer"}
+f64 x=~2.0;

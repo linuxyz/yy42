@@ -29,6 +29,7 @@ python tools/build.py --cc C:/Apps/w64devkit/bin/gcc.exe --build-dir build/g0-gc
 w64devkit 的 CMake 配置：
 
 ```powershell
+$env:PATH = 'C:\Apps\w64devkit\bin;' + $env:PATH
 cmake -S . -B build/cmake-w64devkit -G "MinGW Makefiles" -DCMAKE_C_COMPILER=C:/Apps/w64devkit/bin/gcc.exe -DCMAKE_MAKE_PROGRAM=C:/Apps/w64devkit/bin/mingw32-make.exe -DCMAKE_BUILD_TYPE=Release
 cmake --build build/cmake-w64devkit --parallel 2
 ctest --test-dir build/cmake-w64devkit --output-on-failure -j 2
@@ -94,6 +95,17 @@ Windows runner 使用 [setup-msys2](https://github.com/msys2/setup-msys2) 自动
 Actions 为每组保存独立的测试报告与构建产物，保留 14 天。产物包含解释器、公共运行库、标准模块及相关构建信息；Windows 还附带工具链中存在的 libffi、GCC 和线程运行 DLL。Linux 另外保存保留可执行权限的 tar.gz 包。Linux 产物在 Ubuntu 24.04 上构建，依赖目标系统兼容的 glibc 和 libffi。它们是 CI 构建产物，未执行发布步骤。
 
 每个构建目录保存自己的执行文件、运行库、标准模块、编译选项和 `generation.json`。`integer_driver`、`builtin_registry_test` 和 `y1_native_fixture` 是测试产物。构建使用 `-std=c11 -pedantic-errors`；`--debug` 开启调试信息。
+
+同时生成 `y1-g0c`、`liby1_native.a`、私有头文件和 `compiler.path`。编译器使用同目录 SDK，不链接前端到生成程序。用独立目录切换 GCC 和 Clang，可以保证运行库、头文件和工具链匹配。
+
+```powershell
+build/g0/y1-g0c.exe -O2 examples/algorithms/classic/quick_sort.y1 -o build/quick.exe
+build/quick.exe
+python tools/test_compiler_modes.py build/g0/y1-g0c.exe
+python tools/test_compiler.py build/g0/y1-g0c.exe --all --corners --modes 2 --jobs 3
+```
+
+仅生成 C 使用 `--emit-c`，保留编译中间文件使用 `--keep-c`，其余选项及 SDK 边界见 [C11 编译器](C11-COMPILER.md)。
 
 测试报告分别记录在运行所在工程的 `build/reports/`。不同工具链的回归与边界报告可使用测试脚本的 `--report` 参数指定独立文件。
 

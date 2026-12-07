@@ -1,0 +1,34 @@
+// coding: utf-8
+fn overlap(i32[] left,i32[] right){
+    i32 index;
+    while(index<3){left[index]+=1;right[2-index]+=left[index];index+=1;}
+}
+i32[3] shared=[1,2,3];overlap(shared,shared);assert(shared==[8,6,6]);
+i32[1] aliased=[1];
+for(i32 item:aliased){
+    i32 iteration;
+    while(iteration<3){item+=1;aliased[0]+=item;iteration+=1;}
+    assert(item==4&&aliased[0]==10);
+}
+assert(item==4);
+fn stats(i32 n)(i32,bool){while(true){return n+1,n>0;}}
+i32 next;bool positive;next,positive=stats(4);assert(next==5&&positive);
+fn recursive(i32 depth)i32{
+    i32 total;for(i32 i=0;i<4;i+=1){total+=i;}
+    if(depth>0){return total+recursive(depth-1);}return total;
+}
+assert(recursive(3)==24);
+class Counter{
+    i32 value;
+    fn sum(i32 count)i32{while(count>0){value+=count;count-=1;}return value;}
+};
+Counter counter=new();assert(counter.sum(4)==10&&counter.sum(2)==13);
+i32 outer;
+while(outer<2){
+    i32[2] local;i32 inner;
+    while(inner<2){local[inner]=inner;inner+=1;}
+    assert(local==[0,1]);outer+=1;
+}
+bool flag;i32 pass;
+while(pass<2){flag=(true||shared[99]==0)&&(false&&shared[99]==0?false:true);pass+=1;}
+assert(flag);out("ok\n");

@@ -1,0 +1,5 @@
+// coding: utf-8
+// test: {"phase":"runtime","error":"array index out of bounds","stdout":"before\n","warning":true}
+i32[*] shared=[1];
+fn shrink(i32[] view,i32[*] owner=shared){owner.pop();i32 value=view[0];}
+out("before\n");shrink(shared);

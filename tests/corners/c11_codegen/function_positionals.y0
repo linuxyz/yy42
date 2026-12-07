@@ -1,0 +1,16 @@
+// coding: utf-8
+// test: {"args": ["ARG", "extra"], "stdout": "ok\n"}
+str entry=$0;
+fn defaults(str name=$0,str first=$1,i32 count=$#){
+    assert(name==entry && first=="ARG" && count==2);
+    assert($0=="defaults" && $#==3);
+}
+fn caller(i32 value){assert($0=="caller" && $#==1);defaults();}
+fn named(i32 a,i32 b=2)i32{
+    assert($0=="named" && $#==2 && $1==7 && $2==2);
+    a+=1;assert($1==8);return a+b;
+}
+caller(99);
+assert(named(7)==10);
+fn(i32,i32)i32 alias=named;assert(alias(7,2)==10);
+out("ok\n");

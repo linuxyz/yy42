@@ -1,0 +1,56 @@
+// coding: utf-8
+import ../src/runtime as rt;
+import ../src/value as v;
+import ../src/scalar;
+rt.Engine engine=rt.create();
+rt.run(engine,R"test(
+i32[4] a; i32 total;
+for(i32 i=0;i<20;i+=1){
+    if(i==2){continue;}
+    i32 local=i;
+    a[i%4]=local;
+    total+=a[i%4];
+    if(i==9){break;}
+}
+assert(total==43);
+fn sum(i32 count)i32{
+    i32 answer;
+    while(count>0){answer+=count;count-=1;if(count==2){return answer;}}
+    return answer;
+}
+assert(sum(5)==12 && sum(4)==7);
+bool flag; i32 n;
+while(n<3){
+    flag=(true||a[99]==0)&&(false&&a[99]==0?false:true);
+    n+=1;
+}
+assert(flag);
+const i32 literal=7;
+i32 changed=literal;
+while(changed<10){changed+=1;}
+assert(literal==7 && changed==10 && 7==7);
+// The foreach scalar is a value copy, independent of the collection element.
+i32[1] aliased=[1];
+for(i32 item:aliased){
+    i32 iteration;
+    while(iteration<3){item+=1;aliased[0]+=item;iteration+=1;}
+    assert(item==4&&aliased[0]==10);
+}
+assert(item==4);
+// A call forces AST fallback; nested call-free loops remain eligible.
+fn twice(i32 number)i32{return number*2;}
+i32 calls;
+while(calls<3){i32 k;while(k<2){k+=1;}calls=twice(calls)+1;}
+assert(calls==3);
+class Counter{
+    i32 value;
+    fn sum(i32 n)i32{while(n>0){value+=n;n-=1;}return value;}
+};
+Counter counter=new();assert(counter.sum(4)==10 && counter.sum(2)==13);
+)test");
+assert(engine.scalar_plans.len>=5);
+assert(v.read(engine.globals.find("total")).small_integer==43);
+scalar.Result repeated=scalar.run(engine.scalar_plans[0],engine.globals);
+assert(repeated.used&&!repeated.returned);
+assert(v.read(engine.globals.find("total")).small_integer==86);
+out("ok\n");

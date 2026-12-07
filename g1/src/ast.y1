@@ -21,4 +21,5 @@ class Node {
     str[*] returns;
     i32 module_id;
     i32 literal_id = -1;
+    i32 scalar_plan = -1;
 };
