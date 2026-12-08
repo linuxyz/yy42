@@ -1,0 +1,10 @@
+// coding: utf-8
+// test: {"phase": "run"}
+const bool forever=true;
+fn value()i32{while(forever){return 7;}}
+fn nested()i32{for(;;){while(true){break;}return 3;}}
+fn floating()i32{while(1.5<2.5){return 9;}}
+fn converted()i32{while(i32(1)==1){return 4;}}
+fn exits()i32{while(true){break;}return 6;}
+assert(value()==7&&nested()==3&&floating()==9&&converted()==4&&exits()==6);
+out("ok\n");

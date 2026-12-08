@@ -1,0 +1,189 @@
+{
+  "benchmark": "spectral-norm",
+  "reference": "https://benchmarksgame-team.pages.debian.net/benchmarksgame/program/spectralnorm-python3-6.html",
+  "host": "c48vkwuuasc1b",
+  "platform": "Linux-5.14.0-611.30.1.el9_7.x86_64-x86_64-with-glibc2.34",
+  "cpu": "Intel(R) Xeon(R) Gold 6148 CPU @ 2.40GHz",
+  "affinity_cpu": 0,
+  "versions": {
+    "g0": "y1-g0 0.3.0 (C11 Y0/Y1 interpreter)",
+    "python": "Python 3.9.25",
+    "node": "v26.14.0"
+  },
+  "executable_sha256": {
+    "g0": "58aafeee10c1c12f2e14ee7048e545f96275de1b95759d1341172cfb21b360ab",
+    "python": "6106efc7647df5e28ca0288127682544fb0c141ea5b5ccdbcf64f54524dffb77",
+    "node": "60d8c15fd5297c82b93afb606a1031a05abff9d2b7d00dc7db1a280198a774bb"
+  },
+  "source_sha256": {
+    "g0": "fe5a95083f0bd0568d5ffc9cbb649be7ea77c16e4f15bbbce214d73fab250c22",
+    "python": "8fc404fec13a3c15c8cc0af35dc3ae9c74acd7edeecb81b0cd625957f5bd209d",
+    "node": "bd7ece987bf73109ffa446fc90b940e12394660633aece14d0e2f22aa09bf427"
+  },
+  "runner_sha256": "fb89def27199915e8bba0f69f8454104d30bae41cdc83517140ca8baf842d961",
+  "measurement_helper_sha256": "860d6247262124509cfbaeebb6a42b9f0623897a2da515c485dd0ced5512606a",
+  "g0_build": {
+    "compiler": "/usr/bin/gcc",
+    "compiler_version": "gcc (GCC) 11.5.0 20240719 (Red Hat 11.5.0-11)",
+    "flags": [
+      "-std=c11",
+      "-O2",
+      "-pedantic-errors",
+      "-Wall",
+      "-Wextra",
+      "-Wno-parentheses",
+      "-Wno-misleading-indentation",
+      "-D_GNU_SOURCE",
+      "-D_FILE_OFFSET_BITS=64",
+      "-fPIC",
+      "-pthread",
+      "-I/data/codex/yy42/build/spectralnorm-20261207/current-source/sdk/source/g0/include",
+      "-I/data/codex/yy42/build/spectralnorm-20261207/current-source/third_party/libffi"
+    ],
+    "platform": "linux",
+    "runtime_linkage": "static",
+    "source_archive_sha256": "76b2cc3ea70e0c2de6f252b35a3b051714cdf000e6920303e5dbdf267cddd43e"
+  },
+  "warmups": 0,
+  "repeats": 1,
+  "timeout_seconds": 60.0,
+  "g0_address_space_limit_mib": 2048,
+  "methodology": "Serial Python3 #6 kernel; 10 power iterations, 40 dense matrix-vector products. Y1 interpreted by g0; Python -OO; Node normal JIT, Float64Array. Fresh process per sample, one pinned CPU, rotating execution order; wall includes startup, CPU/RSS via wait4; warmup samples excluded. Host other workloads not isolated. Python list-comprehension temporaries are replaced by scalar accumulation in Y1/JS; floating accumulation order retained.",
+  "correctness": [
+    {
+      "command": [
+        "/usr/bin/python3.9",
+        "-OO",
+        "/data/codex/yy42/build/spectralnorm-20261207/examples/benchmarks/spectral-norm.py",
+        "1"
+      ],
+      "exit": 0,
+      "timeout": false,
+      "wall_seconds": 0.025161294965073466,
+      "cpu_seconds": 0.020538,
+      "peak_rss_kib": 9612,
+      "stdout": "1.000000000\n",
+      "stderr": "",
+      "n": 1,
+      "implementation": "python",
+      "phase": "reference",
+      "correct": true
+    },
+    {
+      "command": [
+        "/data/codex/yy42/build/spectralnorm-20261207/current-source/sdk/y1-g0",
+        "/data/codex/yy42/build/spectralnorm-20261207/examples/benchmarks/spectral-norm.y1",
+        "1"
+      ],
+      "exit": 0,
+      "timeout": false,
+      "wall_seconds": 0.011419426882639527,
+      "cpu_seconds": 0.007876,
+      "peak_rss_kib": 9636,
+      "stdout": "1.000000000\n",
+      "stderr": "",
+      "n": 1,
+      "implementation": "g0",
+      "phase": "cross-check",
+      "correct": true
+    },
+    {
+      "command": [
+        "/data/codex/yy42/build/fannkuch/node",
+        "/data/codex/yy42/build/spectralnorm-20261207/examples/benchmarks/spectral-norm.js",
+        "1"
+      ],
+      "exit": 0,
+      "timeout": false,
+      "wall_seconds": 0.050216108094900846,
+      "cpu_seconds": 0.046669999999999996,
+      "peak_rss_kib": 49248,
+      "stdout": "1.000000000\n",
+      "stderr": "",
+      "n": 1,
+      "implementation": "node",
+      "phase": "cross-check",
+      "correct": true
+    },
+    {
+      "command": [
+        "/usr/bin/python3.9",
+        "-OO",
+        "/data/codex/yy42/build/spectralnorm-20261207/examples/benchmarks/spectral-norm.py",
+        "200"
+      ],
+      "exit": 0,
+      "timeout": false,
+      "wall_seconds": 0.5418104561977088,
+      "cpu_seconds": 0.526306,
+      "peak_rss_kib": 9660,
+      "stdout": "1.274223601\n",
+      "stderr": "",
+      "n": 200,
+      "implementation": "python",
+      "phase": "reference",
+      "correct": true
+    }
+  ],
+  "measurements": [
+    {
+      "command": [
+        "/data/codex/yy42/build/spectralnorm-20261207/current-source/sdk/y1-g0",
+        "/data/codex/yy42/build/spectralnorm-20261207/examples/benchmarks/spectral-norm.y1",
+        "200"
+      ],
+      "exit": 1,
+      "timeout": false,
+      "wall_seconds": 3.6449356339871883,
+      "cpu_seconds": 3.585079,
+      "peak_rss_kib": 2093056,
+      "stdout": "",
+      "stderr": "/data/codex/yy42/build/spectralnorm-20261207/examples/benchmarks/spectral-norm.y1:1:1: error: out of memory\n",
+      "n": 200,
+      "implementation": "g0",
+      "iteration": 0,
+      "warmup": false,
+      "correct": false
+    },
+    {
+      "command": [
+        "/usr/bin/python3.9",
+        "-OO",
+        "/data/codex/yy42/build/spectralnorm-20261207/examples/benchmarks/spectral-norm.py",
+        "200"
+      ],
+      "exit": 0,
+      "timeout": false,
+      "wall_seconds": 0.5238852959591895,
+      "cpu_seconds": 0.51345,
+      "peak_rss_kib": 9660,
+      "stdout": "1.274223601\n",
+      "stderr": "",
+      "n": 200,
+      "implementation": "python",
+      "iteration": 0,
+      "warmup": false,
+      "correct": true
+    },
+    {
+      "command": [
+        "/data/codex/yy42/build/fannkuch/node",
+        "/data/codex/yy42/build/spectralnorm-20261207/examples/benchmarks/spectral-norm.js",
+        "200"
+      ],
+      "exit": 0,
+      "timeout": false,
+      "wall_seconds": 0.067984065040946,
+      "cpu_seconds": 0.06534999999999999,
+      "peak_rss_kib": 56408,
+      "stdout": "1.274223601\n",
+      "stderr": "",
+      "n": 200,
+      "implementation": "node",
+      "iteration": 0,
+      "warmup": false,
+      "correct": true
+    }
+  ],
+  "summary": []
+}

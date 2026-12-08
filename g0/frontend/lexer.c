@@ -1,4 +1,5 @@
 #include "yy42.h"
+#include "analysis.h"
 #include <string.h>
 #include <stdlib.h>
 #include <math.h>
@@ -48,10 +49,11 @@ static uint32_t closing(uint32_t c) {
         return 0x2019;
     return 0;
 }
-static void token(Y *y, YTokenKind kind, YText text, YLoc loc) {
+static void token(Y *y, YTokenKind kind, YText text, YLoc loc, int line, int column) {
     YToken *t = y_alloc(y, sizeof(*t));
     *t = (YToken){kind, text, loc};
     y_push(y, &y->tokens, t);
+    if (y->analysis) y_analysis_token(y, loc, line, column);
 }
 static bool ascii_digit(char c, bool hex, bool bin) {
     return (c >= '0' && c <= (bin ? '1' : '9')) ||
@@ -178,6 +180,7 @@ void y_lex(Y *y, YText input, const char *file) {
     }
     count = z;
     u[count] = 0;
+    if (y->analysis) y_analysis_lines(y, file, u, count);
     size_t p = 0;
     int line = 1, column = 1;
     bool only_space = true;
@@ -199,7 +202,7 @@ void y_lex(Y *y, YText input, const char *file) {
             ++line;
             column = 1;
             only_space = true;
-            token(y, YT_NEWLINE, (YText){"\n", 1}, loc);
+            token(y, YT_NEWLINE, (YText){"\n", 1}, loc, line, column);
             continue;
         }
         if (c == '/' && p + 1 < count && u[p + 1] == '/' || c == '#' && only_space) {
@@ -337,7 +340,7 @@ void y_lex(Y *y, YText input, const char *file) {
                 y_fail(y, loc, "unterminated literal");
             if (character && n > 1)
                 y_fail(y, loc, "character requires one scalar");
-            token(y, character ? YT_CHARACTER : YT_STRING, y_utf8(y, out, n), loc);
+            token(y, character ? YT_CHARACTER : YT_STRING, y_utf8(y, out, n), loc, line, column);
             continue;
         }
         if (letter(c)) {
@@ -349,7 +352,7 @@ void y_lex(Y *y, YText input, const char *file) {
             YText name = y_utf8(y, u + a, p - a);
             if (name.size > 256)
                 y_fail(y, loc, "identifier exceeds 256 bytes");
-            token(y, YT_WORD, name, loc);
+            token(y, YT_WORD, name, loc, line, column);
             continue;
         }
         if (c >= '0' && c <= '9') {
@@ -366,7 +369,7 @@ void y_lex(Y *y, YText input, const char *file) {
                 ++p;
                 ++column;
             }
-            token(y, YT_NUMBER, y_utf8(y, u + a, p - a), loc);
+            token(y, YT_NUMBER, y_utf8(y, u + a, p - a), loc, line, column);
             continue;
         }
         if (c == '$') {
@@ -382,7 +385,7 @@ void y_lex(Y *y, YText input, const char *file) {
                 }
             if (p == a + 1)
                 y_fail(y, loc, "invalid parameter token");
-            token(y, YT_WORD, y_utf8(y, u + a, p - a), loc);
+            token(y, YT_WORD, y_utf8(y, u + a, p - a), loc, line, column);
             continue;
         }
         char op[4] = {0};
@@ -401,9 +404,9 @@ void y_lex(Y *y, YText input, const char *file) {
         if ((op[0] == '+' && op[1] == '+') || (op[0] == '-' && (op[1] == '-' || op[1] == '>')))
             y_fail(y, loc, "unsupported operator");
         op[n] = 0;
-        token(y, YT_SYMBOL, (YText){y_string(y, op, n), n}, loc);
+        token(y, YT_SYMBOL, (YText){y_string(y, op, n), n}, loc, line, column + (int)n);
         p += n;
         column += (int)n;
     }
-    token(y, YT_END, (YText){"<eof>", 5}, (YLoc){file, line, column});
+    token(y, YT_END, (YText){"<eof>", 5}, (YLoc){file, line, column}, line, column);
 }

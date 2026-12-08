@@ -1,0 +1,18 @@
+// test: {"stdout":"ok\n"}
+i64 low = -9223372036854775807i64 - 1i64;
+i64 high = 9223372036854775807i64;
+u64 all = 18446744073709551615u64;
+assert(low + high == -1i64);
+assert(low % -1i64 == 0i64);
+assert(low >> 63i64 == -1i64);
+assert((-5i64) / 2i64 == -2i64);
+assert((-5i64) % 2i64 == -1i64);
+assert(all / 3u64 == 6148914691236517205u64);
+assert(all >> 63u64 == 1u64);
+assert((1u64 << 63u64) == 9223372036854775808u64);
+assert((all ^ 9223372036854775808u64) == 9223372036854775807u64);
+assert((high & -1i64) == high);
+fn add(i64 x, i64 y) i64 { return x + y; }
+fn twice(i64 x) i64 { return add(x, x); }
+assert(twice(4000000000i64) == 8000000000i64);
+out("ok\n");

@@ -1,64 +1,29 @@
-# g1 数值执行
+# 性能验证
 
-g1 由 Y1 编写，目前通过固定的 g0 宿主引导执行。以下实验比较两份 g1 源码，两个版本使用完全相同的 g0 执行文件，测量结果包含 g0 装载 g1、g1 解析目标程序及执行程序的时间。
+性能验证使用 [基准程序](../examples/benchmarks/README.md) 中对应的 Y1、Python3、JavaScript 算法。比较入口包括 g0 解释执行、g0 C11 native 的三个优化档位、g1 QBE native、Python3 和 Node.js。QBE 本身及 g1 CLI 不提供 `-O0/-O1/-O2`，因此 g1 按固定优化流程单列。
 
-2026-12-07 本机 Windows 测量。每个程序先预热一次，再交替次序运行两份 g1，各测量 3 次；每次启动独立进程，取墙钟时间中位数。正式测量期间没有同时运行完整测试集。
+## 运行方法
 
-| 程序 | 参数 | 基线 g1 | 当前 g1 | 加速比 |
-| --- | --- | ---: | ---: | ---: |
-| 整数累加 | 200 次循环 | 1.1812 s | 0.5704 s | 2.07× |
-| 数组写入和读取后累加 | 200 次循环、16 元素定长数组 | 1.6474 s | 0.5444 s | 3.03× |
-| fannkuch-redux，Node #5 串行内核 | n=5 | 28.5283 s | 3.9386 s | 7.24× |
+在 Linux 构建 g0、g1、QBE 后，从仓库根目录执行：
 
-全部运行检查输出、退出状态及标准错误。fannkuch 的两份 g1 执行同一文件，结果均为校验和 11、最大翻转次数 7。它的算法和来源见 [基准说明](../examples/benchmarks/README.md)。该表比较的是 g1 代际，不能据此推导 g1 与直接运行 g0、Python 或 Node 的相对速度。
-
-[原始报告](benchmarks/windows-scalar-20261207.json)记录每次测量、宿主哈希、两份 g1 全部源码的哈希、目标程序内容及哈希。基线保存在独立目录 `build/generations/g1-before-scalar-ir-20261206/`，其宿主与源码可以继续交叉验证。
-
-## 执行结构
-
-1. 解析完整源文件或 REPL 单元；统一解析并保存字面量。
-2. 根据声明及形参类型，将符合条件的无调用数值循环降为寄存器指令。函数与方法在注册定义时准备其循环计划。
-3. 执行计划前核对当前绑定；无法满足假设时转入 AST 执行。
-4. 临时 `i32`／`bool` 保存在机器整数寄存器数组中，循环内部不为每个数值表达式创建 `Value`。
-5. 外部标量与数组访问直接使用存储槽；第一次写入建立独立的标量载荷，之后复用。每次外部读取仍观察当前槽，因此重叠视图不会读取旧值。
-
-数组来源在第一次实际使用时检查，不能提前改变未执行分支的报错行为。数值区域中没有调用或数组改长，因此可复用来源检查结果。溢出、下标范围、负下标、只读权限、短路和赋值左侧先求值继续生效。宽整数、浮点、多维数组、普通调用和位置返回函数保留 AST 路径；外层不适用时仍可为适用的内层循环准备计划。
-
-## 复现
-
-仓库根目录执行；基线快照必须在修改源码前创建，已有快照不覆盖：
-
-```powershell
-python tools/build_g1.py
-python tools/generations.py my-g1-baseline --directory build/g1
-# 修改并重新生成 build/g1 后比较。
-python tools/build_g1.py
-python tools/bench_g1.py --before build/generations/my-g1-baseline/main.y1 --fannkuch --repeats 3
+```sh
+python3 tools/bench_g1_native.py --node /path/to/node --g0-modes 0 1 2 --repeats 5 --report build/reports/benchmarksgame-linux.json
 ```
 
-已保留本次基线时，可以直接使用：
+脚本使用同一组原始输入，先检查结果，再测量独立进程；固定同一可用 CPU，执行预热并轮换运行顺序。耗时包含进程启动，不包含 native 编译。g0 native 分别使用 `-O0`、`-O1`、`-O2`，g1 native 使用 QBE 固定优化流程；四种 native 配置均保留 Y1 检查，Python 使用 `-OO`，Node 保留默认 JIT。浮点输出按脚本规定的容差校验；报告包含命令、版本、输入、输出、哈希和每次耗时。
 
-```powershell
-python tools/bench_g1.py --before build/generations/g1-before-scalar-ir-20261206/main.y1 --fannkuch --repeats 3
+解释器交叉测试使用：
+
+```sh
+python3 tools/test_g1.py --all
+python3 tools/test_g1_scalar_state.py
+python3 tools/test_g1_benchmarks.py
 ```
 
-`--host` 指定用于两份 g1 的同一个 g0；`--iterations` 调整两个循环程序的次数，`--warmups`、`--repeats`、`--timeout` 和 `--report` 控制采样与报告。引导阶段仍有装载成本和双层解释开销，较大输入应先确认内存和执行时间。
+## 解释结果
 
-## g0 与 g1 直接对比
+解释器、native 代码及宿主运行时的成本应分别测量。g1 解释器由 g0 执行，计时同时包含 g1 执行器和引导宿主的成本；g1 native 执行 QBE 生成的机器码并链接类型化公共运行库。
 
-同一台 Windows 机器、同一 g0 执行文件、同一目标程序。g0 直接执行目标；g1 由该 g0 执行。每组预热一次，交替运行各 5 次，取包含启动的墙钟时间中位数，全部输出检查通过。
+比较时记录工具链、构建选项、CPU、系统、运行时版本及负载条件。使用同一算法、输入与输出要求，报告中位数和离散程度，并将启动成本与长期循环吞吐区分说明。检查关闭或快速浮点模式的结果应单独标明语义条件。单个算法的结果仅适用于该工作负载。
 
-| 程序 | g0 | g1 | g1 / g0 耗时 |
-| --- | ---: | ---: | ---: |
-| 启动后输出 `ok` | 0.1606 s | 0.5278 s | 3.29× |
-| 整数循环，1,000 次 | 0.1659 s | 0.6800 s | 4.10× |
-| 数组读写循环，1,000 次 | 0.1536 s | 0.8380 s | 5.45× |
-| fannkuch 优化串行内核，n=5 | 0.1943 s | 4.4798 s | 23.05× |
-
-前两种循环较短，g0 的测量主要反映装载及启动开销；表中没有用相减方法估算内核耗时。不同测试间的微小时间差属于采样波动。当前 g1 的每条执行指令仍需要 g0 解释相应的 Y1 实现代码，因此这衡量的是 C11 g0 与引导状态 g1 的整体执行差距；要比较两种语言实现的原生解释器，需要先将 g1 编译为原生程序。
-
-[原始报告](benchmarks/windows-g0-vs-g1-20261207.json)包含源码、执行文件哈希和逐次数据。复现命令：
-
-```powershell
-python tools/bench_g1.py --direct-g0 --iterations 1000 --fannkuch --repeats 5 --report build/reports/g0-vs-g1.json
-```
+具体测量与原始记录保存在 [参考资料](../docs/reference/README.md)，其结论限定于报告中记录的源码、工具链与运行环境。

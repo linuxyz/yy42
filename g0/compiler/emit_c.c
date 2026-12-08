@@ -4,11 +4,12 @@
 #include <stdarg.h>
 #include "templates.inc"
 
-enum { CN,CT,CE,CB,CF,CP,CM,CV,CQ };
+enum { CN,CT,CE,CB,CF,CP,CM,CQ };
 typedef struct {void *pointer;int kind;unsigned roles;size_t unit;} Object;
 typedef struct {Y*y;Object *objects;size_t size,capacity;size_t *map,map_capacity;FILE*out;const YCOptions*options;YCOutput *output;} Graph;
-static bool native_plan(YNode*n,const YCOptions*options){
-    YScalarPlan*p=n->scalar_plan;if(options->optimization<2||!p||p->failed||p->registers>2048||p->count>12000)return false;
+/* Typed lowering is available at every C optimization level. */
+static bool native_plan(YNode*n){
+    YScalarPlan*p=n->scalar_plan;if(!p||p->failed||p->registers>2048||p->count>12000)return false;
     for(size_t i=0;i<p->count;++i)if(p->code[i].op==IR_LOCATE_SLOW)return false;
     return true;
 }
@@ -17,13 +18,12 @@ static bool builtin_scope(Graph*g,YEnv*env){
     for(size_t i=0;i<g->y->modules.size;++i){YModule*m=g->y->modules.data[i];if(m->scope==env&&!m->tree&&m->executed)return true;}
     return false;
 }
-static const char *ctypes[]={"YNode","YType","YEnv","YBinding","YFunction","YParam","YModule","YValue","YScalarPlan"};
+static const char *ctypes[]={"YNode","YType","YEnv","YBinding","YFunction","YParam","YModule","YScalarPlan"};
 static void print(Graph*g,const char*f,...){va_list a;va_start(a,f);vfprintf(g->out,f,a);va_end(a);}
 static size_t hash(void*p){return ((uintptr_t)p>>4)*UINT64_C(11400714819323198485);}
 static size_t lookup(Graph*g,void*p){if(!p)return SIZE_MAX;size_t at=hash(p)&(g->map_capacity-1);while(g->map[at]){size_t i=g->map[at]-1;if(g->objects[i].pointer==p)return i;at=(at+1)&(g->map_capacity-1);}return SIZE_MAX;}
 static size_t object(Graph*,void*,int);
 static void vector(Graph*g,YVec v,int kind){for(size_t i=0;i<v.size;++i)object(g,v.data[i],kind);}
-static void value_refs(Graph*g,YValue*v){object(g,v->type,CT);object(g,v->function,CF);object(g,v->module,CE);if(v->aggregate||v->receiver)y_fail(g->y,(YLoc){0},"code generation requires an unevaluated module");}
 static size_t object(Graph*g,void*p,int kind){
     if(!p)return SIZE_MAX;size_t old=lookup(g,p);if(old!=SIZE_MAX)return old;
     if((g->size+1)*2>=g->map_capacity){
@@ -35,23 +35,41 @@ static size_t object(Graph*g,void*p,int kind){
     switch(kind){
     case CN:{YNode*n=p;object(g,n->a,CN);object(g,n->b,CN);object(g,n->c,CN);object(g,n->first,CN);object(g,n->second,CN);object(g,n->third,CN);
         vector(g,n->body,CN);vector(g,n->left,CN);vector(g,n->right,CN);vector(g,n->arms,CN);
-        if(n->kind==YN_BLOCK||n->kind==YN_INDEX)vector(g,n->labels,CN);
-        object(g,n->type,CT);object(g,n->syntax,CT);object(g,n->function,CF);object(g,n->module,CE);object(g,n->binding,CB);
+        if(n->kind==YN_INDEX)vector(g,n->labels,CN);
+        object(g,n->type,CT);if(n->kind!=YN_SIZEOF)object(g,n->syntax,CT);object(g,n->function,CF);object(g,n->module,CE);object(g,n->binding,CB);
         if(n->kind==YN_LITERAL&&!n->literal_value){YValue literal=y_eval(g->y,n);n->literal_value=y_alloc(g->y,sizeof(*n->literal_value));*n->literal_value=literal;}
-        object(g,n->literal_value,CV);if(native_plan(n,g->options))object(g,n->scalar_plan,CQ);break;}
-    case CT:{YType*t=p;object(g,t->element,CT);vector(g,t->params,CT);vector(g,t->results,CT);vector(g,t->fields,CP);vector(g,t->methods,CF);object(g,t->scope,CE);object(g,t->destructor,CF);vector(g,t->dimensions,CN);break;}
+        if(native_plan(n))object(g,n->scalar_plan,CQ);break;}
+    case CT:{YType*t=p;object(g,t->element,CT);vector(g,t->params,CT);vector(g,t->results,CT);vector(g,t->fields,CP);vector(g,t->methods,CF);object(g,t->scope,CE);object(g,t->destructor,CF);break;}
     case CE:{YEnv*e=p;object(g,e->parent,CE);object(g,e->owner,CT);if(!builtin_scope(g,e))vector(g,e->bindings,CB);break;}
-    case CB:{YBinding*b=p;object(g,b->type,CT);value_refs(g,&b->value);vector(g,b->functions,CF);object(g,b->initial,CN);object(g,b->scope,CE);break;}
+    case CB:{YBinding*b=p;object(g,b->type,CT);vector(g,b->functions,CF);object(g,b->scope,CE);break;}
     case CF:{YFunction*f=p;vector(g,f->params,CP);vector(g,f->results,CT);object(g,f->body,CN);object(g,f->scope,CE);object(g,f->type,CT);object(g,f->owner,CT);break;}
     case CP:{YParam*a=p;object(g,a->type,CT);object(g,a->initial,CN);break;}
     case CM:{YModule*m=p;object(g,m->scope,CE);object(g,m->tree,CN);break;}
-    case CV:value_refs(g,p);break;
     case CQ:{YScalarPlan*plan=p;vector(g,plan->symbols,CB);for(size_t i=0;i<plan->count;++i)object(g,plan->code[i].site,CN);break;}
     }
     return id;
 }
 static void string(Graph*g,const char*s,size_t n){if(!s){print(g,"NULL");return;}print(g,"\"");for(size_t i=0;i<n;++i){unsigned char c=(unsigned char)s[i];if(c>=32&&c<127&&c!='"'&&c!='\\'&&c!='?')fputc(c,g->out);else print(g,"\\%03o",c);}print(g,"\"");}
 static void text(Graph*g,const char*s){string(g,s,s?strlen(s):0);}
+static void source_line(Graph *g, YLoc loc) {
+    if (!loc.file || loc.line < 1) return;
+    /* A #line filename is an unevaluated string in Clang. Use simple
+       escapes and preserve UTF-8 instead of emitting octal escapes. */
+    print(g,"#line %d \"",loc.line);
+    for(const unsigned char *p=(const unsigned char*)loc.file;*p;++p){
+        unsigned char ch=*p;
+#ifdef _WIN32
+        if(ch=='\\')ch='/';
+#endif
+        if(ch=='\n')fputs("\\n",g->out);
+        else if(ch=='\r')fputs("\\r",g->out);
+        else {
+            if(ch=='\\'||ch=='"'||ch=='?')fputc('\\',g->out);
+            fputc(ch,g->out);
+        }
+    }
+    print(g,"\"\n");
+}
 static void reference(Graph*g,void*p,int kind){if(!p)print(g,"NULL");else {size_t id=lookup(g,p);if(id==SIZE_MAX)y_fail(g->y,(YLoc){0},"missing C metadata reference");print(g,"((%s*)o[%zu])",ctypes[kind],id);}}
 static void field(Graph*g,const char*prefix,const char*name,void*p,int kind){if(!p)return;print(g,"%s%s=",prefix,name);reference(g,p,kind);print(g,";\n");}
 static void strfield(Graph*g,const char*prefix,const char*name,const char*p){if(!p)return;print(g,"%s%s=",prefix,name);text(g,p);print(g,";\n");}
@@ -76,12 +94,12 @@ static void emit_object(Graph*g,size_t id){
 #define V(name,kind) vecfield(g,p,#name,x->name,kind)
     switch(o.kind){
     case CN:{YNode*x=o.pointer;I(kind);I(token.kind);print(g,"%stoken.text.data=(char*)",p);string(g,x->token.text.data,x->token.text.size);print(g,";\n");I(token.text.size);snprintf(q,sizeof(q),"%stoken.loc.",p);location(g,q,x->token.loc);
-        S(name);S(op);S(path);R(a,CN);R(b,CN);R(c,CN);R(first,CN);R(second,CN);R(third,CN);V(body,CN);V(left,CN);V(right,CN);V(arms,CN);
-        vecfield(g,p,"labels",x->labels,x->kind==YN_BLOCK||x->kind==YN_INDEX?CN:-1);
-        R(type,CT);R(syntax,CT);R(literal_value,CV);R(function,CF);R(module,CE);R(binding,CB);
+        S(name);S(op);S(path);R(a,CN);R(b,CN);R(c,CN);R(first,CN);R(second,CN);R(third,CN);V(body,CN);V(left,CN);V(right,CN);
+        if(x->kind!=YN_BLOCK)vecfield(g,p,"labels",x->labels,x->kind==YN_INDEX?CN:-1);
+        R(type,CT);if(x->kind!=YN_SIZEOF){R(syntax,CT);}R(function,CF);R(module,CE);R(binding,CB);
         I(readonly);I(is_class);I(location);I(writable);I(fallback);I(copy_arg);I(readonly_path);I(field);I(rhs_field);
         I(fixed_index);I(fixed_offset);
-        if(native_plan(x,g->options))field(g,p,"scalar_plan",x->scalar_plan,CQ);
+        if(native_plan(x))field(g,p,"scalar_plan",x->scalar_plan,CQ);
         if(x->argument_fields){print(g,"%sargument_fields=y_alloc(y,%zu*sizeof(int));\n",p,x->body.size);for(size_t i=0;i<x->body.size;++i)print(g,"%sargument_fields[%zu]=%d;\n",p,i,x->argument_fields[i]);}
         if(o.roles&1)print(g,"%snative_value=cv_%zu;\n",p,id);
         if(o.roles&4)print(g,"%snative_statement=cs_%zu;\n",p,id);
@@ -90,15 +108,14 @@ static void emit_object(Graph*g,size_t id){
     case CT:{YType*x=o.pointer;I(kind);S(name);I(bits);I(sign);R(element,CT);I(rank);
         if(x->shape){print(g,"%sshape=y_alloc(y,%zu*sizeof(int64_t));\n",p,x->rank);for(size_t i=0;i<x->rank;++i)print(g,"%sshape[%zu]=%" PRId64 ";\n",p,i,x->shape[i]);}
         if(x->strides){print(g,"%sstrides=y_alloc(y,%zu*sizeof(size_t));\n",p,x->rank);for(size_t i=0;i<x->rank;++i)print(g,"%sstrides[%zu]=%zu;\n",p,i,x->strides[i]);}
-        V(params,CT);V(results,CT);V(fields,CP);V(methods,CF);R(scope,CE);R(destructor,CF);V(dimensions,CN);
+        V(params,CT);V(results,CT);V(fields,CP);V(methods,CF);R(scope,CE);R(destructor,CF);
         if(x->readonly){print(g,"%sreadonly=y_alloc(y,%zu*sizeof(bool));\n",p,x->params.size);for(size_t i=0;i<x->params.size;++i)print(g,"%sreadonly[%zu]=%d;\n",p,i,x->readonly[i]);}break;}
     case CE:{YEnv*x=o.pointer;R(parent,CE);R(owner,CT);S(file);if(!builtin_scope(g,x))V(bindings,CB);break;}
-    case CB:{YBinding*x=o.pointer;S(name);R(type,CT);snprintf(q,sizeof(q),"%svalue.",p);emit_value(g,q,&x->value);V(functions,CF);R(initial,CN);R(scope,CE);I(slot_index);I(readonly);I(is_type);I(initialized);I(borrowed);break;}
+    case CB:{YBinding*x=o.pointer;S(name);R(type,CT);V(functions,CF);R(scope,CE);I(slot_index);I(readonly);I(is_type);I(initialized);I(borrowed);break;}
     case CF:{YFunction*x=o.pointer;S(name);S(library);S(external_symbol);V(params,CP);V(results,CT);R(body,CN);R(scope,CE);R(type,CT);R(owner,CT);I(external);I(mutates_shape);I(returns_position);I(result_readonly);snprintf(q,sizeof(q),"%sloc.",p);location(g,q,x->loc);
         if(x->builtin){print(g,"%sbuiltin=y_builtin_spec(",p);text(g,x->builtin->id);print(g,");\n");}break;}
     case CP:{YParam*x=o.pointer;S(name);R(type,CT);I(readonly);R(initial,CN);I(argument_field);snprintf(q,sizeof(q),"%sloc.",p);location(g,q,x->loc);break;}
     case CM:{YModule*x=o.pointer;S(file);R(scope,CE);R(tree,CN);I(phase);I(executed);break;}
-    case CV:emit_value(g,p,o.pointer);break;
     case CQ:{YScalarPlan*x=o.pointer;I(registers);V(symbols,CB);break;}
     }
 #undef R
@@ -131,7 +148,7 @@ static void mark(Graph*g,YNode*n,unsigned role){
         case YN_WHILE:mark(g,n->a,1);mark(g,n->first,4);break;
         case YN_FOR:mark(g,n->a,1);mark(g,n->first,4);mark(g,n->second,4);mark(g,n->third,4);break;
         case YN_EACH:mark(g,n->a,1);if(n->first->kind==YN_VARIABLE)mark(g,n->first,4);else mark(g,n->first->a,2);mark(g,n->second,4);break;
-        case YN_SWITCH:mark(g,n->a,1);for(size_t i=0;i<n->arms.size;++i){YNode*arm=n->arms.data[i];mark_vector(g,arm->labels,1);mark(g,arm,4);}break;
+        case YN_SWITCH:mark(g,n->a,1);mark_vector(g,n->arms,4);break;
         case YN_RETURN:for(size_t i=0;i<n->right.size;++i){YNode*result=n->right.data[i];mark(g,result,1);if(result->location)mark(g,result,2);}break;
         case YN_FUNCTION:case YN_TYPE:case YN_ALIAS:case YN_EMPTY:case YN_IMPORT:case YN_BREAK:case YN_CONTINUE:break;
         default:mark(g,n,1);break;
@@ -154,7 +171,7 @@ static void mark(Graph*g,YNode*n,unsigned role){
     }
 }
 static bool fast_expression(Graph*g,YNode*n,const YCOptions*options){
-    if(options->optimization<1||n->kind!=YN_BINARY||n->rhs_field||n->function)return false;
+    if(n->kind!=YN_BINARY||n->rhs_field||n->function)return false;
     bool small=small_type(n->a->type)&&small_type(n->b->type)&&small_type(n->type);
     bool floating=n->type&&n->type->kind==Y_FLOAT;
     if(!small&&!floating)return false;
@@ -189,12 +206,15 @@ static bool fast_expression(Graph*g,YNode*n,const YCOptions*options){
         print(g,"if(r<(-INT64_C(%" PRIu64 "))||r>INT64_C(%" PRIu64 "))y_fail(y,loc,\"integer overflow or conversion outside target range\");\n",(uint64_t)(-minimum),maximum);}
     print(g,"v.integer=y_int(r);return v;\n");return true;
 }
-static void checked_register(Graph*g,unsigned reg,YType*type){
-    if(type->kind==Y_BOOL){print(g,"r%u=!!r%u;\n",reg,reg);return;}
+static void checked_value(Graph*g,const char*name,YType*type){
+    if(type->kind==Y_BOOL){print(g,"%s=!!%s;\n",name,name);return;}
     if(!(g->options->checks&Y_CHECK_OVERFLOW))return;
     uint64_t low=type->sign?UINT64_C(1)<<(type->bits-1):0;
     uint64_t high=(UINT64_C(1)<<(type->bits-(type->sign?1:0)))-1;
-    print(g,"if(r%u<(-INT64_C(%" PRIu64 "))||r%u>INT64_C(%" PRIu64 "))y_fail(y,loc,\"integer overflow or conversion outside target range\");\n",reg,low,reg,high);
+    print(g,"if(%s<(-INT64_C(%" PRIu64 "))||%s>INT64_C(%" PRIu64 "))y_fail(y,loc,\"integer overflow or conversion outside target range\");\n",name,low,name,high);
+}
+static void checked_register(Graph*g,unsigned reg,YType*type){
+    char name[32];snprintf(name,sizeof(name),"r%u",reg);checked_value(g,name,type);
 }
 static void native_binary(Graph*g,YScalarInstruction*op){
     static const char*ops[]={"","+","-","*","/","%","<<",">>","&","|","^","==","!=","<","<=",">",">=","&&","||"};
@@ -212,9 +232,27 @@ static void native_binary(Graph*g,YScalarInstruction*op){
     else print(g,"r%u=r%u%s r%u;\n",out,a,ops[code],b);
     if(t->kind!=Y_BOOL)checked_register(g,out,t);
 }
+static size_t *native_packed_arrays(Graph*g,YScalarPlan*p){
+    (void)g;return p->packed_sizes;
+}
+static void native_pack_access(Graph*g,size_t symbol,size_t count){
+    print(g,"if(!packed[%zu].storage)y_c_scalar_pack_load(c,&packed[%zu],%zu,site,%zu);\n",symbol,symbol,symbol,count);
+}
 static void native_scalar(Graph*g,YNode*node,size_t id){
-    YScalarPlan*p=node->scalar_plan;
+    YScalarPlan*p=node->scalar_plan;size_t*packed=native_packed_arrays(g,p);
+    bool*private=p->private_scalars;bool has_private=false;
+    for(size_t i=0;i<p->symbols.size;++i)if(private[i])has_private=true;
+    size_t*places=y_alloc(g->y,p->registers*sizeof(*places));bool has_packed=false;
+    for(size_t i=0;i<p->symbols.size;++i)if(packed[i])has_packed=true;
+    for(size_t i=0;i<p->count;++i){YScalarInstruction*op=&p->code[i];
+        if(op->op==IR_LOCATE&&packed[op->immediate])places[op->out]=(size_t)op->immediate+1;
+    }
     print(g,"static YFlow cf_%zu(Y*y,YNode*n){YFlow result={0};YCScalar context;YCScalar*c=&context;y_c_scalar_begin(y,n->scalar_plan,c);\n",id);
+    if(has_packed){
+        print(g,"YCPacked packed[%zu]={0};c->packed=packed;c->packed_count=%zu;\n",p->symbols.size,p->symbols.size);
+        for(size_t i=0;i<p->symbols.size;++i)if(packed[i])print(g,"int64_t pa%zu[%zu]={0};packed[%zu].values=pa%zu;\n",i,packed[i],i,i);
+        for(size_t i=0;i<p->registers;++i)if(places[i])print(g,"int64_t*pl%zu=NULL;\n",i);
+    }
     for(size_t i=0;i<p->registers;++i){
         print(g,"int64_t r%zu=",i);
         if(i<p->symbols.size)print(g,"c->values[%zu]",i);
@@ -222,10 +260,18 @@ static void native_scalar(Graph*g,YNode*node,size_t id){
             if(value<0)print(g,"(-INT64_C(%" PRIu64 ")-1)",(uint64_t)(-(value+1)));else print(g,"INT64_C(%" PRIu64 ")",(uint64_t)value);}
         print(g,";\n");
     }
+    if(has_private){
+        print(g,"YCNumber numbers[%zu]={0};c->numbers=numbers;c->number_count=%zu;\n",p->symbols.size,p->symbols.size);
+        for(size_t i=0;i<p->symbols.size;++i)if(private[i])print(g,"numbers[%zu].value=&r%zu;\n",i,i);
+    }
     for(size_t i=0;i<p->count;++i){YScalarInstruction*op=&p->code[i];unsigned out=op->out,a=op->a;
+        source_line(g,op->site->token.loc);
         print(g,"L%zu:;{YNode*site=",i);reference(g,op->site,CN);print(g,";YLoc loc=site->token.loc;\n");
         switch(op->op){
-        case IR_READ_SYMBOL:if(g->options->checks&Y_CHECK_LIFETIME)print(g,"y_c_scalar_check(c,%u,false,loc);\n",a);break;
+        case IR_READ_SYMBOL:if(g->options->checks&Y_CHECK_LIFETIME){
+            if(private[a])print(g,"if(!numbers[%u].cell)y_c_scalar_fast_check(c,%u,false,loc);\n",a,a);
+            else print(g,"y_c_scalar_fast_check(c,%u,false,loc);\n",a);
+        }break;
         case IR_MOVE:print(g,"r%u=r%u;\n",out,a);break;
         case IR_BINARY:native_binary(g,op);break;
         case IR_NEG:print(g,"r%u=-r%u;\n",out,a);checked_register(g,out,op->site->type);break;
@@ -234,38 +280,73 @@ static void native_scalar(Graph*g,YNode*node,size_t id){
             if(op->site->type->sign)print(g,"r%u=-1-r%u;\n",out,a);
             else print(g,"r%u=INT64_C(%" PRIu64 ")^r%u;\n",out,(UINT64_C(1)<<op->site->type->bits)-1,a);break;
         case IR_CAST:print(g,"r%u=r%u;\n",out,a);checked_register(g,out,op->site->type);break;
-        case IR_CHECK:print(g,"y_c_scalar_check(c,%u,true,loc);\n",a);break;
+        case IR_CHECK:
+            if(private[a])print(g,"if(!numbers[%u].cell)y_c_scalar_fast_check(c,%u,true,loc);\n",a,a);
+            else print(g,"y_c_scalar_fast_check(c,%u,true,loc);\n",a);break;
         case IR_INIT:case IR_INIT_ARRAY:
+            if(op->op==IR_INIT){
+                print(g,"int64_t initial=r%u;\n",a);checked_value(g,"initial",op->site->type);
+                print(g,"if(!numbers[%u].cell){y_c_scalar_fast_init(c,site,%u,initial);numbers[%u].cell=c->cells[%u];}r%u=initial;\n",out,out,out,out,out);break;
+            }
+            if(op->op==IR_INIT_ARRAY&&packed[out])print(g,"y_c_scalar_pack_flush(&packed[%u]);\n",out);
             print(g,"y_c_scalar_init(c,site,%u,",out);if(op->op==IR_INIT_ARRAY)print(g,"0");else print(g,"r%u",a);
-            print(g,",%s);r%u=c->values[%u];\n",op->op==IR_INIT_ARRAY?"true":"false",out,out);break;
+            print(g,",%s);r%u=c->values[%u];\n",op->op==IR_INIT_ARRAY?"true":"false",out,out);
+            if(op->op==IR_INIT_ARRAY&&packed[out])print(g,"memset(pa%u,0,sizeof(pa%u));packed[%u].storage=c->arrays[%u];packed[%u].size=%zu;\n",out,out,out,out,out,packed[out]);break;
         case IR_STORE:{YNode*target=op->site->left.data[0];
+            if(private[out]){
+                /* Validate before committing the C register: the unwind view
+                   must retain the old value when assignment itself fails. */
+                print(g,"int64_t stored=r%u;\n",a);checked_value(g,"stored",target->type);
+                print(g,"r%u=stored;if(!numbers[%u].cell)y_c_scalar_fast_write(c,c->cells[%u],stored,loc);\n",out,out,out);break;
+            }
             print(g,"r%u=r%u;\n",out,a);checked_register(g,out,target->type);
-            print(g,"y_c_scalar_write(c,c->cells[%u],r%u,loc);\n",out,out);break;}
-        case IR_BASE:print(g,"y_c_scalar_array(c,%" PRId64 ",site);\n",op->immediate);break;
+            print(g,"y_c_scalar_fast_write(c,c->cells[%u],r%u,loc);\n",out,out);break;}
+        case IR_BASE:
+            if(packed[op->immediate])native_pack_access(g,(size_t)op->immediate,packed[op->immediate]);
+            else print(g,"y_c_scalar_cached_array(c,%" PRId64 ",site);\n",op->immediate);break;
         case IR_GET:case IR_LOCATE:
-            print(g,"YAggregate*array=y_c_scalar_array(c,%" PRId64 ",site);size_t offset=%zu;\n",op->immediate,op->site->fixed_offset);
+            if(packed[op->immediate]){
+                size_t symbol=(size_t)op->immediate,count=packed[symbol];native_pack_access(g,symbol,count);
+                print(g,"size_t offset=%zu;\n",op->site->fixed_offset);
+                if(!op->site->fixed_index){
+                    print(g,"int64_t index=r%u;if(index<0)index+=%zu;\n",a,count);
+                    if(g->options->checks&Y_CHECK_BOUNDS)print(g,"if(index<0||index>=%zu)y_fail(y,loc,\"array index out of bounds\");\n",count);
+                    print(g,"offset=(size_t)index;\n");
+                }
+                if(op->op==IR_GET)print(g,"r%u=pa%zu[offset];\n",out,symbol);
+                else print(g,"pl%u=&pa%zu[offset];\n",out,symbol);
+                break;
+            }
+            print(g,"YAggregate*array=y_c_scalar_cached_array(c,%" PRId64 ",site);size_t offset=%zu;\n",op->immediate,op->site->fixed_offset);
             if(!op->site->fixed_index){
                 print(g,"int64_t index=r%u,length=array->shape[0];if(index<0)index+=length;\n",a);
                 if(g->options->checks&Y_CHECK_BOUNDS)print(g,"if(index<0||index>=length)y_fail(y,loc,\"array index out of bounds\");\n");
                 print(g,"offset=(size_t)index;\n");
             }
-            if(op->op==IR_GET)print(g,"r%u=array->items[offset]->scalar;\n",out);
-            else print(g,"c->locations[%u]=array->items[offset];\n",out);break;
-        case IR_LOAD_LOCATION:print(g,"r%u=y_c_scalar_read(c,c->locations[%u],loc);\n",out,a);break;
+            if(op->op==IR_GET)print(g,"r%u=y_item_integer(array,offset);\n",out);
+            else print(g,"c->locations[%u]=y_item(y,array,offset);\n",out);break;
+        case IR_LOAD_LOCATION:
+            if(places[a])print(g,"r%u=*pl%u;\n",out,a);
+            else print(g,"r%u=y_c_scalar_fast_read(c,c->locations[%u],loc);\n",out,a);break;
         case IR_STORE_LOCATION:{YNode*target=op->site->left.data[0];
             // A private temporary preserves the source register for other uses.
             print(g,"int64_t saved=r%u;\n",a);
-            checked_register(g,a,target->type);print(g,"y_c_scalar_write(c,c->locations[%u],r%u,loc);r%u=saved;\n",out,a,a);break;}
-        case IR_LENGTH:print(g,"r%u=(int64_t)y_c_scalar_array(c,%" PRId64 ",site)->size;\n",out,op->immediate);break;
+            checked_register(g,a,target->type);
+            if(places[out])print(g,"*pl%u=r%u;\n",out,a);
+            else print(g,"y_c_scalar_fast_write(c,c->locations[%u],r%u,loc);\n",out,a);
+            print(g,"r%u=saved;\n",a);break;}
+        case IR_LENGTH:
+            if(packed[op->immediate]){native_pack_access(g,(size_t)op->immediate,packed[op->immediate]);print(g,"r%u=%zu;\n",out,packed[op->immediate]);}
+            else print(g,"r%u=(int64_t)y_c_scalar_cached_array(c,%" PRId64 ",site)->size;\n",out,op->immediate);break;
         case IR_JUMP:print(g,"goto L%" PRId64 ";\n",op->immediate);break;
         case IR_ZERO:print(g,"if(!r%u)goto L%" PRId64 ";\n",a,op->immediate);break;
         case IR_NONZERO:print(g,"if(r%u)goto L%" PRId64 ";\n",a,op->immediate);break;
         case IR_RETURN:
             for(size_t k=0;k<out;++k){unsigned reg=(unsigned)((uintptr_t)p->returns.data[(size_t)op->immediate+k]-1);YNode*expression=op->site->right.data[k];
-                print(g,"YValue*returned_%zu=y_alloc(y,sizeof(YValue));returned_%zu->type=",k,k);reference(g,expression->type,CT);print(g,";\n");
-                if(expression->type->kind==Y_BOOL)print(g,"returned_%zu->boolean=r%u!=0;\n",k,reg);
-                else print(g,"returned_%zu->integer=y_int(r%u);\n",k,reg);
-                print(g,"y_push(y,&result.values,returned_%zu);\n",k);
+                print(g,"YValue returned_%zu={0};returned_%zu.type=",k,k);reference(g,expression->type,CT);print(g,";\n");
+                if(expression->type->kind==Y_BOOL)print(g,"returned_%zu.boolean=r%u!=0;\n",k,reg);
+                else print(g,"returned_%zu.integer=y_int(r%u);\n",k,reg);
+                print(g,"y_flow_append(y,&result,returned_%zu);\n",k);
             }
             print(g,"result.flow=1;y_c_scalar_finish(c);return result;\n");break;
         default:y_fail(g->y,op->site->token.loc,"unsupported native scalar instruction");
@@ -274,14 +355,72 @@ static void native_scalar(Graph*g,YNode*node,size_t id){
     }
     print(g,"L%zu:;y_c_scalar_finish(c);return result;}\n",p->count);
 }
+#include "emit_numeric.inc"
 #include "modules.inc"
 
+static void emit_switch(Graph *g, YNode *node) {
+    YType *type = node->a->type;
+    bool wide = type->kind == Y_INT && type->bits > 64;
+    YNode *fallback = NULL;
+    print(g,"YValue selector=y_eval(y,n->a);\n");
+    if (type->kind == Y_BOOL) print(g,"switch((unsigned)selector.boolean){\n");
+    else if (type->kind == Y_CHAR) print(g,"switch(selector.character){\n");
+    else if (!wide) {
+        print(g,"uint64_t key=((uint64_t)selector.integer.words[1]<<32)|selector.integer.words[0];\n");
+        print(g,"switch(selector.integer.negative ? UINT64_C(0)-key : key){\n");
+    }
+    for(size_t i=0;i<node->arms.size;++i){
+        YNode *arm=node->arms.data[i];
+        if(arm->fallback){fallback=arm;continue;}
+        for(size_t j=0;j<arm->labels.size;++j){
+            YNode *label=arm->labels.data[j];
+            source_line(g,label->token.loc);
+            YInt value=y_case_constant(g->y,label);
+            if(wide){
+                print(g,"if(y_int_compare(selector.integer,(YInt){.negative=%d,.words={",value.negative);
+                for(size_t k=1;k<sizeof(value.words)/sizeof(value.words[0]);++k)
+                    if(value.words[k])print(g,"[%zu]=UINT32_C(%" PRIu32 "),",k,value.words[k]);
+                print(g,"[0]=UINT32_C(%" PRIu32 ")}})==0)return y_exec(y,",value.words[0]);
+                reference(g,arm,CN);
+                print(g,");\n");
+            }else{
+                uint64_t key=((uint64_t)value.words[1]<<32)|value.words[0];
+                print(g,"case UINT64_C(%" PRIu64 "):\n",value.negative ? UINT64_C(0)-key : key);
+            }
+        }
+        if(!wide){
+            print(g,"return y_exec(y,");
+            reference(g,arm,CN);
+            print(g,");\n");
+        }
+    }
+    if(!wide)print(g,"default:\n");
+    print(g,"return y_exec(y,");
+    reference(g,fallback,CN);
+    print(g,wide?");\n":");\n}\n");
+}
 static void emit_operations(Graph*g,size_t unit){
     const YCOptions*options=g->options;
-    for(size_t i=0;i<g->size;++i)if(g->objects[i].unit==unit&&g->objects[i].kind==CN&&(g->objects[i].roles&4)&&native_plan(g->objects[i].pointer,options))native_scalar(g,g->objects[i].pointer,i);
+    raw_emit_leaves(g,unit);
+    for(size_t i=0;i<g->size;++i)if(g->objects[i].unit==unit&&g->objects[i].kind==CN&&(g->objects[i].roles&4)&&raw_region(g->objects[i].pointer))raw_emit_region(g,g->objects[i].pointer,i);
+    for(size_t i=0;i<g->size;++i)if(g->objects[i].unit==unit&&g->objects[i].kind==CN&&(g->objects[i].roles&4)&&native_plan(g->objects[i].pointer))native_scalar(g,g->objects[i].pointer,i);
     for(size_t i=0;i<g->size;++i)if(g->objects[i].unit==unit&&g->objects[i].kind==CN){YNode*n=g->objects[i].pointer;
-        if(g->objects[i].roles&1){print(g,"static YValue cv_%zu(Y*y,YNode*n){YLoc loc=n->token.loc;YValue v={0};v.type=n->type;\n",i);
-            if(n->kind==YN_CALL){
+        if(g->objects[i].roles&1){source_line(g,n->token.loc);print(g,"static YValue cv_%zu(Y*y,YNode*n){YLoc loc=n->token.loc;YValue v={0};v.type=n->type;\n",i);
+            if(n->kind==YN_LITERAL){
+                emit_value(g,"v.",n->literal_value);
+                print(g,"return v;\n");
+            }else if(n->kind==YN_NAME&&n->type&&n->type->kind==Y_MODULE){
+                YBinding *binding=n->binding;
+                if(!binding||!binding->constant||!binding->constant->module)
+                    y_fail(g->y,n->token.loc,"missing checked module binding");
+                field(g,"v.","module",binding->constant->module,CE);
+                print(g,"return v;\n");
+            }else if(n->kind==YN_SIZEOF){
+                size_t bytes,alignment;
+                y_layout(g->y,n->syntax,&bytes,&alignment,n->token.loc);
+                print(g,"v.integer.words[0]=UINT32_C(%" PRIu32 ");v.integer.words[1]=UINT32_C(%" PRIu32 ");return v;\n",
+                      (uint32_t)bytes,(uint32_t)((uint64_t)bytes>>32));
+            }else if(n->kind==YN_CALL){
                 if(!n->op)print(g,"return c_call(y,n);\n");
                 else if(!strcmp(n->op,"statement"))print(g,"return y_eval(y,n->a);\n");
                 else if(!strcmp(n->op,"cast"))print(g,"return y_convert(y,y_eval(y,n->body.data[0]),n->type,loc);\n");
@@ -291,13 +430,15 @@ static void emit_operations(Graph*g,size_t unit){
                 else y_fail(g->y,n->token.loc,"unimplemented C intrinsic: %s",n->op);
             }else if(!fast_expression(g,n,options))lines(g,find_template(c_value_templates,n->kind),n->kind);
             print(g,"}\n");}
-        if(g->objects[i].roles&4){print(g,"static YFlow cs_%zu(Y*y,YNode*n){YFlow next={0};YLoc loc=n->token.loc;if(++y->steps>y->step_limit)y_fail(y,loc,\"execution step limit exceeded\");\n",i);
-            if(native_plan(n,options))print(g,"if(!y->objects.size&&y->step_limit==UINT64_MAX&&(!y->active||!y->active->returns_position))return cf_%zu(y,n);\n",i);
+        if(g->objects[i].roles&4){source_line(g,n->token.loc);print(g,"static YFlow cs_%zu(Y*y,YNode*n){YFlow next={0};YLoc loc=n->token.loc;if(++y->steps>y->step_limit)y_fail(y,loc,\"execution step limit exceeded\");\n",i);
+            if(native_plan(n))print(g,"if(!y->objects.size&&y->step_limit==UINT64_MAX&&(!y->active||!y->active->returns_position))return cf_%zu(y,n);\n",i);
+            else if(raw_region(n))print(g,"if(!y->objects.size&&y->step_limit==UINT64_MAX&&(!y->active||!y->active->returns_position)){nr_region_%zu(y);return next;}\n",i);
             print(g,"do{\n");
             if(n->kind==YN_IMPORT)emit_import(g,n);
+            else if(n->kind==YN_SWITCH)emit_switch(g,n);
             else lines(g,find_template(c_statement_templates,n->kind),n->kind);
             print(g,"}while(0);return next;}\n");}
-        if(g->objects[i].roles&2){print(g,"static YCell *cp_%zu(Y*y,YNode*n){\n",i);lines(g,find_template(c_place_templates,n->kind),n->kind);print(g,"}\n");}
+        if(g->objects[i].roles&2){source_line(g,n->token.loc);print(g,"static YCell *cp_%zu(Y*y,YNode*n){\n",i);lines(g,find_template(c_place_templates,n->kind),n->kind);print(g,"}\n");}
     }
 }
 

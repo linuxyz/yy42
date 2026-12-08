@@ -1,0 +1,3 @@
+// coding: utf-8
+// test: {"stdout": "0 1 2 2\n"}
+i32 calls;fn next()i32{calls+=1;return calls;}struct S{i32 n=next();};out(calls);out(" ");S a;S b;out(a.n);out(" ");out(b.n);out(" ");out(calls);out("\n");

@@ -29,14 +29,16 @@ class Checker {
     ast.Node[*] functions;
     str[*] aliases;
     str[*] targets;
+    i32[*] alias_modules;
 };
 fn resolve(Checker checker,const str type)str {
     i32 bracket=index(type,"["); str base=bracket<0?type:substr(type,0,bracket); str tail=bracket<0?"":substr(type,bracket);
-    for(i32 i=checker.aliases.len-1;i>=0;i-=1){if(base==checker.aliases[i]){return checker.targets[i]+tail;}}
+    for(i32 i=checker.aliases.len-1;i>=0;i-=1){if(base==checker.aliases[i]&&checker.alias_modules[i]==checker.function.module_id){return checker.targets[i]+tail;}}
+    for(ast.Node record:checker.types){if(record.module_id==checker.function.module_id&&record.text==base){return record.identity+tail;}}
     return type;
 }
 fn definition(Checker checker,const str type)ast.Node {
-    for(ast.Node candidate:checker.types){if(candidate.text==type){return candidate;}}return nil;
+    for(ast.Node candidate:checker.types){if(candidate.identity==type){return candidate;}}return nil;
 }
 fn expression(Checker checker,ast.Node node,Symbols symbols)Info {
     Info result=new();
@@ -64,6 +66,10 @@ fn expression(Checker checker,ast.Node node,Symbols symbols)Info {
         if(node.text=="len"){result.type="i32";}return result;
     }
     if(node.kind=="call") {
+        if(node.call_target!=nil&&node.call_target.returns_position){
+            result.type=resolve(checker,node.call_target.returns[0]);result.location=true;
+            result.constant=node.call_target.result_readonly;return result;
+        }
         str name=node.left.text;str owner_type;bool receiver_const;
         if(node.left.kind=="member") {Info receiver=checker.expression(checker,node.left.left,symbols);owner_type=receiver.type;receiver_const=receiver.constant;}
         i32 matches;
@@ -98,6 +104,7 @@ fn walk(Checker checker,ast.Node node,Symbols symbols){
         assert(info.type==target||(v.is_array(target)&&v.array_matches(info.type,target)),"position return type mismatch");return;
     }
     for(ast.Node child:node.nodes){checker.walk(checker,child,symbols);}
+    checker.walk(checker,node.left,symbols);checker.walk(checker,node.step,symbols);
     checker.walk(checker,node.body,symbols);checker.walk(checker,node.other,symbols);
 }
 fn globals(v.Environment environment,Symbols symbols){
@@ -107,9 +114,9 @@ fn globals(v.Environment environment,Symbols symbols){
         symbols.bind(environment.names[i],new Info(type:v.read(place).type,location:true,constant:place.constant));
     }
 }
-fn check(ast.Node function,v.Environment scope,const ast.Node[] types,const ast.Node[] functions,const str[] aliases,const str[] targets){
+fn check(ast.Node function,v.Environment scope,const ast.Node[] types,const ast.Node[] functions,const str[] aliases,const str[] targets,const i32[] alias_modules){
     if(!function.returns_position){return;}
-    Checker checker=new(function:function,types:types,functions:functions,aliases:aliases,targets:targets,expression:expression,walk:walk);
+    Checker checker=new(function:function,types:types,functions:functions,aliases:aliases,targets:targets,alias_modules:alias_modules,expression:expression,walk:walk);
     Symbols symbols=new();globals(scope,symbols);
     if(function.type!=""){
         symbols.bind("this",new Info(type:function.type,location:true));

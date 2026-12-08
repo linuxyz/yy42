@@ -7,7 +7,8 @@ import os
 import subprocess
 import time
 import hashlib
-from build_g1 import stage
+import sys
+from build_g1 import DEFAULT_BUILD_DIR, DEFAULT_HOST, stage
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -19,10 +20,12 @@ def main():
     parser.add_argument('--all', action='store_true', help='Include the complete algorithm corpus')
     parser.add_argument('--timeout', type=int, default=600, help='Seconds per program under each interpreter')
     parser.add_argument('--report', type=Path, default=ROOT / 'build/reports/g1-tests.json')
+    parser.add_argument('--host', type=Path, default=DEFAULT_HOST, help='g0 executable used for both runs')
+    parser.add_argument('--build-dir', type=Path, default=DEFAULT_BUILD_DIR, help='g1 staging directory')
     parser.add_argument('--retry-failed', action='store_true', help='Retry failures only when generation and case hashes match')
     args = parser.parse_args()
     if args.jobs<1: parser.error('--jobs must be positive')
-    binary, entry = stage()
+    binary, entry = stage(args.host, args.build_dir)
     generation = json.loads((entry.parent / 'generation.json').read_text(encoding='utf-8'))
     previous = None
     if args.retry_failed:
@@ -51,6 +54,10 @@ def main():
                       'stdout':checked.stdout,'stderr':checked.stderr})
         if not units[-1]['passed']: print('FAIL unit',unit.name,checked.stderr,flush=True)
     print(f"{sum(item['passed'] for item in units)}/{len(units)} g1 frontend units passed",flush=True)
+    state=subprocess.run([sys.executable,str(ROOT/'tools/test_g1_scalar_state.py'),str(binary)],cwd=ROOT,
+                         capture_output=True,encoding='utf-8',timeout=args.timeout)
+    print(state.stdout,end='',flush=True)
+    if state.returncode:print(state.stderr,flush=True)
 
     def run(case):
         metadata = {}
@@ -110,11 +117,12 @@ def main():
     report.parent.mkdir(parents=True, exist_ok=True)
     report.write_text(json.dumps({'generation': generation, 'timeout_seconds': args.timeout,
                                   'units': units, 'total': len(results), 'passed': len(results)-len(failures),
+                                  'scalar_state': {'passed':state.returncode==0,'stdout':state.stdout,'stderr':state.stderr},
                                   'observations': results}, ensure_ascii=False, indent=2),
                       encoding='utf-8')
     print(f'{len(results)-len(failures)}/{len(results)} g0/g1 comparisons passed '
           f'({time.monotonic()-start:.1f}s)')
-    raise SystemExit(bool(failures) or any(not item['passed'] for item in units))
+    raise SystemExit(bool(failures) or any(not item['passed'] for item in units) or state.returncode!=0)
 
 
 if __name__ == '__main__':

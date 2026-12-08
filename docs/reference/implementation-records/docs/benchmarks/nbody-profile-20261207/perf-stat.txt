@@ -1,0 +1,18 @@
+# started on Mon Dec  7 08:48:59 2026
+
+
+ Performance counter stats for 'taskset -c 0 /data/codex/yy42/build/numeric-moves-20261207/sdk/y1-g0 /data/codex/yy42/build/nbody-20261207/examples/benchmarks/n-body.y1 100000':
+
+   <not supported>      cycles:u                                                              
+   <not supported>      instructions:u                                                        
+   <not supported>      branches:u                                                            
+   <not supported>      branch-misses:u                                                       
+   <not supported>      cache-references:u                                                    
+   <not supported>      cache-misses:u                                                        
+
+       4.251694099 seconds time elapsed
+
+       4.174906000 seconds user
+       0.013540000 seconds sys
+
+

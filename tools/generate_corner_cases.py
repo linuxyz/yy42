@@ -154,7 +154,6 @@ def catalog():
         'no_stored_view':'i32[] a;',
         'no_element_covariance':'fn f(i64[] a){} i32[*] a=[1];f(a);',
         'no_ragged_rectangle':'fn f(i32[,] a){} i32[*][*] a=[[1],[2]];f(a);',
-        'no_projection_composition':'struct Box{i32[*] data;};fn f(i32[] a){} Box box;f(box);',
         'ragged_literal':'fn f(i32[,] a){} f([[1,2],[3]]);',
         'empty_rectangle':'fn f(i32[,] a){} f([]);',
     }.items():
@@ -191,12 +190,12 @@ def catalog():
         assert(first()==7 && second()==1);
     ''')
     add('methods', 'struct_location', 'struct Counter{i32 value;fn get()i32{return value;}};Counter a=Counter{value:1};Counter b=a;fn()i32 f=a.get;fn()i32 g=b.get;assert(f!=g);a.value=9;assert(f()==9 && g()==1);')
-    add('methods', 'escaped_local', 'struct Counter{i32 value;fn get()i32{return value;}};fn make()fn()i32{Counter local=Counter{value:9};return local.get;}fn()i32 f=make();assert(f()==9);')
+    add('methods', 'escaped_local', 'struct Counter{i32 value;fn get()i32{return value;}};fn make()fn()i32{Counter local=Counter{value:9};return local.get;}fn()i32 f=make();out("before\\n");f();', phase='runtime')
     add('methods', 'invalidated_receiver', 'struct Item{i32 value;fn get()i32{return value;}};Item[*] a=[Item{value:1}];fn()i32 f=a[0].get;a.pop();a.append(Item{value:2});out("before\\n");f();', phase='runtime')
     add('methods', 'nil_receiver', 'class Node{fn get()i32{return 1;}};Node node;out("before\\n");fn()i32 f=node.get;', phase='runtime')
     add('assignment', 'compound_order', 'i32 at;fn rhs()i32{at=1;return 5;}i32[2] a=[10,20];a[at]+=rhs();assert(a==[15,20] && at==1);')
     add('assignment', 'compound_old_value', 'i32 value=10;fn rhs()i32{value=100;return 5;}value+=rhs();assert(value==15);')
-    add('assignment', 'simple_rhs_first', 'i32 cursor;fn next()i32{i32 old=cursor;cursor+=1;return old;}i32[2] a=[10,20];a[next()]=a[next()]+1;assert(a==[10,11] && cursor==2);')
+    add('assignment', 'simple_left_first', 'i32 cursor;fn next()i32{i32 old=cursor;cursor+=1;return old;}i32[2] a=[10,20];a[next()]=a[next()]+1;assert(a==[21,20] && cursor==2);')
     add('assignment', 'compound_invalidation', 'i32[*] a=[10];fn rhs()i32{a.pop();out("before\\n");return 1;}a[0]+=rhs();', phase='runtime')
     add('assignment', 'duplicate_targets', 'i32 a;out("before\\n");a,a=1,2;', phase='runtime')
     add('switch', 'valid_constants', 'const i32 label=1; i32 result;switch(i64(2)){case label,2:result=7;default:result=0;}assert(result==7);')
@@ -232,6 +231,12 @@ def catalog():
     add('views', 'alias_length_warning', 'fn inspect(i32[] view,i32[*] owner){owner.pop();assert(view.len==1);}i32[*] a=[1,2];inspect(a,a);', warning=True)
     add('functions', 'copy_const_warning', 'fn size(const i32[] a)i32{return a.len;}const i32[2] a=[1,2];assert(size(*a)==2);', warning=True)
     add('functions', 'copy_outside_call', 'i32[2] a=[1,2];i32[2] b=*a;', phase='compile')
+    add('methods', 'default_arguments', 'i32 base=7;\nclass Calculator {\n    fn sum(i32 x=base,i32 y=2)i32{return x+y;}\n    fn pick(i32 n)i32{return n+1;}\n    fn pick(str s)i32{return length(s);}\n}\nCalculator calculator=new();\nassert(calculator.sum()==9&&calculator.sum(3)==5&&calculator.sum(3,4)==7);\nassert(calculator.pick(2)==3&&calculator.pick("hello")==5);\nbase=11;assert(calculator.sum()==13);\nstruct Counter {i32 value;fn add(i32 n=3)i32{value+=n;return value;}}\nCounter counter=Counter{};assert(counter.add()==3&&counter.add(2)==5);\n', phase='run')
+    add('methods', 'function_value_requires_arguments', 'class Calculator {fn sum(i32 x=1)i32{return x;}}\nCalculator calculator=new();\nfn(i32)i32 saved=calculator.sum;\nsaved();', phase='compile')
+    add('methods', 'control_constant_loop', 'const bool forever=true;\nfn value()i32{while(forever){return 7;}}\nfn nested()i32{for(;;){while(true){break;}return 3;}}\nfn floating()i32{while(1.5<2.5){return 9;}}\nfn converted()i32{while(i32(1)==1){return 4;}}\nfn exits()i32{while(true){break;}return 6;}\nassert(value()==7&&nested()==3&&floating()==9&&converted()==4&&exits()==6);\n', phase='run')
+    add('methods', 'control_unreachable', 'out("must not execute\\n");\nfn bad()i32{return 1;out("bad");}', phase='compile')
+    add('methods', 'control_loop_break_fallthrough', 'out("must not execute\\n");\nfn bad()i32{while(true){break;}}', phase='compile')
+    add('methods', 'overload_quality', 'fn cross(i16 a,i16 b)i32{return 1;}\nfn cross(i8 a,i64 b)i32{return 2;}\nfn defaults(i16 a,i16 b,i32 extra=0)i32{return 3;}\nfn defaults(i8 a,i64 b)i32{return 4;}\nfn equal(i8 a,i32 extra=0)i32{return 5;}\nfn equal(i8 a)i32{return 6;}\nfn dominant(i8 a,i64 b)i32{return 7;}\nfn dominant(i16 a,i8 b)i32{return 8;}\nfn dominant(i8 a,i8 b)i32{return 9;}\ni8 x=i8(1);\nassert(cross(x,x)==1&&defaults(x,x)==3&&equal(x)==6&&dominant(x,x)==9);\nclass Receiver {\n    fn pick(i16 a,i16 b)i32{return 10;}\n    fn pick(i8 a,i64 b)i32{return 11;}\n}\nReceiver receiver=new();assert(receiver.pick(x,x)==10);')
     return cases
 
 
@@ -249,8 +254,11 @@ def main():
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_bytes(data)
     extra = {path.relative_to(TARGET).as_posix() for path in TARGET.rglob('*.y[01]')}-cases.keys()
-    if extra:
-        raise SystemExit('Unexpected corner programs: '+', '.join(sorted(extra)))
+    manual_groups = {'c11_codegen', 'c11_optimization', 'direct_field', 'position_returns', 'storage', 'fast_numeric', 'numeric_vm'}
+    unexpected = {name for name in extra if name.split('/')[0] not in manual_groups
+                  and name != 'views/direct_field_array_view.y0'}
+    if unexpected:
+        raise SystemExit('Unexpected corner programs: '+', '.join(sorted(unexpected)))
     print(f'{len(cases)} corner-case programs '+('verified' if args.check else 'generated'))
 
 

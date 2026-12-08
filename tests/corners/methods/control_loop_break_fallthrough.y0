@@ -1,0 +1,4 @@
+// coding: utf-8
+// test: {"phase": "compile"}
+out("must not execute\n");
+fn bad()i32{while(true){break;}}

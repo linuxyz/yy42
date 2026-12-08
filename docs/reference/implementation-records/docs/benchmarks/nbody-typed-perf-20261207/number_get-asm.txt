@@ -1,0 +1,146 @@
+ Percent |	Source code & Disassembly of y1-g0 for task-clock:u (477 samples, percent: local period)
+--------------------------------------------------------------------------------------------------------
+         :
+         :
+         :
+         : 3      Disassembly of section .text:
+         :
+         : 5      0000000000420580 <number_get>:
+    3.56 :   420580: push   %r14
+    5.45 :   420582: push   %r13
+    0.42 :   420584: mov    %rcx,%r13
+    0.00 :   420587: push   %r12
+    5.03 :   420589: mov    %rdx,%r12
+    5.66 :   42058c: push   %rbp
+    0.21 :   42058d: mov    %rdi,%rbp
+    0.00 :   420590: push   %rbx
+    3.98 :   420591: mov    %rsi,%rbx
+    4.82 :   420594: jmp    4205a3 <number_get+0x23>
+    0.00 :   420596: nopw   %cs:0x0(%rax,%rax,1)
+    0.00 :   4205a0: mov    %rax,%rbx
+    0.21 :   4205a3: mov    %rbx,%rdi
+    0.00 :   4205a6: callq  4178b0 <y_cell_alive>
+    4.19 :   4205ab: test   %al,%al
+    0.00 :   4205ad: je     420738 <number_get+0x1b8>
+    0.00 :   4205b3: mov    0x8(%rbx),%rax
+    1.68 :   4205b7: test   %rax,%rax
+    0.00 :   4205ba: jne    4205a0 <number_get+0x20>
+    7.13 :   4205bc: mov    0x18(%rbx),%rcx
+    1.47 :   4205c0: mov    0x48(%rbx),%r8
+    1.05 :   4205c4: cmpl   $0x2,(%rcx)
+   19.29 :   4205c7: je     4205ee <number_get+0x6e>
+    0.00 :   4205c9: test   %r8,%r8
+    0.00 :   4205cc: je     4205d8 <number_get+0x58>
+    0.00 :   4205ce: cmpb   $0x0,0x3(%rbx)
+    0.00 :   4205d2: je     4206e5 <number_get+0x165>
+    0.00 :   4205d8: mov    0x10(%rbx),%rax
+    0.00 :   4205dc: pxor   %xmm0,%xmm0
+    0.00 :   4205e0: cvtsi2sd %rax,%xmm0
+    0.00 :   4205e5: pop    %rbx
+    0.00 :   4205e6: pop    %rbp
+    0.00 :   4205e7: pop    %r12
+    0.00 :   4205e9: pop    %r13
+    0.00 :   4205eb: pop    %r14
+    0.00 :   4205ed: retq
+   11.32 :   4205ee: test   %r8,%r8
+    0.00 :   4205f1: je     4206f6 <number_get+0x176>
+    0.00 :   4205f7: mov    0x58(%r8),%rsi
+    0.00 :   4205fb: test   %rsi,%rsi
+    0.00 :   4205fe: je     42070d <number_get+0x18d>
+    0.00 :   420604: mov    0x58(%rsi),%r9
+    0.00 :   420608: test   %r9,%r9
+    0.00 :   42060b: je     42071f <number_get+0x19f>
+    0.00 :   420611: mov    0x58(%r9),%r10
+    0.00 :   420615: test   %r10,%r10
+    0.00 :   420618: je     420732 <number_get+0x1b2>
+    0.00 :   42061e: mov    0x58(%r10),%r11
+    0.00 :   420622: test   %r11,%r11
+    0.00 :   420625: je     42074d <number_get+0x1cd>
+    0.00 :   42062b: mov    0x58(%r11),%rbp
+    0.00 :   42062f: test   %rbp,%rbp
+    0.00 :   420632: je     420756 <number_get+0x1d6>
+    0.00 :   420638: mov    0x58(%rbp),%r12
+    0.00 :   42063c: test   %r12,%r12
+    0.00 :   42063f: je     42075f <number_get+0x1df>
+    0.00 :   420645: mov    0x58(%r12),%r13
+    0.00 :   42064a: test   %r13,%r13
+    0.00 :   42064d: je     42077a <number_get+0x1fa>
+    0.00 :   420653: mov    0x58(%r13),%r14
+    0.00 :   420657: test   %r14,%r14
+    0.00 :   42065a: je     420771 <number_get+0x1f1>
+    0.00 :   420660: mov    0x58(%r14),%rdi
+    0.00 :   420664: test   %rdi,%rdi
+    0.00 :   420667: je     420768 <number_get+0x1e8>
+    0.00 :   42066d: callq  41dd70 <y_array_data>
+    0.00 :   420672: mov    0x78(%r14),%rdx
+    0.00 :   420676: imul   0x70(%r14),%rdx
+    0.00 :   42067b: add    %rdx,%rax
+    0.00 :   42067e: mov    0x78(%r13),%rdx
+    0.00 :   420682: imul   0x70(%r13),%rdx
+    0.00 :   420687: add    %rdx,%rax
+    0.00 :   42068a: mov    0x78(%r12),%rdx
+    0.00 :   42068f: imul   0x70(%r12),%rdx
+    0.00 :   420695: add    %rdx,%rax
+    0.00 :   420698: mov    0x78(%rbp),%rdx
+    0.00 :   42069c: imul   0x70(%rbp),%rdx
+    0.00 :   4206a1: add    %rdx,%rax
+    0.00 :   4206a4: mov    0x78(%r11),%rdx
+    0.00 :   4206a8: imul   0x70(%r11),%rdx
+    0.00 :   4206ad: add    %rdx,%rax
+    0.00 :   4206b0: mov    0x78(%r10),%rdx
+    0.00 :   4206b4: imul   0x70(%r10),%rdx
+    0.00 :   4206b9: add    %rdx,%rax
+    0.00 :   4206bc: mov    0x78(%r9),%rdx
+    0.00 :   4206c0: imul   0x70(%r9),%rdx
+    0.00 :   4206c5: add    %rdx,%rax
+    0.00 :   4206c8: mov    0x78(%rsi),%rdx
+    0.00 :   4206cc: imul   0x70(%rsi),%rdx
+    0.00 :   4206d1: add    %rdx,%rax
+    0.00 :   4206d4: mov    0x70(%r8),%rdx
+    0.00 :   4206d8: mov    0x78(%r8),%rsi
+    0.00 :   4206dc: imul   %rdx,%rsi
+    0.00 :   4206e0: add    %rsi,%rax
+    0.00 :   4206e3: jmp    420715 <number_get+0x195>
+    0.00 :   4206e5: mov    0x50(%rbx),%rsi
+    0.00 :   4206e9: mov    %r8,%rdi
+    0.00 :   4206ec: callq  41f2f0 <y_item_integer>
+    0.00 :   4206f1: jmpq   4205dc <number_get+0x5c>
+    6.71 :   4206f6: mov    0x20(%rbx),%rax
+    0.00 :   4206fa: cmpl   $0x20,0x10(%rcx)
+    0.63 :   4206fe: je     420725 <number_get+0x1a5>
+    2.10 :   420700: pop    %rbx
+    6.29 :   420701: movsd  (%rax),%xmm0
+    1.05 :   420705: pop    %rbp
+    0.00 :   420706: pop    %r12
+    1.89 :   420708: pop    %r13
+    5.66 :   42070a: pop    %r14
+    0.21 :   42070c: retq
+    0.00 :   42070d: mov    0x68(%r8),%rax
+    0.00 :   420711: mov    0x70(%r8),%rdx
+    0.00 :   420715: imul   0x50(%rbx),%rdx
+    0.00 :   42071a: add    %rdx,%rax
+    0.00 :   42071d: jmp    4206fa <number_get+0x17a>
+    0.00 :   42071f: mov    0x68(%rsi),%rax
+    0.00 :   420723: jmp    4206d4 <number_get+0x154>
+    0.00 :   420725: pxor   %xmm0,%xmm0
+    0.00 :   420729: cvtss2sd (%rax),%xmm0
+    0.00 :   42072d: jmpq   4205e5 <number_get+0x65>
+    0.00 :   420732: mov    0x68(%r9),%rax
+    0.00 :   420736: jmp    4206c8 <number_get+0x148>
+    0.00 :   420738: mov    %r12,%rsi
+    0.00 :   42073b: mov    %r13,%rdx
+    0.00 :   42073e: lea    0x20b9a(%rip),%rcx        # 4412df <levels.0+0x11df>
+    0.00 :   420745: mov    %rbp,%rdi
+    0.00 :   420748: callq  40b610 <y_fail>
+    0.00 :   42074d: mov    0x68(%r10),%rax
+    0.00 :   420751: jmpq   4206bc <number_get+0x13c>
+    0.00 :   420756: mov    0x68(%r11),%rax
+    0.00 :   42075a: jmpq   4206b0 <number_get+0x130>
+    0.00 :   42075f: mov    0x68(%rbp),%rax
+    0.00 :   420763: jmpq   4206a4 <number_get+0x124>
+    0.00 :   420768: mov    0x68(%r14),%rax
+    0.00 :   42076c: jmpq   42067e <number_get+0xfe>
+    0.00 :   420771: mov    0x68(%r13),%rax
+    0.00 :   420775: jmpq   42068a <number_get+0x10a>
+    0.00 :   42077a: mov    0x68(%r12),%rax
+    0.00 :   42077f: jmpq   420698 <number_get+0x118>

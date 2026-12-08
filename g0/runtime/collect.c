@@ -10,13 +10,13 @@ static void mark_cell(Trace *trace, YCell *cell) {
     if (!cell || !cell->alive)
         return;
     if (cell->alias) mark_cell(trace, cell->alias);
-    else mark_value(trace,cell->value);
+    else mark_value(trace,y_cell_value(cell));
 }
 
 static void mark_value(Trace *trace, YValue v) {
-    if (v.receiver && v.receiver->value.type->kind == Y_CLASS)
+    if (v.receiver && y_cell_value(v.receiver).type->kind == Y_CLASS)
         mark_cell(trace, v.receiver);
-    if (!v.aggregate || v.aggregate->storage_dead)
+    if (!v.aggregate || !y_storage_alive(v.aggregate))
         return;
     YAggregate *a = v.aggregate;
     if (v.type->kind == Y_CLASS || v.type->kind == Y_RESOURCE) {
@@ -25,8 +25,8 @@ static void mark_value(Trace *trace, YValue v) {
         a->marked = true;
     }
     for (size_t i = 0; i < a->size; ++i)
-        if (a->items[i]->alive)
-            mark_value(trace, a->items[i]->value);
+        if (a->element || a->items[i]->alive)
+            mark_value(trace, y_item_value(a,i));
 }
 static void mark_env(Trace *trace, YEnv *env) {
     for (; env; env = env->parent)

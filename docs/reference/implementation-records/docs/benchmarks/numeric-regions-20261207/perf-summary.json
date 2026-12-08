@@ -1,0 +1,10 @@
+{
+  "executable_sha256": "cf3ea9f06b68ebc08c53b57d4ae5233a5d9d981c9260e643551dbb778efe8624",
+  "n": 1000000,
+  "stdout": "-0.169075164\n-0.169086185\n",
+  "event": "task-clock:u",
+  "frequency": 499,
+  "affinity_cpu": 0,
+  "perf_stderr": "[ perf record: Woken up 2 times to write data ]\n[ perf record: Captured and wrote 0.311 MB /data/codex/yy42/build/numeric-regions-20261207/perf.data (8109 samples) ]\n",
+  "scalar_offset_has_division": false
+}

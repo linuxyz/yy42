@@ -1,0 +1,3 @@
+// test: {"phase":"compile"}
+out("must not execute\n");
+switch(1.0){case 1.0: out("bad");default: out("bad");}

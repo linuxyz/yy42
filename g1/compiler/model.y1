@@ -1,0 +1,76 @@
+// coding: utf-8
+// Compiler metadata only. Generated programs use backend-native values.
+import ../src/ast;
+import ../src/parser;
+import ../src/semantics;
+import ../src/diagnostics;
+import sys/fs;
+import std/fs as files;
+
+class Unit {
+    str path;str logical;str prefix;ast.Node tree;bool loading;
+    str[*] imports;i32[*] dependencies;
+    semantics.Scope semantic_scope;
+    str output;
+    str data;
+};
+class Graph {Unit[*] units;str root;};
+fn escape(const str text)str {
+    const str digits="0123456789ABCDEF";str result;
+    u8[*] bytes=u8[*](text);
+    for(u8 byte:bytes){
+        if(byte>=u8(65)&&byte<=u8(90)||byte>=u8(97)&&byte<=u8(122)||byte>=u8(48)&&byte<=u8(57)){result+=str(chr(u32(byte)));}
+        else {result+="_"+substr(digits,i32(byte)/16,1)+substr(digits,i32(byte)%16,1);}
+    }
+    return result;
+}
+fn slashes(const str path)str {str result;for(char c:path){result+=c=='\\'?"/":str(c);}return result;}
+fn logical(const str root,const str path)str {
+    str origin=slashes(root);str to=slashes(path);i32 common;
+    i32 count=length(origin)<length(to)?length(origin):length(to);
+    for(i32 i=0;i<count;i+=1){if(substr(origin,i,1)!=substr(to,i,1)){break;}if(substr(origin,i,1)=="/"){common=i+1;}}
+    if(index(to,origin+"/")==0){return "app/"+substr(to,length(origin)+1);}
+    str parent=substr(origin,common);str prefix="app/";
+    if(parent!=""){prefix+="../";for(char part:parent){if(part=='/'){prefix+="../";}}}
+    return prefix+substr(to,common);
+}
+fn load(Graph graph,const str filename,const str importer="",ast.Node site=nil)i32 {
+    str path=fs.canonical(filename);
+    for(i32 i=0;i<graph.units.len;i+=1){if(graph.units[i].path==path){
+        if(graph.units[i].loading){diagnostics.fail(importer,site.line,site.column,"import","cyclic module import of '"+path+"'","E1103");}
+        return i;
+    }}
+    parser.Parsed parsed=parser.parse(files.read_text(path));
+    if(parsed.error!=""){diagnostics.fail(path,parsed.line,parsed.column,"parse",parsed.error,"E0001");}
+    i32 id=graph.units.len;
+    str identity=logical(graph.root,path);
+    Unit unit=new(path:path,logical:identity,prefix:"y1_m_"+escape(identity),tree:parsed.root,loading:true);
+    graph.units.append(unit);
+    for(ast.Node node:parsed.root.nodes){if(node.kind=="import"){
+        if(node.type!="sys/process"&&(index(node.type,"sys/")==0||index(node.type,"std/")==0)){
+            diagnostics.fail(path,node.line,node.column,"QBE","import '"+node.type+"' is outside the QBE backend's supported modules","E1910");
+        }
+        for(str previous:unit.imports){if(previous==node.text){
+            diagnostics.fail(path,node.line,node.column,"import","duplicate import alias '"+node.text+"'","E1104");
+        }}
+        if(node.type=="sys/process"){unit.imports.append(node.text);unit.dependencies.append(-1);node.module_id=-1;continue;}
+        str base=fs.join(fs.parent(path),node.type);bool y0=fs.isfile(base+".y0");bool y1=fs.isfile(base+".y1");
+        if(y0==y1){diagnostics.fail(path,node.line,node.column,"import",
+            (y0?"ambiguous import; both files exist: ":"module not found; looked for ")+base+".y0 and "+base+".y1",
+            y0?"E1102":"E1101");}
+        i32 dependency=load(graph,base+(y0?".y0":".y1"),path,node);
+        unit.imports.append(node.text);unit.dependencies.append(dependency);node.module_id=dependency;
+    }}
+    unit.loading=false;return id;
+}
+fn create(const str entry)Graph {
+    if(!fs.isfile(entry)){diagnostics.fail(fs.absolute(entry),0,0,"input","entry source file not found","E1902");}
+    str canonical=fs.canonical(entry);Graph graph=new(root:fs.parent(canonical));load(graph,canonical);return graph;
+}
+fn filename(Unit unit)str {
+    // Escape each path component; ".." becomes _2E_2E, never a parent traversal.
+    str result;str component;
+    for(char c:unit.logical){if(c=='/'){result+=escape(component)+"/";component="";}else{component+=str(c);}}
+    return result+escape(component)+".il";
+}
+fn mkdirs(const str directory){if(fs.isdir(directory)){return;}str parent=fs.parent(directory);assert(parent!=directory,"cannot create output directory");mkdirs(parent);assert(fs.mkdir(directory),"cannot create "+directory);}

@@ -1,0 +1,50 @@
+{
+  "platform": "Windows LLVM-MinGW C11 -O2",
+  "interpreter_sha256": "fb39ec85c1f2984d4acfe2b802098b072e328dd7b381193cae1ec86106d6a4a5",
+  "compiler_sha256": "014f6cc56ad0c74cea06a083058fe9eedc9e213d95ceabf7d26394c616b3673f",
+  "reports": [
+    {
+      "file": "build/reports/final-typed-runtime-tests.json",
+      "sha256": "cb1b98cd5424fd6076faa655ad0b88db351bfcf3cdeda2280dd8424bca3e9bf9",
+      "total": 269,
+      "passed": 269
+    },
+    {
+      "file": "build/reports/final-typed-runtime-corners.json",
+      "sha256": "2d8db4466d6463a617cad1a962a213943d7a0ab8fa56750e3a5f5bd71810a179",
+      "total": 585,
+      "passed": 585
+    },
+    {
+      "file": "build/reports/final-typed-runtime-native.json",
+      "sha256": "e4ecab9aaf5582aa4206a1471e1c1672e734cefd8db2ae9d340fcbc26c17b5bc",
+      "total": 15,
+      "passed": 15,
+      "skipped": 3
+    },
+    {
+      "file": "build/reports/final-typed-runtime-modules.json",
+      "sha256": "252d66bde1820a14668948e0a4ad27082d5191581325957b3dfa95b5e5924f38",
+      "passed": 47
+    },
+    {
+      "file": "build/reports/vm-integers.json",
+      "sha256": "51d70102524dcd6a7292e571435d306cb2656aeb64ac65783ab7d1733c00aa44",
+      "valid_checks": 9969,
+      "rejection_cases": 17
+    },
+    {
+      "file": "build/reports/y1-g0-repl.json",
+      "sha256": "50ef594ba0c1bb01121b59424d2fb285f27db59711ce1758ed980892bc7fe7e2",
+      "total": 64,
+      "passed": 64
+    }
+  ],
+  "linux_interpreter_sha256": "84b49028a8ad363a4cd89c4249355b6d666f5792ceb02074fbf5fdb9a8237661",
+  "source_archive_sha256": "b6bf0be96c6bc1feb0b81d9d796e94ec02967f87f67fbf3d4cedcbba7d1bd102",
+  "linux_nbody_checks": 45,
+  "linux_fannkuch_checks": 24,
+  "linux_native_checks": 6,
+  "verified_source_matches_archive": true,
+  "verified_benchmark_sources": true
+}

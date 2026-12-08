@@ -1,0 +1,13 @@
+{
+  "executable": "/data/codex/yy42/build/final-typed-runtime-20261207/sdk/y1-g0",
+  "executable_sha256": "84b49028a8ad363a4cd89c4249355b6d666f5792ceb02074fbf5fdb9a8237661",
+  "source_archive_sha256": "b6bf0be96c6bc1feb0b81d9d796e94ec02967f87f67fbf3d4cedcbba7d1bd102",
+  "n": 1000000,
+  "stdout": "-0.169075164\n-0.169086185\n",
+  "correct": true,
+  "event": "task-clock:u",
+  "frequency": 499,
+  "affinity_cpu": 0,
+  "callgraph": false,
+  "perf_stderr": "[ perf record: Woken up 2 times to write data ]\n[ perf record: Captured and wrote 0.380 MB /data/codex/yy42/build/nbody-typed-perf-20261207/g0.data (9925 samples) ]\n"
+}

@@ -1,0 +1,6 @@
+// coding: utf-8
+// test: {"phase":"runtime"}
+i32[1,1] grid;
+fn element()i32&{return grid[0,0];}
+fn row()i32[]&{return grid[0];}
+out("before\n");element(),row()[0]=1,2;

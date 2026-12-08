@@ -57,7 +57,7 @@ def main():
         if level:
             entry=folder/('entry.'+level);entry.write_bytes(data)
         phase=metadata.get('phase','run');compile_only=phase=='compile'
-        command=[str(compiler),'-O'+mode,*(['--emit-c'] if compile_only else []),str(entry),'-o',str(binary)]
+        command=[str(compiler),*(['--emit-c'] if compile_only else ['-O'+mode]),str(entry),'-o',str(binary)]
         start=time.monotonic();result=dict(file=source.relative_to(ROOT).as_posix(),mode=mode,level=level,sha256=hashlib.sha256(data).hexdigest(),passed=False)
         try:
             compiled=subprocess.run(command,cwd=folder,env=environment,capture_output=True,text=True,encoding='utf-8',timeout=a.timeout)

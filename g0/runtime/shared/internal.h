@@ -18,7 +18,7 @@ struct Y1Context {
     Y1Streams streams;
     bool sockets_started;
     uint64_t random_state;
-    char error[256];
+    char error[1024];
 };
 Y1Status y1_rt_error(Y1Context *, Y1Status, const char *);
 void y1_rt_resource_init(Y1Context *,Y1Resource *,int,bool (*)(Y1Resource *));

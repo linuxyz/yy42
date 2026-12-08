@@ -3,6 +3,7 @@ class Node {
     str kind;
     str text;
     str type;
+    str identity;
     i32 token_kind;
     i32 line;
     i32 column;
@@ -15,6 +16,9 @@ class Node {
     Node body;
     Node other;
     Node step;
+    Node call_target;
+    i32[*] call_fields;
+    i32 arithmetic_field = -1;
     Node[*] args;
     Node[*] nodes;
     Node[*] params;
@@ -22,4 +26,5 @@ class Node {
     i32 module_id;
     i32 literal_id = -1;
     i32 scalar_plan = -1;
+    i32 declaration_id = -1;
 };

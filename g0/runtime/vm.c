@@ -22,15 +22,13 @@ static YBinding *binding(Y *y, YNode *n) {
     return b;
 }
 static YValue read_cell(Y *y, YCell *c, YLoc loc) {
-    if ((y->native_checks & Y_CHECK_LIFETIME) && (!c || !c->alive)) y_fail(y, loc, "invalidated interior binding");
+    if ((y->native_checks & Y_CHECK_LIFETIME) && !y_cell_alive(c)) y_fail(y, loc, "invalidated interior binding");
     if (c->alias) return read_cell(y, c->alias, loc);
-    YAggregate *storage = c->value.aggregate;
-    if ((y->native_checks & Y_CHECK_LIFETIME) && storage && (storage->storage_dead || (storage->borrow_source && storage->borrow_source->storage_dead)))
-        y_fail(y, loc, "invalidated interior binding");
-    if ((y->native_checks & Y_CHECK_LIFETIME) && storage && storage->borrow_source)
-        for (size_t i = 0; i < storage->size; ++i)
-            if (!storage->items[i]->alive) y_fail(y, loc, "invalidated interior binding");
-    return c->value;
+    YValue value=y_cell_value(c);
+    YAggregate *storage = value.aggregate;
+    if ((y->native_checks & Y_CHECK_LIFETIME) && storage && !y_storage_alive(storage))
+        y_fail(y,loc,"invalidated interior binding");
+    return value;
 }
 static bool truth(Y *y, YValue v, YLoc loc) {
     if (v.type->kind != Y_BOOL)
@@ -62,6 +60,7 @@ static int64_t narrow_value(YValue *value) {
     return value->integer.negative ? -magnitude : magnitude;
 }
 static bool narrow_arithmetic(Y *, const char *, YValue *, YValue *, YType *, YLoc, YValue *);
+static bool machine_arithmetic(Y *, const char *, YValue *, YValue *, YType *, YLoc, YValue *);
 static YValue arithmetic(Y *y, const char *op, YValue a, YValue b, YType *t, YLoc loc) {
     if (!strcmp(op, "==") || !strcmp(op, "!=")) {
         bool equal = narrow_pair(&a, &b) ? narrow_value(&a) == narrow_value(&b) : y_equal(y, a, b);
@@ -108,6 +107,7 @@ static YValue arithmetic(Y *y, const char *op, YValue a, YValue b, YType *t, YLo
     }
     if (t->kind == Y_INT) {
         YValue narrow;
+        if (machine_arithmetic(y, op, &a, &b, t, loc, &narrow)) return narrow;
         if (narrow_arithmetic(y, op, &a, &b, t, loc, &narrow)) return narrow;
         if ((y->native_checks & Y_CHECK_SHIFT) && (!strcmp(op, "<<") || !strcmp(op, ">>")) &&
             (b.integer.negative || !y_int_fits(b.integer, 32, true) ||
@@ -136,6 +136,45 @@ static YValue arithmetic(Y *y, const char *op, YValue a, YValue b, YType *t, YLo
 }
 #include "scalar.inc"
 #include "scalar_ir.inc"
+#include "numeric.inc"
+#include "machine_integer.inc"
+
+#ifndef Y1_AOT_ONLY
+/* Numeric trees contain casts, checked arithmetic, typed math and numeric
+   leaves. They cannot resize/rebind arrays or run collection. A prepared store
+   can keep the checked array/index directly across its RHS evaluation. */
+static void number_assign(Y *y,YNode *n) {
+    YLoc loc=n->token.loc;
+    YNode *target=n->left.data[0],*right=n->right.data[0];
+    YAggregate *array=NULL;YCell *cell=NULL;size_t index=0;double old=0;
+    if(target->kind==YN_INDEX) {
+        array=scalar_array(y,target->a,loc);index=scalar_offset(y,target,array);
+        if(n->fast_opcode)old=target->type->kind==Y_FLOAT?y_item_real(array,index):(double)y_item_integer(array,index);
+    } else {
+        cell=scalar_cell(y,binding(y,target)->cell,true,loc);
+        if(n->fast_opcode)old=target->type->kind==Y_FLOAT?y_cell_real(cell):(double)y_cell_integer(cell);
+    }
+    double value=number_eval(y,right,NULL);YType *from=right->type;
+    if(n->fast_opcode){from=n->syntax?n->syntax:target->type;value=number_op(y,n->fast_opcode,old,value,from,loc);}
+    if(from!=target->type)value=number_convert(y,value,from,target->type,loc);
+    value=value==0?0:value;
+    if(array)y_item_number_set(array,index,value);else y_cell_number(cell,value);
+}
+static YFlow number_assignment(Y *y,YNode *n) {
+    if(++y->steps>y->step_limit)y_fail(y,n->token.loc,"execution step limit exceeded");
+    number_assign(y,n);return (YFlow){0};
+}
+static void number_initialize(Y *y,YNode *n) {
+    double value=n->a?number_eval(y,n->a,NULL):0;
+    if(n->a && n->a->type!=n->type)value=number_convert(y,value,n->a->type,n->type,n->token.loc);
+    YBinding *b=scalar_binding(y,n);
+    if(!b->cell || !b->cell->alive || b->cell->alias) {
+        b->cell=y_local_cell(y,b,y_default(y,n->type),n->readonly);
+        if(y->active)y_push(y,&y->current->owned,b->cell);
+    }
+    y_cell_number(b->cell,value);
+}
+#endif
 
 static bool narrow_arithmetic(Y *y,const char *op,YValue *a,YValue *b,YType *type,YLoc loc,YValue *out) {
     if(type->bits>32 || !narrow_pair(a,b)) return false;
@@ -147,13 +186,52 @@ static bool narrow_arithmetic(Y *y,const char *op,YValue *a,YValue *b,YType *typ
     return true;
 }
 
+static bool condition(Y *y,YNode *n) {
+#ifndef Y1_AOT_ONLY
+    if(n->fast_mode==2)return scalar_eval(y,n)!=0;
+    if(n->numeric_mode==2)return number_eval(y,n,NULL)!=0;
+#endif
+    return truth(y,y_eval(y,n),n->token.loc);
+}
+#ifndef Y1_AOT_ONLY
+/* A certified region has no calls into user code or aggregate declarations.
+   Stay inside this executor across control flow, retaining the same observable
+   statement/iteration budget and collection boundaries as ordinary execution. */
+static int number_region_run(Y *y,YNode *n,bool track) {
+    if(!n)return 0;
+    if(track)scalar_tick(y,n);
+    switch(n->kind) {
+    case YN_EMPTY:return 0;
+    case YN_BREAK:return 2;
+    case YN_CONTINUE:return 3;
+    case YN_VARIABLE:number_initialize(y,n);return 0;
+    case YN_ASSIGN:number_assign(y,n);return 0;
+    case YN_BLOCK:
+        for(size_t i=0;i<n->body.size;++i) {
+            int flow=number_region_run(y,n->body.data[i],track);if(flow)return flow;
+        }
+        return 0;
+    case YN_IF:return number_region_run(y,condition(y,n->a)?n->first:n->second,track);
+    case YN_FOR:case YN_WHILE:
+        if(n->kind==YN_FOR)number_region_run(y,n->first,track);
+        while(!n->a || condition(y,n->a)) {
+            if(track && ++y->steps>y->step_limit)y_fail(y,n->token.loc,"execution step limit exceeded");
+            int flow=number_region_run(y,n->kind==YN_FOR?n->second:n->first,track);
+            if(flow==2)break;
+            if(n->kind==YN_FOR)number_region_run(y,n->third,track);
+        }
+        return 0;
+    default:y_fail(y,n->token.loc,"invalid numeric region");
+    }
+}
+#endif
 YCell *y_locate(Y *y, YNode *n) {
     if(n->native_place)return n->native_place(y,n);
 #ifdef Y1_AOT_ONLY
     y_fail(y,n->token.loc,"missing compiled position");
 #else
     YLoc loc = n->token.loc;
-    if (n->kind == YN_INDEX && scalar_tree(y,n)) return scalar_cell(y,scalar_element(y,n),false,loc);
+    if (n->kind == YN_INDEX && (scalar_tree(y,n) || n->numeric_mode==2)) return scalar_cell(y,scalar_element(y,n),false,loc);
     if (n->kind == YN_CALL && n->location) {
         YValue value = y_eval(y, n);
         if (n->function && n->function->returns_position) return y->returned_position;
@@ -211,25 +289,21 @@ YCell *y_locate(Y *y, YNode *n) {
                 index += length;
             if ((y->native_checks & Y_CHECK_BOUNDS) && (index < 0 || index >= length))
                 y_fail(y, loc, "array index out of bounds");
-            stride = base.type->strides ? base.type->strides[i] : i + 1 == a->rank ? 1 : length ? stride / (size_t)length : 0;
+            stride = a->rank==1 ? 1 : a->strides[i];
             offset += (size_t)index * stride;
         }
         if (n->body.size == a->rank) {
-            YCell *c = a->items[offset];
+            YCell *c = y_position(y,n,a,offset);
             read_cell(y, c, loc);
             return c;
         }
         YValue v = {0};
         v.type = n->type;
-        YAggregate *region = y_alloc(y, sizeof(*region));
-        v.aggregate = region;
-        region->borrow_source = a;
-        region->rank = a->rank - n->body.size;
-        region->shape = y_alloc(y, region->rank * sizeof(int64_t));
-        memcpy(region->shape, a->shape + n->body.size, region->rank * sizeof(int64_t));
-        region->size = region->capacity = stride;
-        region->items = y_alloc(y, stride * sizeof(*region->items));
-        memcpy(region->items, a->items + offset, stride * sizeof(*region->items));
+        YAggregate *region = y_array_view(y,a,offset,stride);
+        v.aggregate=region;region->rank=a->rank-n->body.size;
+        region->shape=y_alloc(y,region->rank*sizeof(*region->shape));
+        memcpy(region->shape,a->shape+n->body.size,region->rank*sizeof(*region->shape));
+        y_array_layout(y,region);
         return y_cell(y, v, false);
     }
     y_fail(y, loc, "expression has no location");
@@ -283,7 +357,7 @@ static YValue eval(Y *y, YNode *n) {
         }
         if (n->type->kind == Y_MODULE) {
             YBinding *b = binding(y, n);
-            v.module = b->value.module;
+            v.module = b->constant ? b->constant->module : NULL;
             return v;
         }
         v = read_cell(y, y_locate(y, n), loc);
@@ -304,13 +378,11 @@ static YValue eval(Y *y, YNode *n) {
             size_t count = 1;
             for (size_t i = 0; i < t->rank; ++i)
                 count *= (size_t)t->shape[i];
-            a->size = a->capacity = count;
-            a->items = y_alloc(y, count * sizeof(*a->items));
-            size_t z = 0;
-            for (size_t i = 0; i < n->body.size; ++i) {
-                YValue row = y_eval(y, n->body.data[i]);
-                for (size_t j = 0; j < row.aggregate->size; ++j)
-                    a->items[z++] = y_cell(y, y_copy(y, row.aggregate->items[j]->value), false);
+            y_array_init(y,a,t->element,count);
+            size_t z=0;
+            for(size_t i=0;i<n->body.size;++i){
+                YValue row=y_eval(y,n->body.data[i]);
+                for(size_t j=0;j<row.aggregate->size;++j)y_item_set(y,a,z++,y_copy(y,y_item_value(row.aggregate,j)));
             }
         }
         return v;
@@ -338,7 +410,7 @@ static YValue eval(Y *y, YNode *n) {
             for (size_t j = 0; j < t->fields.size; ++j) {
                 YParam *field = t->fields.data[j];
                 if (!strcmp(n->labels.data[i], field->name))
-                    y_cell_set(v.aggregate->items[j],
+                    y_cell_set(y,v.aggregate->items[j],
                         y_copy(y, y_convert(y, y_eval(y, n->body.data[i]), field->type, loc)));
             }
         return v;
@@ -386,7 +458,7 @@ static YValue eval(Y *y, YNode *n) {
                 y_fail(y, loc, "invalid dimension");
             return integer(y, y_int(a.aggregate->shape[n->labels.size]), n->type, loc);
         }
-        return read_cell(y, y_locate(y, n), loc);
+        {YCell saved;return read_cell(y,y_saved_location(y,n,&saved),loc);}
     case YN_UNARY:
         v = y_eval(y, n->a);
         if (!strcmp(n->op, "*"))
@@ -470,11 +542,7 @@ static YValue eval(Y *y, YNode *n) {
             }
             if (!a.aggregate->size)
                 y_fail(y, loc, "pop from empty array");
-            YCell *c = a.aggregate->items[--a.aggregate->size];
-            v = y_copy(y, c->value);
-            c->alive = false;
-            y_invalidate(c->value);
-            a.aggregate->shape[0] = (int64_t)a.aggregate->size;
+            v=y_array_pop(y,a.aggregate,loc);
             return v;
         }
         YFunction *f = n->function;
@@ -497,7 +565,8 @@ static YValue eval(Y *y, YNode *n) {
         }
         if ((y->native_checks & Y_CHECK_NIL) && !f)
             y_fail(y, loc, "call of nil function");
-        YVec args = {0};
+        YCallArguments *arguments = y_arguments_begin(y, n->body.size);
+        YVec args = arguments->arguments;
         for (size_t i = 0; i < n->body.size; ++i) {
             YNode *arg = n->body.data[i];
             YParam *p = f->params.data[i];
@@ -515,18 +584,24 @@ static YValue eval(Y *y, YNode *n) {
             if (at &&
                 (p->type->kind == Y_STRUCT || p->type->kind == Y_ARRAY || p->type->kind == Y_STR))
                 passed = at;
-            else
+            else if (y_value_type(p->type)) {
+                passed = &arguments->cells[i];
+                *passed = (YCell){0};
+                y_cell_set(y,passed, value); passed->alive = true;
+            } else
                 passed = y_cell(y, y_copy(y, value),
                                 false); /* The call binds a cell separately from its view type. */
             if (!arg->location && (p->type->kind == Y_STRUCT || p->type->kind == Y_ARRAY || p->type->kind == Y_STR))
                 passed->temporary_argument = true;
-            YValue *boxed = y_alloc(y, sizeof(*boxed));
+            YValue *boxed = y_value_type(p->type) ? &arguments->values[i] : y_alloc(y, sizeof(*boxed));
             *boxed = value;
             if (value.aggregate || value.receiver) y_push(y, &y->temporaries, boxed);
             y_push(y, &args, boxed);
             y_push(y, &args, passed);
         }
-        return y_call(y, f, args, receiver, loc);
+        YValue result = y_call(y, f, args, receiver, loc);
+        y_arguments_end(y);
+        return result;
     }
     default:
         y_fail(y, loc, "expression execution unavailable");
@@ -546,6 +621,7 @@ YValue y_eval(Y *y, YNode *n) {
         else {result.integer.words[0]=(uint32_t)(value<0?-value:value);result.integer.negative=value<0;}
         return result;
     }
+    if (n->numeric_mode==2) return number_value(number_eval(y,n,NULL),n->type);
     v = eval(y, n);
     }
 #endif
@@ -565,13 +641,43 @@ YValue y_eval(Y *y, YNode *n) {
     }
     return v;
 }
+/* Bindings and register workspaces do not escape a function. Location cells
+   remain separate allocations so borrowed receivers and stale positions keep
+   their original identity and invalidity after frame metadata is reclaimed. */
+static void release_frame(Y *y, YEnv *frame) {
+    for (size_t i = 0; i < frame->bindings.size; ++i)
+        y1_free(y_runtime(y), frame->bindings.data[i]);
+    void *storage[] = {frame->bindings.data, frame->params.data, frame->owned.data,
+        frame->scalar_values, frame->scalar_cells, frame->scalar_locations,
+        frame->scalar_bindings, frame->scalar_arrays, frame->scalar_dirty.data,
+        frame->scalar_packed, frame->scalar_numbers, frame->scalar_dense,
+        frame->scalar_dense_locations};
+    for (size_t i = 0; i < sizeof(storage)/sizeof(*storage); ++i)
+        if (storage[i]) y1_free(y_runtime(y), storage[i]);
+    y1_free(y_runtime(y), frame);
+}
+static bool value_frame(YFunction *f) {
+    if (f->value_frame) return f->value_frame == 2;
+    f->value_frame = 1;
+    if (f->returns_position) return false;
+    for (size_t i = 0; i < f->params.size; ++i)
+        if (!y_value_type(((YParam *)f->params.data[i])->type)) return false;
+    for (size_t i = 0; i < f->results.size; ++i)
+        if (!y_value_type(f->results.data[i])) return false;
+    for (size_t i = 0; i < f->scope->bindings.size; ++i)
+        if (!y_value_type(((YBinding *)f->scope->bindings.data[i])->type)) return false;
+    f->value_frame = 2; return true;
+}
 YValue y_call(Y *y, YFunction *f, YVec given, YCell *receiver, YLoc loc) {
     y->returned_position = NULL;
     if (receiver && f->owner && f->owner->kind == Y_STRUCT && !y->collecting)
         y_collect(y, false);
     if (y->depth++ >= 256)
         y_fail(y, loc, "call stack exhausted");
-    YVec values = {0}, cells = {0};
+    void *value_slots[8], *cell_slots[8];
+    size_t count = f->params.size > 8 ? f->params.size : 8;
+    YVec values = {count > 8 ? y_alloc(y, count * sizeof(void *)) : value_slots, 0, count};
+    YVec cells = {count > 8 ? y_alloc(y, count * sizeof(void *)) : cell_slots, 0, count};
     for (size_t i = 0; i < given.size; i += 2) {
         y_push(y, &values, given.data[i]);
         y_push(y, &cells, given.data[i + 1]);
@@ -579,6 +685,7 @@ YValue y_call(Y *y, YFunction *f, YVec given, YCell *receiver, YLoc loc) {
     YEnv *caller = y->current;
     YFunction *active = y->active;
     YValue *saved_receiver = y->receiver;
+    YValue default_values[8]; YCell default_cells[8];
     for (size_t i = values.size; i < f->params.size; ++i) {
         YParam *p = f->params.data[i];
         if (!p->initial)
@@ -586,13 +693,17 @@ YValue y_call(Y *y, YFunction *f, YVec given, YCell *receiver, YLoc loc) {
         y->current = f->scope ? f->scope->parent : y->globals;
         y->active = NULL;
         y->receiver = NULL;
-        YValue *v = y_alloc(y, sizeof(*v));
+        bool inline_value = i < 8 && y_value_type(p->type);
+        YValue *v = inline_value ? &default_values[i] : y_alloc(y, sizeof(*v));
         YCell*at=p->initial->location?y_locate(y,p->initial):NULL;
         *v=at?read_cell(y,at,loc):y_eval(y,p->initial);v->type=p->initial->type;
         if(p->argument_field){if(!v->aggregate)y_fail(y,loc,"nil receiver in default direct field match");at=v->aggregate->items[p->argument_field-1];*v=read_cell(y,at,loc);}
         *v=y_convert(y,*v,p->type,loc);
         bool borrowed=p->type->kind==Y_STRUCT||p->type->kind==Y_ARRAY||p->type->kind==Y_STR;
-        YCell*passed=at&&borrowed?at:y_cell(y,y_copy(y,*v),false);
+        YCell *passed;
+        if (at && borrowed) passed = at;
+        else if (inline_value) { passed = &default_cells[i]; *passed = (YCell){0}; y_cell_set(y,passed,*v); passed->alive=true; }
+        else passed = y_cell(y,y_copy(y,*v),false);
         if(borrowed&&!at)passed->temporary_argument=true;
         if(v->aggregate||v->receiver)y_push(y,&y->temporaries,v);
         y_push(y, &values, v);
@@ -603,46 +714,74 @@ YValue y_call(Y *y, YFunction *f, YVec given, YCell *receiver, YLoc loc) {
     }
     if (f->builtin) {
         YValue out = y_builtin_call(y, f, values, cells, loc);
+        if (count > 8) { y1_free(y_runtime(y), values.data); y1_free(y_runtime(y), cells.data); }
         --y->depth;
         return out;
     }
     if (f->external) {
         YValue out = y_native_call(y, f, values, loc);
+        if (count > 8) { y1_free(y_runtime(y), values.data); y1_free(y_runtime(y), cells.data); }
         --y->depth;
         return out;
     }
-    YEnv *frame = y_env(y, f->scope->parent, f->scope->file);
+    bool reusable = value_frame(f);
+    YEnv *frame = reusable ? f->available_frames : NULL;
+    if (frame) f->available_frames = frame->available_next;
+    else {
+    frame = y_env(y, f->scope->parent, f->scope->file);
     frame->owner = f->owner;
+    frame->bindings.capacity = f->scope->bindings.size;
+    frame->bindings.data = y_alloc(y, frame->bindings.capacity * sizeof(void *));
     for (size_t i = 0; i < f->scope->bindings.size; ++i) {
         YBinding *old = f->scope->bindings.data[i];
-        YBinding *b = y_bind(y, frame, old->name, loc);
+        YBinding *b = y_alloc(y, sizeof(*b));
         *b = *old;
         b->cell = NULL;
+        frame->bindings.data[frame->bindings.size++] = b;
     }
+    if (reusable) {
+        size_t size = f->scope->bindings.size + f->params.size;
+        frame->value_cells = y_alloc(y, (size ? size : 1) * sizeof(*frame->value_cells));
+        frame->return_values = y_alloc(y, f->results.size * sizeof(*frame->return_values));
+        frame->return_slots = y_alloc(y, f->results.size * sizeof(*frame->return_slots));
+    }
+    }
+    frame->params.size = frame->owned.size = 0;
+    for (size_t i = 0; i < frame->bindings.size; ++i)
+        ((YBinding *)frame->bindings.data[i])->cell = NULL;
     for (size_t i = 0; i < f->params.size; ++i) {
         YParam *p = f->params.data[i];
-        y_push(y, &frame->params, cells.data[i]);
         bool borrowed = p->type->kind == Y_STRUCT || p->type->kind == Y_ARRAY || p->type->kind == Y_STR;
         YCell *parameter = cells.data[i];
+        if (reusable) {
+            parameter = &frame->value_cells[f->scope->bindings.size + i];
+            *parameter = (YCell){0}; y_cell_set(y,parameter, *(YValue *)values.data[i]); parameter->alive = true;
+        }
+        y_push(y, &frame->params, parameter);
         bool owns_temporary = parameter->temporary_argument;
         if (!borrowed || owns_temporary) y_push(y, &frame->owned, parameter);
         parameter->temporary_argument = false;
         if (!strcmp(p->name, "_"))
             continue;
         YBinding *b = y_find(frame, p->name);
-        b->cell = cells.data[i];
+        b->cell = parameter;
         b->type = p->type;
         b->borrowed = borrowed && !owns_temporary;
     }
     y_push(y, &y->frames, frame);
     y->current = frame;
     y->active = f;
-    y->receiver = receiver ? &receiver->value : NULL;
+    YValue receiver_value=receiver?y_cell_value(receiver):(YValue){0};
+    y->receiver=receiver?&receiver_value:NULL;
     if (receiver)
         read_cell(y, receiver, loc);
     YFlow flow = y_exec(y, f->body);
-    YVec out = {0};
+    YVec out = reusable ? flow.values : (YVec){0};
     for (size_t i = 0; i < flow.values.size; ++i) {
+        if (reusable) {
+            *(YValue *)out.data[i] = y_convert(y, *(YValue *)out.data[i], f->results.data[i], loc);
+            continue;
+        }
         YValue *v = y_alloc(y, sizeof(*v));
         *v = y_copy(y, y_convert(y, *(YValue *)flow.values.data[i], f->results.data[i], loc));
         y_push(y, &out, v);
@@ -650,7 +789,7 @@ YValue y_call(Y *y, YFunction *f, YVec given, YCell *receiver, YLoc loc) {
     for (size_t i = 0; i < frame->owned.size; ++i) {
         YCell *cell = frame->owned.data[i];
         cell->alive = false;
-        y_invalidate(cell->value);
+        y_invalidate(y_cell_value(cell));
     }
     if (y->frames.size)
         --y->frames.size;
@@ -658,6 +797,9 @@ YValue y_call(Y *y, YFunction *f, YVec given, YCell *receiver, YLoc loc) {
     y->active = active;
     y->receiver = saved_receiver;
     --y->depth;
+    if (reusable) { frame->available_next = f->available_frames; f->available_frames = frame; }
+    else release_frame(y, frame);
+    if (count > 8) { y1_free(y_runtime(y), values.data); y1_free(y_runtime(y), cells.data); }
     y->results = out;
     y->returned_position = NULL;
     if (f->returns_position) {
@@ -678,13 +820,19 @@ YValue y_call(Y *y, YFunction *f, YVec given, YCell *receiver, YLoc loc) {
     return out.size == 1 ? *(YValue *)out.data[0] : y_default(y, y_type(y, "void"));
 }
 static bool same_location(YCell *left, YCell *right) {
+    while(left->alias)left=left->alias;
+    while(right->alias)right=right->alias;
     if (left == right) return true;
-    if (left->value.type->kind != Y_ARRAY || right->value.type->kind != Y_ARRAY) return false;
-    YAggregate *a = left->value.aggregate, *b = right->value.aggregate;
+    if(left->storage && right->storage && left->type==right->type &&
+       y_array_data(left->storage)+left->index*left->storage->element_size==
+       y_array_data(right->storage)+right->index*right->storage->element_size)return true;
+    if (y_cell_value(left).type->kind != Y_ARRAY || y_cell_value(right).type->kind != Y_ARRAY) return false;
+    YAggregate *a = y_cell_value(left).aggregate, *b = y_cell_value(right).aggregate;
     if (a == b) return true;
     if (!a->size || a->size != b->size || a->rank != b->rank ||
         memcmp(a->shape, b->shape, a->rank * sizeof(int64_t))) return false;
-    return !memcmp(a->items, b->items, a->size * sizeof(YCell *));
+    if(a->element && b->element)return y_array_data(a)==y_array_data(b);
+    return !memcmp(a->items,b->items,a->size*sizeof(YCell *));
 }
 static YCell *each_cell(Y *y, YNode *decl) {
     if (decl->kind == YN_VARIABLE) {
@@ -711,6 +859,13 @@ static YFlow execute(Y *y, YNode *n) {
         }
         break;
     case YN_VARIABLE: {
+        /* Typed initialization never boxes a numeric initializer on a reused
+           local slot. Initializations may write a const declaration's slot. */
+        /* VM_ONLY_BEGIN */
+        if(number_type(n->type) && (!n->a || n->a->numeric_mode==2)) {
+            number_initialize(y,n);break;
+        }
+        /* VM_ONLY_END */
         YValue v = n->a ? y_convert(y, y_eval(y, n->a), n->type, loc) : y_default(y, n->type);
         YBinding *b = binding(y, n);
         /* Scalar slots cannot be captured by method values or stored as references.
@@ -718,9 +873,9 @@ static YFlow execute(Y *y, YNode *n) {
         bool scalar = n->type->kind == Y_INT || n->type->kind == Y_FLOAT ||
                       n->type->kind == Y_BOOL || n->type->kind == Y_CHAR;
         if (scalar && b->cell && b->cell->alive && !b->cell->alias)
-            y_cell_set(b->cell,v);
+            y_cell_set(y,b->cell,v);
         else {
-            b->cell = y_cell(y, y_copy(y, v), n->readonly);
+            b->cell = y_local_cell(y, b, y_copy(y, v), n->readonly);
             if (y->active) y_push(y, &y->current->owned, b->cell);
         }
         break;
@@ -728,7 +883,7 @@ static YFlow execute(Y *y, YNode *n) {
     case YN_ASSIGN: {
         if (strcmp(n->op, "=")) {
             YNode *target = n->left.data[0];
-            YCell *at = y_locate(y, target);
+            YCell saved;YCell *at = y_saved_location(y, target,&saved);
             if(scalar_type(target->type) && scalar_tree(y,n->right.data[0])) {
                 int64_t old_scalar=scalar_read(y,at,loc);
                 if(!n->fast_opcode) {
@@ -739,6 +894,22 @@ static YFlow execute(Y *y, YNode *n) {
                 scalar_store(y,at,scalar_operation(y,n->fast_opcode,old_scalar,rhs_scalar,target->type,loc),loc);
                 break;
             }
+            /* VM_ONLY_BEGIN */
+            if (number_type(target->type) && ((YNode *)n->right.data[0])->numeric_mode == 2) {
+                double old_number = number_get(y, at, loc);
+                if (!n->fast_opcode) {
+                    char operation[4] = {0}; memcpy(operation, n->op, strlen(n->op) - 1);
+                    n->fast_opcode = scalar_opcode(operation);
+                }
+                YNode *right = n->right.data[0];
+                double rhs_number = number_eval(y, right, NULL);
+                YType *operation_type = n->syntax ? n->syntax : target->type;
+                double value = number_op(y, n->fast_opcode, old_number, rhs_number, operation_type, loc);
+                value = number_convert(y, value, operation_type, target->type, loc);
+                number_store(y, at, value, target->type, loc);
+                break;
+            }
+            /* VM_ONLY_END */
             YValue old = y_copy(y, read_cell(y, at, loc));
             YValue rhs = y_eval(y, n->right.data[0]);
             size_t len = strlen(n->op);
@@ -751,10 +922,17 @@ static YFlow execute(Y *y, YNode *n) {
         if (n->left.size == 1 && n->right.size == 1) {
             YNode *target = n->left.data[0];
             bool discard = target->kind == YN_NAME && !strcmp(target->name, "_");
-            YCell *at = discard ? NULL : y_locate(y, target);
+            YCell saved;YCell *at = discard ? NULL : y_saved_location(y, target,&saved);
             if(!discard && scalar_type(target->type) && scalar_tree(y,n->right.data[0])) {
                 scalar_store(y,at,scalar_eval(y,n->right.data[0]),loc);break;
             }
+            /* VM_ONLY_BEGIN */
+            if (!discard && number_type(target->type) && ((YNode *)n->right.data[0])->numeric_mode == 2) {
+                YNode *right=n->right.data[0];double value=number_eval(y,right,NULL);
+                if(right->type!=target->type)value=number_convert(y,value,right->type,target->type,loc);
+                number_store(y,at,value,target->type,loc);break;
+            }
+            /* VM_ONLY_END */
             YValue value = y_copy(y, y_eval(y, n->right.data[0]));
             if (at) {
                 read_cell(y, at, loc);
@@ -762,38 +940,44 @@ static YFlow execute(Y *y, YNode *n) {
             }
             break;
         }
-        YVec targets = {0};
+        void *target_slots[8], *value_slots[8]; YValue assigned_values[8];
+        bool small_assignment = n->left.size <= 8;
+        YCell saved_slots[8];YCell *saved=small_assignment?saved_slots:y_alloc(y,n->left.size*sizeof(*saved));
+        YVec targets = {small_assignment ? target_slots : NULL, 0, small_assignment ? 8 : 0};
         for (size_t i = 0; i < n->left.size; ++i) {
             YNode *left = n->left.data[i];
             if (left->kind == YN_NAME && !strcmp(left->name, "_")) {
                 y_push(y, &targets, NULL);
                 continue;
             }
-            YCell *at = y_locate(y, left);
+            YCell *at = y_saved_location(y, left,&saved[i]);
             while (at->alias) at = at->alias;
             for (size_t j = 0; j < targets.size; ++j)
                 if ((y->native_checks & Y_CHECK_DUPLICATE) && targets.data[j] && same_location(targets.data[j], at))
                     y_fail(y, loc, "duplicate assignment target");
             y_push(y, &targets, at);
         }
-        YVec values = {0};
+        YVec values = {small_assignment ? value_slots : NULL, 0, small_assignment ? 8 : 0};
         if (n->right.size == 1) {
             YValue v = y_eval(y, n->right.data[0]);
             if (n->left.size > 1) {
                 for (size_t i = 0; i < y->results.size; ++i) {
-                    YValue *item = y_alloc(y, sizeof(*item));
+                    YValue *item = small_assignment ? &assigned_values[values.size] : y_alloc(y, sizeof(*item));
                     *item = y_copy(y, *(YValue *)y->results.data[i]);
+                    if (item->aggregate || item->receiver) y_push(y, &y->temporaries, item);
                     y_push(y, &values, item);
                 }
             } else {
-                YValue *item = y_alloc(y, sizeof(*item));
+                YValue *item = small_assignment ? &assigned_values[values.size] : y_alloc(y, sizeof(*item));
                 *item = y_copy(y, v);
+                if (item->aggregate || item->receiver) y_push(y, &y->temporaries, item);
                 y_push(y, &values, item);
             }
         } else
             for (size_t i = 0; i < n->right.size; ++i) {
-                YValue *item = y_alloc(y, sizeof(*item));
+                YValue *item = small_assignment ? &assigned_values[values.size] : y_alloc(y, sizeof(*item));
                 *item = y_copy(y, y_eval(y, n->right.data[i]));
+                if (item->aggregate || item->receiver) y_push(y, &y->temporaries, item);
                 y_push(y, &values, item);
             }
         if (values.size != n->left.size)
@@ -812,12 +996,12 @@ static YFlow execute(Y *y, YNode *n) {
         break;
     }
     case YN_IF:
-        return y_exec(y, truth(y, y_eval(y, n->a), loc) ? n->first : n->second);
+        return y_exec(y, condition(y,n->a) ? n->first : n->second);
     case YN_WHILE:
     case YN_FOR:
         if (n->kind == YN_FOR)
             y_exec(y, n->first);
-        while (!n->a || truth(y, y_eval(y, n->a), loc)) {
+        while (!n->a || condition(y,n->a)) {
             if (++y->steps > y->step_limit)
                 y_fail(y, loc, "execution step limit exceeded");
             YFlow f = y_exec(y, n->kind == YN_WHILE ? n->first : n->second);
@@ -840,18 +1024,18 @@ static YFlow execute(Y *y, YNode *n) {
                 item = y_default(y, y_type(y, "char"));
                 item.character = y_decode(y, source.text, &at, loc);
             } else if (source.aggregate->rank == 1) {
-                item = source.aggregate->items[index++]->value;
+                item = y_item_value(source.aggregate,index++);
             } else {
                 size_t count = source.aggregate->size / (size_t)source.aggregate->shape[0];
                 item =
                     y_default(y, y_array_type(y, source.type->element, source.aggregate->shape + 1,
                                               source.aggregate->rank - 1));
                 for (size_t i = 0; i < count; ++i)
-                    y_cell_set(item.aggregate->items[i],
-                        y_copy(y, source.aggregate->items[index * count + i]->value));
+                    y_item_set(y,item.aggregate,i,
+                        y_copy(y, y_item_value(source.aggregate,index * count + i)));
                 ++index;
             }
-            if (target) y_write(y, target, y_convert(y, item, target->value.type, loc), loc);
+            if (target) y_write(y, target, y_convert(y, item, y_cell_value(target).type, loc), loc);
             YFlow f = y_exec(y, n->second);
             if (f.flow == 1)
                 return f;
@@ -881,9 +1065,7 @@ static YFlow execute(Y *y, YNode *n) {
             return next;
         }
         for (size_t i = 0; i < n->right.size; ++i) {
-            YValue *v = y_alloc(y, sizeof(*v));
-            *v = y_copy(y, y_eval(y, n->right.data[i]));
-            y_push(y, &next.values, v);
+            y_flow_append(y, &next, y_copy(y, y_eval(y, n->right.data[i])));
         }
         return next;
     case YN_BREAK:
@@ -917,6 +1099,7 @@ static YFlow execute(Y *y, YNode *n) {
 }
 
 #endif
+#include "numeric_ir.inc"
 #ifndef Y1_AOT_ONLY
 void y_prepare(Y *y,YNode *node) {
     if(!node || node->prepared) return;
@@ -931,9 +1114,23 @@ void y_prepare(Y *y,YNode *node) {
         for(size_t i=0;i<node->function->params.size;++i) y_prepare(y,((YParam *)node->function->params.data[i])->initial);
     }
     scalar_tree(y,node);scalar_statements(y,node);scalar_compile(y,node);
+    number_tree(y,node);
+    if(node->kind==YN_ASSIGN && node->left.size==1 && node->right.size==1) {
+        YNode *target=node->left.data[0],*right=node->right.data[0];
+        if(number_type(target->type) && right->numeric_mode==2 &&
+           ((target->kind==YN_INDEX && target->numeric_mode==2) || scalar_name(target))) {
+            if(strcmp(node->op,"=")){
+                char op[4]={0};size_t size=strlen(node->op);memcpy(op,node->op,size-1);
+                node->fast_opcode=scalar_opcode(op);
+            }
+            if(!strcmp(node->op,"=") || node->fast_opcode)node->native_statement=number_assignment;
+        }
+    }
     if(node->kind==YN_SWITCH)for(size_t arm=0;arm<node->arms.size;++arm){
         YNode *branch=node->arms.data[arm];for(size_t label=0;label<branch->labels.size;++label)y_prepare(y,branch->labels.data[label]);
     }
+    node->numeric_region=number_region_statement(node);
+    numeric_region_compile(y,node);
 }
 #else
 void y_prepare(Y*y,YNode*node){y_fail(y,node?node->token.loc:(YLoc){0},"AST preparation is unavailable in compiled programs");}
@@ -941,27 +1138,42 @@ void y_prepare(Y*y,YNode*node){y_fail(y,node?node->token.loc:(YLoc){0},"AST prep
 YFlow y_exec(Y *y, YNode *n) {
     size_t roots = y->temporaries.size;
     if (!y->collecting && y->objects.size && y->steps >= y->next_collection) {
+        bool running=y->scalar_running;y->scalar_running=false;
         y->next_collection = y->steps + 128;
         y_collect(y, false);
+        y->scalar_running=running;++y->scalar_epoch;
     }
     YFlow out = {0};
     bool running=y->scalar_running;
-    if(n && n->native_statement){y->scalar_running=false;out=n->native_statement(y,n);}
+#ifndef Y1_AOT_ONLY
+    if(n && n->numeric_region && !running){y->scalar_running=true;++y->scalar_epoch;}
+#endif
+    if(n && n->native_statement){
+        if(!n->numeric_region)y->scalar_running=false;
+        out=n->native_statement(y,n);
+    }
 #ifdef Y1_AOT_ONLY
     else if(n)y_fail(y,n->token.loc,"missing compiled statement");
 #else
+    else if(n && n->numeric_region && n->fast_statement!=2) {
+        if(!n->region_plan || y->objects.size || y->step_limit!=UINT64_MAX ||
+           !numeric_region_execute(y,n->region_plan))
+            out.flow=number_region_run(y,n,y->objects.size!=0 || y->step_limit!=UINT64_MAX);
+    }
     else if(n && (!y->active || !y->active->returns_position) && n->fast_statement==2) {
-        y->scalar_running=true;++y->scalar_epoch;
+        if(!y->scalar_running)++y->scalar_epoch;
+        y->scalar_running=true;
         /* Pure scalar blocks cannot create classes or call user code. With no
            heap objects or finite execution budget, per-statement ticks are unobservable. */
         if(n->scalar_plan && !y->objects.size && y->step_limit==UINT64_MAX)scalar_run_plan(y,n->scalar_plan,&out);
         else out.flow=scalar_execute(y,n,&out,y->objects.size!=0 || y->step_limit!=UINT64_MAX);
-    } else {y->scalar_running=false;out=execute(y,n);}
+    } else {if(!n || !n->numeric_region)y->scalar_running=false;out=execute(y,n);}
 #endif
     y->scalar_running=running;
     y->temporaries.size = roots;
     return out;
 }
+bool y_c_condition(Y*y,YNode*n){return condition(y,n);}
 YBinding *y_c_binding(Y*y,YNode*n){return binding(y,n);}
 YValue y_c_read(Y*y,YCell*c,YLoc l){return read_cell(y,c,l);}
 bool y_c_truth(Y*y,YValue v,YLoc l){return truth(y,v,l);}
@@ -979,3 +1191,10 @@ void y_c_scalar_init(YCScalar*c,YNode*site,uint16_t symbol,int64_t value,bool ar
 }
 YAggregate *y_c_scalar_array(YCScalar*c,uint16_t symbol,YNode*site){return ir_storage(c,symbol,site);}
 int64_t y_c_scalar_read(YCScalar*c,YCell*cell,YLoc l){return scalar_read(c->y,cell,l);}
+void y_c_scalar_pack_flush(YCPacked*p){ir_pack_flush(p);}
+void y_c_scalar_pack_load(YCScalar*c,YCPacked*p,uint16_t symbol,YNode*site,size_t count){
+    YAggregate*array=ir_storage(c,symbol,site);
+    if(array->size!=count)y_fail(c->y,site->token.loc,"array shape mismatch");
+    for(size_t i=0;i<count;++i)p->values[i]=y_item_integer(array,i);
+    p->size=count;p->storage=array;
+}

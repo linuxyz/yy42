@@ -1,0 +1,34 @@
+# To display the perf.data header info, please use --header/--header-only options.
+#
+#
+# Total Lost Samples: 0
+#
+# Samples: 9K of event 'task-clock:u'
+# Event count (approx.): 19889779400
+#
+# Overhead  Command  Shared Object  Symbol                 
+# ........  .......  .............  .......................
+#
+    17.99%  y1-g0    y1-g0          [.] number_eval
+    12.75%  y1-g0    y1-g0          [.] scalar_offset
+    12.05%  y1-g0    y1-g0          [.] scalar_eval
+     9.92%  y1-g0    y1-g0          [.] number_assignment
+     7.77%  y1-g0    y1-g0          [.] scalar_array.isra.0
+     7.75%  y1-g0    y1-g0          [.] execute.constprop.0
+     6.32%  y1-g0    y1-g0          [.] y_exec
+     5.80%  y1-g0    y1-g0          [.] y_cell_alive
+     4.91%  y1-g0    y1-g0          [.] number_op
+     4.81%  y1-g0    y1-g0          [.] number_get
+     4.13%  y1-g0    y1-g0          [.] binding
+     2.02%  y1-g0    y1-g0          [.] scalar_execute
+     1.83%  y1-g0    y1-g0          [.] y_storage_alive
+     0.54%  y1-g0    y1-g0          [.] scalar_operation
+     0.47%  y1-g0    y1-g0          [.] y_item_integer
+     0.36%  y1-g0    y1-g0          [.] y_cell_scalar
+     0.34%  y1-g0    y1-g0          [.] y1_math_sqrt
+     0.12%  y1-g0    y1-g0          [.] condition
+
+
+#
+# (Tip: To see callchains in a more compact form: perf report -g folded)
+#

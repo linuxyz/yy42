@@ -1,0 +1,8 @@
+// coding: utf-8
+import ./data;
+
+fn update(i32[*] items) {
+    items[0] = 42;
+}
+
+str label = "编辑器 😀"; update(data.items);

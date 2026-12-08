@@ -1,0 +1,8 @@
+// test: {}
+fn skip(i32[] view,i32[*] owner){
+    owner.pop();i32 n;
+    while(n<1){if(false){n+=view[0];}n+=1;}
+    assert(n==1);
+}
+i32[*] values=[1];skip(values,values);
+out("ok\n");

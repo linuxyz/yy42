@@ -1,0 +1,4 @@
+// test: {"phase":"compile"}
+struct Text {str data;}
+out("must not execute\n");
+const u64 bytes=sizeof(Text);

@@ -1,0 +1,3 @@
+// test: {"phase":"runtime","error":"inexact integer to float conversion","stdout":""}
+fn convert(i32 x) f32 { return f32(x); }
+f32 answer = convert(16777217);

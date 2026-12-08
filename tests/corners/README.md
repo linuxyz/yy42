@@ -9,7 +9,7 @@ python tools/test_corners.py --level y0
 python tools/test_corners.py --filter views/
 ```
 
-测试目录按数字词法、整数后缀、浮点舍入、原始字符串、数组视图、函数类型、条件表达式、方法接收者、赋值顺序、switch 标签及系统接口组织。新增或修改测试时编辑 `tools/generate_corner_cases.py`，再运行该工具生成源文件；`--check` 检查源文件与用例目录一致。
+测试目录按数字词法、整数后缀、浮点舍入、原始字符串、数组视图、函数类型、条件表达式、方法接收者、赋值顺序、switch 标签及系统接口组织。生成用例在 `tools/generate_corner_cases.py` 中维护，`--check` 校验其源文件内容。C11 代码生成、数值执行、直接字段、位置返回和存储专项目录允许独立维护测试文件；新增程序仍需提供阶段元数据并参加同一测试入口。
 
 源文件第二行的 JSON 元数据定义预期阶段：
 

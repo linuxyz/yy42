@@ -1,5 +1,6 @@
 #include "yy42.h"
 #include "builtins.h"
+#include "analysis.h"
 #include <string.h>
 #include <stdlib.h>
 #include <limits.h>
@@ -87,17 +88,14 @@ static void call_warnings(Y *y, YFunction *function, YNode *call) {
         YNode *arg = i<call->body.size?call->body.data[i]:param->initial;
         if(!arg)continue;
         if (arg->copy_arg && param->readonly)
-            fprintf(stderr, "%s:%d:%d: warning: copy argument for const parameter\n",
-                    arg->token.loc.file, arg->token.loc.line, arg->token.loc.column);
+            y_warn(y, arg->token.loc, "copy argument for const parameter");
         if (!function->mutates_shape || !composite(arg->type))
             continue;
         YBinding *root = argument_root(arg);
         for (size_t j = i + 1; root && j < function->params.size; ++j)
             if (root == argument_root(j<call->body.size?call->body.data[j]:((YParam*)function->params.data[j])->initial)) {
-                fprintf(stderr,
-                        "%s:%d:%d: warning: aliased composite arguments may be invalidated by "
-                        "array length changes\n",
-                        call->token.loc.file, call->token.loc.line, call->token.loc.column);
+                y_warn(y, call->token.loc, "[W0110] aliased composite arguments may be invalidated by "
+                       "array length changes");
                 return;
             }
     }
@@ -135,7 +133,7 @@ static bool constant(YNode *n) {
         return true;
     if (n->kind == YN_NAME) {
         YBinding *b = n->binding;
-        return b && b->readonly && b->value.type;
+        return b && b->readonly && b->constant && b->constant->type;
     }
     if (n->kind == YN_UNARY)
         return strcmp(n->op, "*") && constant(n->a);
@@ -163,7 +161,7 @@ static YInt const_int(Y *y, YNode *n) {
         return y_number(y, n->token).integer;
     }
     if (n->kind == YN_NAME)
-        return ((YBinding *)n->binding)->value.integer;
+        return ((YBinding *)n->binding)->constant->integer;
     if (n->kind == YN_SIZEOF) {
         size_t size, align;
         y_layout(y, n->syntax, &size, &align, n->token.loc);
@@ -245,7 +243,7 @@ static YType *resolve(Y *y, YType *s, YLoc loc) {
     const char *dot = strchr(part, '.');
     YBinding *b = y_find(y->current, dot ? y_string(y, part, (size_t)(dot-part)) : part);
     while (dot && b) {
-        YEnv *scope = b->is_type ? b->type->scope : b->value.module;
+        YEnv *scope = b->is_type ? b->type->scope : b->constant ? b->constant->module : NULL;
         if (!scope) y_fail(y, loc, "qualified type requires module or type");
         part = dot + 1;
         dot = strchr(part, '.');
@@ -260,7 +258,7 @@ static YType *resolve(Y *y, YType *s, YLoc loc) {
         }
     }
     if (!b || !b->is_type)
-        y_fail(y, loc, "unknown name: %s", s->name);
+        y_fail(y, loc, "[E0140] unknown name: %s", s->name);
     return b->type;
 }
 static void require(Y *y, YNode *n, YType *t, bool copy) {
@@ -303,12 +301,120 @@ static int argument_match(Y *y, YNode *arg, YType *target, bool readonly,
         *selected = direct_field(y, arg, target, writable);
     return *selected ? 10000 : -1;
 }
+typedef struct {
+    YFunction *function;
+    int *quality;
+    size_t defaults;
+    bool removed;
+} YCallCandidate;
+
+static YFunction *select_call(Y *y, YBinding *binding, YNode *call, YType *expected) {
+    YVec candidates = {0};
+    size_t count = call->body.size;
+    size_t arity_distance = SIZE_MAX, minimum = 0, maximum = 0;
+    size_t mismatch = 0;
+    YType *actual = NULL;
+    YParam *wanted = NULL;
+    bool readonly = false, invalid_copy = false;
+    for (size_t k = 0; k < binding->functions.size; ++k) {
+        YFunction *function = binding->functions.data[k];
+        if (!visible_function(y, function)) continue;
+        size_t required = function->params.size;
+        while (required && ((YParam *)function->params.data[required - 1])->initial) --required;
+        if (count < required || count > function->params.size) {
+            size_t distance = count < required ? required - count : count - function->params.size;
+            if (distance < arity_distance) {
+                arity_distance = distance;
+                minimum = required;
+                maximum = function->params.size;
+            }
+            continue;
+        }
+        YCallCandidate *candidate = y_alloc(y, sizeof(*candidate));
+        candidate->function = function;
+        candidate->defaults = function->params.size - count;
+        candidate->quality = y_alloc(y, count * sizeof(*candidate->quality));
+        bool feasible = true;
+        for (size_t i = 0; i < count; ++i) {
+            YParam *parameter = function->params.data[i];
+            int field;
+            candidate->quality[i] = argument_match(y, call->body.data[i], parameter->type,
+                                                   parameter->readonly, !function->external, &field);
+            if (candidate->quality[i] < 0) {
+                if (!wanted || i > mismatch) {
+                    YNode *argument = call->body.data[i];
+                    mismatch = i;
+                    actual = argument->type;
+                    wanted = parameter;
+                    invalid_copy = argument->copy_arg && !composite(parameter->type);
+                    readonly = argument->readonly_path && !parameter->readonly && composite(parameter->type) &&
+                        (y_match(actual, parameter->type) >= 0 ||
+                         (!function->external && direct_field(y, argument, parameter->type, false)));
+                }
+                feasible = false;
+                break;
+            }
+        }
+        if (feasible) y_push(y, &candidates, candidate);
+    }
+    if (!candidates.size) {
+        const char *name = call->a->name;
+        if (wanted) {
+            YNode *argument = call->body.data[mismatch];
+            const char *reason = invalid_copy ? "; the copy marker requires a composite parameter" :
+                                 readonly ? "; a writable argument is required, but this argument is read-only" : "";
+            y_fail(y, argument->token.loc,
+                   "[%s] no matching overload for '%s': argument %zu has type %s; expected %s%s%s",
+                   invalid_copy ? "E0123" : readonly ? "E0122" : "E0120",
+                   name, mismatch + 1, actual->name, wanted->readonly ? "const " : "",
+                   wanted->type->name, reason);
+        }
+        if (arity_distance != SIZE_MAX) {
+            if (minimum == maximum)
+                y_fail(y, call->token.loc, "[E0121] no matching overload for '%s': expected %zu arguments, got %zu",
+                       name, minimum, count);
+            y_fail(y, call->token.loc, "[E0121] no matching overload for '%s': closest overload accepts %zu to %zu arguments, got %zu",
+                   name, minimum, maximum, count);
+        }
+        y_fail(y, call->token.loc, "[E0120] no matching overload for '%s': no visible overloads", name);
+    }
+    for (size_t i = 0; i < candidates.size; ++i) {
+        YCallCandidate *candidate = candidates.data[i];
+        for (size_t j = 0; j < candidates.size; ++j) {
+            if (i == j) continue;
+            YCallCandidate *other = candidates.data[j];
+            bool worse = false, better = false;
+            for (size_t a = 0; a < count; ++a) {
+                worse |= other->quality[a] > candidate->quality[a];
+                better |= other->quality[a] < candidate->quality[a];
+            }
+            if (!worse && (better || other->defaults < candidate->defaults)) {
+                candidate->removed = true;
+                break;
+            }
+        }
+    }
+    YFunction *first = NULL, *exact = NULL;
+    size_t exact_count = 0;
+    for (size_t i = 0; i < candidates.size; ++i) {
+        YCallCandidate *candidate = candidates.data[i];
+        if (candidate->removed) continue;
+        YFunction *function = candidate->function;
+        if (!first) first = function;
+        if (expected && ((function->results.size == 1 && function->results.data[0] == expected) ||
+                         (!function->results.size && expected->kind == Y_VOID))) {
+            exact = function;
+            ++exact_count;
+        }
+    }
+    return exact_count == 1 ? exact : first;
+}
 static YBinding *member_binding(Y *y, YNode *n) {
     YType *t = y_infer(y, n->a, NULL);
     if (t->kind != Y_MODULE)
         return NULL;
     YBinding *owner = n->a->binding;
-    YEnv *module = owner ? owner->value.module : n->a->module;
+    YEnv *module = owner ? owner->constant ? owner->constant->module : NULL : n->a->module;
     YBinding *b = NULL;for(size_t i=0;i<module->bindings.size;++i){YBinding*candidate=module->bindings.data[i];if(!strcmp(candidate->name,n->name)){b=candidate;break;}}
     if (!b || n->name[0] == '_')
         y_fail(y, n->token.loc, "unknown exported name: %s", n->name);
@@ -357,7 +463,7 @@ YType *y_infer(Y *y, YNode *n, YType *expected) {
         }
         YBinding *b = y_find(y->current, n->name);
         if (!b)
-            y_fail(y, loc, "unknown name: %s", n->name);
+            y_fail(y, loc, "[E0140] unknown name: %s", n->name);
         n->binding = b;
         if (b->functions.size) {
             for (size_t i = 0; i < b->functions.size; ++i) {
@@ -671,44 +777,35 @@ YType *y_infer(Y *y, YNode *n, YType *expected) {
             }
         }
         YBinding *b = NULL;
+        bool method_call = false;
         if (n->a->kind == YN_NAME)
             b = y_find(y->current, n->a->name);
-        else if (n->a->kind == YN_MEMBER)
+        else if (n->a->kind == YN_MEMBER) {
             b = member_binding(y, n->a);
-        YFunction *best = NULL;
-        int score = INT_MAX;
-        if (b && b->functions.size) {
-            for (size_t k = 0; k < b->functions.size; ++k) {
-                YFunction *f = b->functions.data[k];
-                if(!visible_function(y,f))continue;
-                size_t required = f->params.size;
-                while (required && ((YParam *)f->params.data[required - 1])->initial)
-                    --required;
-                if (n->body.size < required || n->body.size > f->params.size)
-                    continue;
-                int sum = 0;
-                bool ok = true;
-                for (size_t i = 0; i < n->body.size; ++i) {
-                    YParam *p = f->params.data[i];
-                    YNode *arg = n->body.data[i];
-                    int selected;
-                    int match = argument_match(y, arg, p->type, p->readonly, !f->external,
-                                               &selected);
-                    if (match < 0) {
-                        ok = false;
-                        break;
+            if (!b) {
+                YType *owner = y_infer(y, n->a->a, NULL);
+                if ((owner->kind == Y_STRUCT || owner->kind == Y_CLASS) &&
+                    member_visible(y, owner, n->a->name)) {
+                    for (size_t i = 0; i < owner->scope->bindings.size; ++i) {
+                        YBinding *candidate = owner->scope->bindings.data[i];
+                        if (!strcmp(candidate->name, n->a->name) && candidate->functions.size) {
+                            b = candidate;
+                            method_call = true;
+                            break;
+                        }
                     }
-                    sum += match;
-                }
-                if (ok && (sum < score || (sum == score && expected && f->results.size == 1 &&
-                                           f->results.data[0] == expected))) {
-                    best = f;
-                    score = sum;
                 }
             }
-            if (!best)
-                y_fail(y, loc, "no matching overload");
+        }
+        YFunction *best = NULL;
+        if (b && b->functions.size) {
+            best = select_call(y, b, n, expected);
             n->function = best;
+            if (method_call) {
+                n->a->function = best;
+                n->a->type = best->type;
+            } else
+                n->a->binding = b;
             n->argument_fields = y_alloc(y, n->body.size * sizeof(int));
             for (size_t i = 0; i < n->body.size; ++i) {
                 YParam *p = best->params.data[i];
@@ -748,27 +845,73 @@ YType *y_infer(Y *y, YNode *n, YType *expected) {
     return t;
 }
 static void check_stmt(Y *, YNode *);
-static bool falls(YNode *n) {
+/* Evaluate only checked constant trees. Names become literals so compile-time
+   control-flow analysis never reads an uninitialized runtime binding. */
+static YNode *constant_tree(Y *y, YNode *n) {
+    if (!n) return NULL;
+    YNode *copy = y_alloc(y, sizeof(*copy));
+    *copy = *n;
+    if (n->kind == YN_NAME) {
+        YBinding *binding = n->binding;
+        copy->kind = YN_LITERAL;
+        copy->literal_value = y_alloc(y, sizeof(*copy->literal_value));
+        *copy->literal_value = *binding->constant;
+        if (n->type->kind == Y_BOOL)
+            copy->literal_value->boolean = !y_int_zero(binding->constant->integer);
+        else if (n->type->kind == Y_CHAR)
+            copy->literal_value->character = binding->constant->integer.words[0];
+        return copy;
+    }
+    copy->a = n->kind == YN_CALL ? n->a : constant_tree(y, n->a);
+    copy->b = constant_tree(y, n->b);
+    copy->c = constant_tree(y, n->c);
+    copy->body = (YVec){0};
+    for (size_t i = 0; i < n->body.size; ++i)
+        y_push(y, &copy->body, constant_tree(y, n->body.data[i]));
+    return copy;
+}
+YInt y_case_constant(Y *y, YNode *label) {
+    if (!constant(label))
+        y_fail(y, label->token.loc, "expected compile-time constant");
+    YValue value = y_eval(y, constant_tree(y, label));
+    if (value.type->kind == Y_BOOL) return y_int(value.boolean);
+    if (value.type->kind == Y_CHAR) return y_int(value.character);
+    return value.integer;
+}
+static bool loop_break(YNode *n) {
+    if (!n) return false;
+    if (n->kind == YN_BREAK) return true;
+    if (n->kind == YN_WHILE || n->kind == YN_FOR || n->kind == YN_EACH ||
+        n->kind == YN_FUNCTION) return false;
+    if (loop_break(n->first) || loop_break(n->second) || loop_break(n->third)) return true;
+    for (size_t i = 0; i < n->body.size; ++i)
+        if (loop_break(n->body.data[i])) return true;
+    for (size_t i = 0; i < n->arms.size; ++i)
+        if (loop_break(n->arms.data[i])) return true;
+    return false;
+}
+static bool falls(Y *y, YNode *n) {
     if (!n)
         return true;
     if (n->kind == YN_RETURN || n->kind == YN_BREAK || n->kind == YN_CONTINUE)
         return false;
     if (n->kind == YN_BLOCK) {
         for (size_t i = 0; i < n->body.size; ++i)
-            if (!falls(n->body.data[i]))
+            if (!falls(y, n->body.data[i]))
                 return false;
         return true;
     }
     if (n->kind == YN_IF)
-        return !n->second || falls(n->first) || falls(n->second);
+        return !n->second || falls(y, n->first) || falls(y, n->second);
     if (n->kind == YN_SWITCH) {
         for (size_t i = 0; i < n->arms.size; ++i)
-            if (falls(n->arms.data[i]))
+            if (falls(y, n->arms.data[i]))
                 return true;
         return false;
     }
     if ((n->kind == YN_WHILE || n->kind == YN_FOR) &&
-        (!n->a || n->a->kind == YN_LITERAL && !strcmp(n->a->token.text.data, "true")))
+        !loop_break(n->kind == YN_WHILE ? n->first : n->second) &&
+        (!n->a || constant(n->a) && y_eval(y, constant_tree(y, n->a)).boolean))
         return false;
     return true;
 }
@@ -791,7 +934,7 @@ static void check_function(Y *y, YFunction *f) {
         b->initialized = true;
     }
     check_stmt(y, f->body);
-    if (f->results.size && falls(f->body))
+    if (f->results.size && falls(y, f->body))
         y_fail(y, f->loc, "value-returning function may fall through");
     y->current = saved;
     y->active = active;
@@ -839,8 +982,11 @@ static void check_stmt(Y *y, YNode *n) {
     YLoc loc = n->token.loc;
     switch (n->kind) {
     case YN_BLOCK:
-        for (size_t i = 0; i < n->body.size; ++i)
+        for (size_t i = 0; i < n->body.size; ++i) {
+            if (i && !falls(y, n->body.data[i - 1]))
+                y_fail(y, ((YNode *)n->body.data[i])->token.loc, "unreachable statement");
             check_stmt(y, n->body.data[i]);
+        }
         break;
     case YN_VARIABLE: {
         YType *t = resolve(y, n->syntax, loc);
@@ -857,8 +1003,9 @@ static void check_stmt(Y *y, YNode *n) {
             require(y, n->a, t, true);
             if (n->readonly && constant(n->a) &&
                 (t->kind == Y_INT || t->kind == Y_BOOL || t->kind == Y_CHAR)) {
-                b->value.type = t;
-                b->value.integer = const_int(y, n->a);
+                b->constant=y_alloc(y,sizeof(*b->constant));
+                b->constant->type = t;
+                b->constant->integer = const_int(y, n->a);
             }
         }
         break;
@@ -982,8 +1129,9 @@ static void check_stmt(Y *y, YNode *n) {
         t->kind = Y_MODULE;
         t->name = n->name;
         b->type = t;
-        b->value.type = t;
-        b->value.module = module;
+        b->constant=y_alloc(y,sizeof(*b->constant));
+        b->constant->type = t;
+        b->constant->module = module;
         n->module = module;
         n->binding = b;
         break;
@@ -993,7 +1141,7 @@ static void check_stmt(Y *y, YNode *n) {
             if (n->left.size != 1 || n->right.size != 1)
                 y_fail(y, loc, "compound assignment requires one target and one value");
             YNode *target=n->left.data[0];YType *a=y_infer(y,target,NULL),*b=y_infer(y,n->right.data[0],a);
-            if (!target->location || !target->writable)y_fail(y,loc,"assignment requires writable location");
+            if (!target->location || !target->writable)y_fail(y,target->token.loc,"[E0130] assignment requires writable location");
             YNode operation={0};operation.kind=YN_BINARY;operation.token=n->token;operation.a=target;operation.b=n->right.data[0];
             operation.op=y_string(y,n->op,strlen(n->op)-1);
             if (b->kind==Y_STRUCT || b->kind==Y_CLASS)y_fail(y,loc,"compound assignment does not perform direct field matching");
@@ -1013,7 +1161,7 @@ static void check_stmt(Y *y, YNode *n) {
                 continue;
             YType *t = y_infer(y, target, NULL);
             if (!target->location || !target->writable)
-                y_fail(y, loc, "assignment requires writable location");
+                y_fail(y, target->token.loc, "[E0130] assignment requires writable location");
             if (n->left.size == n->right.size)
                 require(y, n->right.data[i], t, true);
         }
@@ -1058,7 +1206,7 @@ static void check_stmt(Y *y, YNode *n) {
             for (size_t j = 0; j < arm->labels.size; ++j) {
                 YNode *label = arm->labels.data[j];
                 require(y, label, t, false);
-                YInt value = const_int(y, label);
+                YInt value = y_case_constant(y, label);
                 for (size_t k = 0; k < labels.size; ++k)
                     if (!y_int_compare(value, *(YInt *)labels.data[k]))
                         y_fail(y, loc, "duplicate case value");
@@ -1084,7 +1232,7 @@ static void check_stmt(Y *y, YNode *n) {
             if (!value->location || (actual != target && !array_view) ||
                 (!y->active->result_readonly && !value->writable))
                 y_fail(y, loc, "position return requires compatible location and access");
-            if (owned_local(y, value)) y_fail(y, loc, "cannot return local position");
+            if (owned_local(y, value)) y_fail(y, value->token.loc, "[E0131] cannot return local position");
         } else
             for (size_t i = 0; i < n->right.size; ++i)
                 require(y, n->right.data[i], y->active->results.data[i], true);
@@ -1108,7 +1256,7 @@ void y_check(Y *y, YNode *n, YEnv *scope) {
     check_stmt(y, n);
     if(y->warnings)for(size_t i=first_function;i<y->functions.size;++i){YFunction*f=y->functions.data[i];
         if(f->loc.file&&scope->file&&!strcmp(f->loc.file,scope->file)&&f->name[0]!='_'&&public_type(f->owner,0)&&!y_function_exported(f))
-            fprintf(stderr,"%s:%d:%d: warning: function signature contains a private type; callable only within its module\n",f->loc.file,f->loc.line,f->loc.column);}
+            y_warn(y,f->loc,"function signature contains a private type; callable only within its module");}
     y_prepare(y,n);
     y->current = saved;
 }

@@ -1,0 +1,6 @@
+// test: {"phase":"compile"}
+i32 storage;
+fn location() const i32& { return storage; }
+
+out("must not execute\n");
+if (false) { location() = 5; }

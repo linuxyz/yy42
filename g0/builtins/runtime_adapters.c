@@ -46,7 +46,7 @@ static Y1File *file_arg(YBuiltinContext *c, bool allow_closed) {
 #define RT_JOIN(id,symbol) START(id) YAggregate *a=c->arguments[1].aggregate; \
     if(a->size>SIZE_MAX/sizeof(Y1String)) y_fail(c->y,c->loc,"allocation overflow"); \
     Y1String *pieces=y_alloc(c->y,a->size*sizeof(*pieces)); \
-    for(size_t i=0;i<a->size;++i) {YText t=a->items[i]->value.text; pieces[i]=(Y1String){t.data,t.size};} \
+    for(size_t i=0;i<a->size;++i) {YText t=y_item_value(a,i).text; pieces[i]=(Y1String){t.data,t.size};} \
     Y1String out; Y1Status status=symbol(rt,text_arg(c,0),pieces,a->size,&out); y1_free(rt,pieces); CHECK(status); text_result(c,out); END
 #define RT_OPEN(id,symbol) START(id) Y1File *file; CHECK(symbol(rt,text_arg(c,0),text_arg(c,1),&file)); \
     YValue out=y_default(c->y,y_type(c->y,"class")); if(file) { \
@@ -62,7 +62,7 @@ static Y1File *file_arg(YBuiltinContext *c, bool allow_closed) {
     y1_free(rt,data); y_result(c,out); END
 #define RT_WRITE(id,symbol) START(id) YAggregate *a=c->arguments[1].aggregate; \
     if(a->size>INT32_MAX) y_fail(c->y,c->loc,"file write count overflow"); \
-    unsigned char *data=y_alloc(c->y,a->size); for(size_t i=0;i<a->size;++i) data[i]=(unsigned char)a->items[i]->value.integer.words[0]; \
+    unsigned char *data=y_alloc(c->y,a->size); for(size_t i=0;i<a->size;++i) data[i]=(unsigned char)y_item_value(a,i).integer.words[0]; \
     size_t n; Y1Status status=symbol(rt,file_arg(c,false),data,a->size,&n); y1_free(rt,data); CHECK(status); y_result_i32(c,(int32_t)n); END
 #define RT_PRINT(id,symbol) START(id) Y1String text=text_arg(c,1); size_t n; CHECK(symbol(rt,file_arg(c,false),text.data,text.size,&n)); END
 #define LINE(id,symbol,one) START(id) Y1String out; bool more; CHECK(symbol(rt,file_arg(c,false),one,&out,&more)); text_result(c,out); y_result_bool(c,more); END
@@ -85,11 +85,11 @@ static YValue resource_value(YBuiltinContext *c,void *pointer,const char *kind) 
 static Y1Strings strings_arg(YBuiltinContext *c,size_t index) {
     YAggregate *a=c->arguments[index].aggregate; if(a->size>SIZE_MAX/sizeof(Y1String)) y_fail(c->y,c->loc,"allocation overflow");
     Y1String *data=y_alloc(c->y,a->size*sizeof(*data));
-    for(size_t i=0;i<a->size;++i) {YText t=a->items[i]->value.text; data[i]=(Y1String){t.data,t.size};} return (Y1Strings){data,a->size};
+    for(size_t i=0;i<a->size;++i) {YText t=y_item_value(a,i).text; data[i]=(Y1String){t.data,t.size};} return (Y1Strings){data,a->size};
 }
 static Y1Bytes bytes_arg(YBuiltinContext *c,size_t index) {
     YAggregate *a=c->arguments[index].aggregate; unsigned char *data=y_alloc(c->y,a->size);
-    for(size_t i=0;i<a->size;++i) data[i]=(unsigned char)a->items[i]->value.integer.words[0]; return (Y1Bytes){data,a->size};
+    for(size_t i=0;i<a->size;++i) data[i]=(unsigned char)y_item_value(a,i).integer.words[0]; return (Y1Bytes){data,a->size};
 }
 static void strings_result(YBuiltinContext *c,Y1Strings strings,bool owned) {
     YValue out=y_default(c->y,c->function->results.data[0]);
@@ -108,13 +108,13 @@ static void ordinal_result(YBuiltinContext *c,uint32_t number,bool character) {
 static Y1Sockets sockets_arg(YBuiltinContext *c,size_t index) {
     YAggregate *a=c->arguments[index].aggregate; if(a->size>SIZE_MAX/sizeof(Y1Socket *)) y_fail(c->y,c->loc,"allocation overflow");
     Y1Socket **data=y_alloc(c->y,a->size*sizeof(*data));
-    for(size_t i=0;i<a->size;++i) {YAggregate *item=a->items[i]->value.aggregate;
+    for(size_t i=0;i<a->size;++i) {YAggregate *item=y_item_value(a,i).aggregate;
         if(!item||!item->native_kind||strcmp(item->native_kind,"socket")||item->closed) y_fail(c->y,c->loc,"invalid or closed socket handle"); data[i]=item->native;}
     return (Y1Sockets){data,a->size};
 }
 static void sockets_result(YBuiltinContext *c,Y1Sockets ready,size_t index) {
     YAggregate *input=c->arguments[index].aggregate; YValue out=y_default(c->y,c->function->results.data[index]);
-    for(size_t i=0;i<ready.size;++i) for(size_t j=0;j<input->size;++j) if(input->items[j]->value.aggregate->native==ready.data[i]) {y_append(c->y,out.aggregate,input->items[j]->value);break;}
+    for(size_t i=0;i<ready.size;++i) for(size_t j=0;j<input->size;++j) if(y_item_value(input,j).aggregate->native==ready.data[i]) {y_append(c->y,out.aggregate,y_item_value(input,j));break;}
     y1_free(y_runtime(c->y),(void *)ready.data); y_result(c,out);
 }
 static void process_result(YBuiltinContext *c,Y1ProcessResult result,bool binary) {

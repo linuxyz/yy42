@@ -301,7 +301,7 @@ static void pack(Y *y, YValue v, YType *t, unsigned char *out, YLoc loc) {
             size_t size, align;
             y_layout(y, field, &size, &align, loc);
             offset = aligned(offset, align);
-            pack(y, v.aggregate->items[i]->value, field, out + offset, loc);
+            pack(y, y_item_value(v.aggregate,i), field, out + offset, loc);
             offset += size;
         }
         return;
@@ -310,7 +310,7 @@ static void pack(Y *y, YValue v, YType *t, unsigned char *out, YLoc loc) {
         size_t size, align;
         y_layout(y, t->element, &size, &align, loc);
         for (size_t i = 0; i < v.aggregate->size; ++i)
-            pack(y, v.aggregate->items[i]->value, t->element, out + size * i, loc);
+            pack(y, y_item_value(v.aggregate,i), t->element, out + size * i, loc);
         return;
     }
     y_fail(y, loc, "cannot marshal native value");
@@ -367,7 +367,7 @@ static YValue unpack(Y *y, const unsigned char *data, YType *t, YLoc loc) {
             size_t size, align;
             y_layout(y, field, &size, &align, loc);
             offset = aligned(offset, align);
-            y_cell_set(v.aggregate->items[i],unpack(y, data + offset, field, loc));
+            y_cell_set(y,v.aggregate->items[i],unpack(y, data + offset, field, loc));
             offset += size;
         }
         return v;
@@ -376,7 +376,7 @@ static YValue unpack(Y *y, const unsigned char *data, YType *t, YLoc loc) {
         size_t size, align;
         y_layout(y, t->element, &size, &align, loc);
         for (size_t i = 0; i < v.aggregate->size; ++i)
-            y_cell_set(v.aggregate->items[i],unpack(y, data + size * i, t->element, loc));
+            y_item_set(y,v.aggregate,i,unpack(y, data + size * i, t->element, loc));
         return v;
     }
     return v;

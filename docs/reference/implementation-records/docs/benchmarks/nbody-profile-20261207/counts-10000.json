@@ -1,0 +1,1 @@
+{"sizeof_YValue":144,"sizeof_YCell":168,"calls":{"y_eval":3230332,"generic_eval":850086,"generic_statement":1630212,"y_locate":1500061,"generic_index_location":750004,"builtin_call":100027,"number_eval":5550786,"number_value":700176,"scalar_eval":4720767,"scalar_array":1150264,"y_copy":247,"y_alloc":9727,"number_plan_call":0}}

@@ -1,0 +1,54 @@
+{
+  "sdk": "/data/codex/yy42/build/numeric-ir-final-20261207/sdk",
+  "checks": [
+    {
+      "mode": "0",
+      "n": 0,
+      "correct": true,
+      "exit": 0,
+      "stdout": "-0.169075164\n-0.169075164\n",
+      "stderr": ""
+    },
+    {
+      "mode": "0",
+      "n": 1000,
+      "correct": true,
+      "exit": 0,
+      "stdout": "-0.169075164\n-0.169087605\n",
+      "stderr": ""
+    },
+    {
+      "mode": "2",
+      "n": 0,
+      "correct": true,
+      "exit": 0,
+      "stdout": "-0.169075164\n-0.169075164\n",
+      "stderr": ""
+    },
+    {
+      "mode": "2",
+      "n": 1000,
+      "correct": true,
+      "exit": 0,
+      "stdout": "-0.169075164\n-0.169087605\n",
+      "stderr": ""
+    },
+    {
+      "mode": "x",
+      "n": 0,
+      "correct": true,
+      "exit": 0,
+      "stdout": "-0.169075164\n-0.169075164\n",
+      "stderr": ""
+    },
+    {
+      "mode": "x",
+      "n": 1000,
+      "correct": true,
+      "exit": 0,
+      "stdout": "-0.169075164\n-0.169087605\n",
+      "stderr": ""
+    }
+  ],
+  "interpreter_sha256": "215dfcc818d499c4ec8d039f64ce5b5ddfc46513f5c1739cd3c10b31667aeb1f"
+}

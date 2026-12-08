@@ -1,0 +1,13 @@
+fn length_of(const i32[] values) i32 { return values.len; }
+fn different(const i32[] values) bool { return values.len > 0; }
+fn different(const i32[] values) i32 { return values.len; }
+
+using Number = i32;
+using Reader = fn(Number[]) i32;
+Reader weakened = length_of;
+fn(const i32[]) i32 selected = different;
+i32[2] buffer;
+const i32[1] frozen = [0];
+assert(weakened(buffer) == 2);
+assert(selected(frozen) == 1);
+out("ok\n");

@@ -1,0 +1,386 @@
+// coding: utf-8
+// Y2 design example: type parameters and private subscript protocols are proposals.
+// This is a sorted TreeMap, independent of the insertion-ordered NFR-Y2 map.
+
+class _RbNode!(K, V) {
+    u64 id;
+    bool red;
+    K key;
+    // A one-element dynamic array supplies a separately invalidatable location.
+    V[*] value;
+    _RbNode!(K, V) left;
+    _RbNode!(K, V) right;
+    _RbNode!(K, V) parent;
+};
+
+class TreeMap!(K, V) {
+    _RbNode!(K, V) _nil;
+    _RbNode!(K, V) _root;
+    fn(const K, const K) i32 _compare;
+    u64 _nextId = 1u64;
+    i32 _size;
+
+    // Call exactly once, before any other operation. Comparator sign determines
+    // order; zero means the same key. It must be a stable total order and must
+    // not mutate this map. Explicit setup avoids inventing constructor syntax.
+    fn init(fn(const K, const K) i32 compare) {
+        assert(this._nil == nil, "TreeMap already initialized");
+        assert(compare != nil, "TreeMap requires a comparator");
+        this._nil = new _RbNode!(K, V)();
+        this._nil.left = this._nil;
+        this._nil.right = this._nil;
+        this._nil.parent = this._nil;
+        this._root = this._nil;
+        this._compare = compare;
+    }
+
+    // Y0 class == compares contents. Compare explicit IDs for node identity.
+    fn _same(_RbNode!(K, V) a, _RbNode!(K, V) b) bool {
+        return a.id == b.id;
+    }
+
+    fn _find(const K key) _RbNode!(K, V) {
+        assert(this._nil != nil, "TreeMap is not initialized");
+        _RbNode!(K, V) node = this._root;
+        while (!this._same(node, this._nil)) {
+            i32 order = this._compare(key, node.key);
+            if (order == 0) {
+                return node;
+            }
+            if (order < 0) {
+                node = node.left;
+            } else {
+                node = node.right;
+            }
+        }
+        return this._nil;
+    }
+
+    fn size() i32 {
+        assert(this._nil != nil, "TreeMap is not initialized");
+        return this._size;
+    }
+
+    fn contains(const K key) bool {
+        return !this._same(this._find(key), this._nil);
+    }
+
+    fn get(const K key) V {
+        _RbNode!(K, V) node = this._find(key);
+        assert(!this._same(node, this._nil), "TreeMap key not found");
+        return node.value[0];
+    }
+
+    fn getOr(const K key, const V fallback) V {
+        _RbNode!(K, V) node = this._find(key);
+        if (this._same(node, this._nil)) {
+            return fallback;
+        }
+        return node.value[0];
+    }
+
+    fn tryGet(const K key) (V, bool) {
+        _RbNode!(K, V) node = this._find(key);
+        if (this._same(node, this._nil)) {
+            V missing;
+            return missing, false;
+        }
+        return node.value[0], true;
+    }
+
+    fn _rotateLeft(_RbNode!(K, V) x) {
+        _RbNode!(K, V) y = x.right;
+        x.right = y.left;
+        if (!this._same(y.left, this._nil)) {
+            y.left.parent = x;
+        }
+        y.parent = x.parent;
+        if (this._same(x.parent, this._nil)) {
+            this._root = y;
+        } else if (this._same(x, x.parent.left)) {
+            x.parent.left = y;
+        } else {
+            x.parent.right = y;
+        }
+        y.left = x;
+        x.parent = y;
+    }
+
+    fn _rotateRight(_RbNode!(K, V) x) {
+        _RbNode!(K, V) y = x.left;
+        x.left = y.right;
+        if (!this._same(y.right, this._nil)) {
+            y.right.parent = x;
+        }
+        y.parent = x.parent;
+        if (this._same(x.parent, this._nil)) {
+            this._root = y;
+        } else if (this._same(x, x.parent.right)) {
+            x.parent.right = y;
+        } else {
+            x.parent.left = y;
+        }
+        y.right = x;
+        x.parent = y;
+    }
+
+    fn _fixInsert(_RbNode!(K, V) node) {
+        while (node.parent.red) {
+            if (this._same(node.parent, node.parent.parent.left)) {
+                _RbNode!(K, V) uncle = node.parent.parent.right;
+                if (uncle.red) {
+                    node.parent.red = false;
+                    uncle.red = false;
+                    node.parent.parent.red = true;
+                    node = node.parent.parent;
+                } else {
+                    if (this._same(node, node.parent.right)) {
+                        node = node.parent;
+                        this._rotateLeft(node);
+                    }
+                    node.parent.red = false;
+                    node.parent.parent.red = true;
+                    this._rotateRight(node.parent.parent);
+                }
+            } else {
+                _RbNode!(K, V) otherUncle = node.parent.parent.left;
+                if (otherUncle.red) {
+                    node.parent.red = false;
+                    otherUncle.red = false;
+                    node.parent.parent.red = true;
+                    node = node.parent.parent;
+                } else {
+                    if (this._same(node, node.parent.left)) {
+                        node = node.parent;
+                        this._rotateRight(node);
+                    }
+                    node.parent.red = false;
+                    node.parent.parent.red = true;
+                    this._rotateLeft(node.parent.parent);
+                }
+            }
+        }
+        this._root.red = false;
+    }
+
+    fn at(const K key) V& {
+        assert(this._nil != nil, "TreeMap is not initialized");
+        _RbNode!(K, V) parent = this._nil;
+        _RbNode!(K, V) cursor = this._root;
+        i32 order = 0;
+        while (!this._same(cursor, this._nil)) {
+            parent = cursor;
+            order = this._compare(key, cursor.key);
+            if (order == 0) {
+                return cursor.value[0];
+            }
+            if (order < 0) {
+                cursor = cursor.left;
+            } else {
+                cursor = cursor.right;
+            }
+        }
+        assert(this._size < 2147483647, "TreeMap size limit");
+        assert(this._nextId < 0xFFFF_FFFF_FFFF_FFFFu64, "TreeMap identity limit");
+        _RbNode!(K, V) added = new _RbNode!(K, V)(
+            id: this._nextId, red: true, key: key,
+            left: this._nil, right: this._nil, parent: parent);
+        V initial;
+        added.value.append(initial);
+        this._nextId += 1u64;
+        if (this._same(parent, this._nil)) {
+            this._root = added;
+        } else if (order < 0) {
+            parent.left = added;
+        } else {
+            parent.right = added;
+        }
+        this._size += 1;
+        this._fixInsert(added);
+        return added.value[0];
+    }
+
+    fn __idx(const K key) V {
+        return this.get(key);
+    }
+
+    fn __at(const K key) V& {
+        return this.at(key);
+    }
+
+    fn _transplant(_RbNode!(K, V) old, _RbNode!(K, V) replacement) {
+        if (this._same(old.parent, this._nil)) {
+            this._root = replacement;
+        } else if (this._same(old, old.parent.left)) {
+            old.parent.left = replacement;
+        } else {
+            old.parent.right = replacement;
+        }
+        // The sentinel temporarily records the parent of the deletion gap.
+        replacement.parent = old.parent;
+    }
+
+    fn _fixDelete(_RbNode!(K, V) node) {
+        while (!this._same(node, this._root) && !node.red) {
+            if (this._same(node, node.parent.left)) {
+                _RbNode!(K, V) sibling = node.parent.right;
+                if (sibling.red) {
+                    sibling.red = false;
+                    node.parent.red = true;
+                    this._rotateLeft(node.parent);
+                    sibling = node.parent.right;
+                }
+                if (!sibling.left.red && !sibling.right.red) {
+                    sibling.red = true;
+                    node = node.parent;
+                } else {
+                    if (!sibling.right.red) {
+                        sibling.left.red = false;
+                        sibling.red = true;
+                        this._rotateRight(sibling);
+                        sibling = node.parent.right;
+                    }
+                    sibling.red = node.parent.red;
+                    node.parent.red = false;
+                    sibling.right.red = false;
+                    this._rotateLeft(node.parent);
+                    node = this._root;
+                }
+            } else {
+                _RbNode!(K, V) otherSibling = node.parent.left;
+                if (otherSibling.red) {
+                    otherSibling.red = false;
+                    node.parent.red = true;
+                    this._rotateRight(node.parent);
+                    otherSibling = node.parent.left;
+                }
+                if (!otherSibling.right.red && !otherSibling.left.red) {
+                    otherSibling.red = true;
+                    node = node.parent;
+                } else {
+                    if (!otherSibling.left.red) {
+                        otherSibling.right.red = false;
+                        otherSibling.red = true;
+                        this._rotateLeft(otherSibling);
+                        otherSibling = node.parent.left;
+                    }
+                    otherSibling.red = node.parent.red;
+                    node.parent.red = false;
+                    otherSibling.left.red = false;
+                    this._rotateRight(node.parent);
+                    node = this._root;
+                }
+            }
+        }
+        node.red = false;
+    }
+
+    fn remove(const K key) bool {
+        _RbNode!(K, V) removed = this._find(key);
+        if (this._same(removed, this._nil)) {
+            return false;
+        }
+        _RbNode!(K, V) moved = removed;
+        bool wasRed = moved.red;
+        _RbNode!(K, V) gap;
+        if (this._same(removed.left, this._nil)) {
+            gap = removed.right;
+            this._transplant(removed, removed.right);
+        } else if (this._same(removed.right, this._nil)) {
+            gap = removed.left;
+            this._transplant(removed, removed.left);
+        } else {
+            moved = removed.right;
+            while (!this._same(moved.left, this._nil)) {
+                moved = moved.left;
+            }
+            wasRed = moved.red;
+            gap = moved.right;
+            if (this._same(moved.parent, removed)) {
+                gap.parent = moved;
+            } else {
+                this._transplant(moved, moved.right);
+                moved.right = removed.right;
+                moved.right.parent = moved;
+            }
+            // Move the successor NODE, preserving all surviving value locations.
+            this._transplant(removed, moved);
+            moved.left = removed.left;
+            moved.left.parent = moved;
+            moved.red = removed.red;
+        }
+        if (!wasRed) {
+            this._fixDelete(gap);
+        }
+        this._size -= 1;
+        this._nil.parent = this._nil;
+        // Pop invalidates the deleted entry even if its node is still retained.
+        removed.value.pop();
+        removed.left = nil;
+        removed.right = nil;
+        removed.parent = nil;
+        return true;
+    }
+
+    // Explicit ordered snapshots; no proposed generic for/iterator syntax needed.
+    fn _collect(_RbNode!(K, V) node, K[*] result) {
+        if (this._same(node, this._nil)) {
+            return;
+        }
+        this._collect(node.left, result);
+        result.append(node.key);
+        this._collect(node.right, result);
+    }
+
+    fn keys() K[*] {
+        assert(this._nil != nil, "TreeMap is not initialized");
+        K[*] result;
+        this._collect(this._root, result);
+        return result;
+    }
+
+    // Returns black height and node count; asserts ordering, parent links,
+    // red-child exclusion, equal black heights, and entry storage shape.
+    fn _check(_RbNode!(K, V) node, _RbNode!(K, V) lower,
+              _RbNode!(K, V) upper) (i32, i32) {
+        if (this._same(node, this._nil)) {
+            return 1, 0;
+        }
+        assert(node.value.len == 1);
+        if (!this._same(lower, this._nil)) {
+            assert(this._compare(lower.key, node.key) < 0);
+        }
+        if (!this._same(upper, this._nil)) {
+            assert(this._compare(node.key, upper.key) < 0);
+        }
+        if (!this._same(node.left, this._nil)) {
+            assert(this._same(node.left.parent, node));
+        }
+        if (!this._same(node.right, this._nil)) {
+            assert(this._same(node.right.parent, node));
+        }
+        if (node.red) {
+            assert(!node.left.red && !node.right.red);
+        }
+        i32 leftHeight;
+        i32 leftCount;
+        i32 rightHeight;
+        i32 rightCount;
+        leftHeight, leftCount = this._check(node.left, lower, node);
+        rightHeight, rightCount = this._check(node.right, node, upper);
+        assert(leftHeight == rightHeight);
+        i32 black = node.red ? 0 : 1;
+        return leftHeight + black, leftCount + rightCount + 1;
+    }
+
+    fn validate() {
+        assert(this._nil != nil, "TreeMap is not initialized");
+        assert(!this._nil.red && !this._root.red);
+        assert(this._same(this._nil.left, this._nil) && this._same(this._nil.right, this._nil));
+        assert(this._same(this._nil.parent, this._nil) && this._same(this._root.parent, this._nil));
+        i32 height;
+        i32 count;
+        height, count = this._check(this._root, this._nil, this._nil);
+        assert(count == this._size);
+    }
+};

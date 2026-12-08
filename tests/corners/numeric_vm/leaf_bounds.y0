@@ -1,0 +1,4 @@
+// test: {"phase":"runtime","error":"array index out of bounds","stdout":""}
+f64[2] values = [1.0, 2.0];
+fn read(i32 index) f64 { return values[index]; }
+f64 answer = read(2);

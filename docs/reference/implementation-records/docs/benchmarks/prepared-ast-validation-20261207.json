@@ -1,0 +1,50 @@
+{
+  "platform": "Windows LLVM-MinGW C11 -O2",
+  "interpreter_sha256": "7e320acff5020f04def2c42a6d363b608d7431c2d631f6b90555e93111c3cb0a",
+  "compiler_sha256": "31c5cdf45e41bbf269e3ed2be04699be0574d20e5aac4425cbee340b9608aea7",
+  "reports": [
+    {
+      "file": "build\\reports\\prepared-ast-tests.json",
+      "sha256": "8b1bb9a892827d66c36bd5ccc604d33e78d34e011d910366f2b762a537872c67",
+      "total": 269,
+      "passed": 269,
+      "skipped": 0
+    },
+    {
+      "file": "build\\reports\\prepared-ast-corners.json",
+      "sha256": "beca055ee758b8db54a819bf39e275e16615fe40f99ab199788c870816727d7f",
+      "total": 585,
+      "passed": 585,
+      "skipped": 0
+    },
+    {
+      "file": "build\\reports\\prepared-ast-compiler-storage.json",
+      "sha256": "0630f7d559410348fcb12c3d306b7534b5a7d740ebfd3515a5fad5dcad2c7774",
+      "total": 15,
+      "passed": 15,
+      "skipped": 3
+    },
+    {
+      "file": "build\\reports\\prepared-ast-alias-corners.json",
+      "sha256": "ec3da4f74712b829bc7e8af47367e11580baaf824b690c6366e67b1bdf674859",
+      "total": 2,
+      "passed": 2,
+      "skipped": 0
+    },
+    {
+      "file": "build\\reports\\prepared-ast-alias-native.json",
+      "sha256": "4b7ec950220a195e6da5e7a501be06c221e8b441d62e1daa3d3882c510d006e8",
+      "total": 3,
+      "passed": 3,
+      "skipped": 0
+    }
+  ],
+  "repl_passed": 64,
+  "integer_valid": 9969,
+  "integer_rejections": 17,
+  "native_vm_checks": 23,
+  "builtin_registry_checks": 6,
+  "runtime_checks_per_linkage": 10500,
+  "standard_runtime_checks_per_linkage": 94,
+  "typed_builtin_mappings": 144
+}

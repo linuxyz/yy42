@@ -62,6 +62,7 @@ static void emit_program_header(Graph*g){
     const char*file=output_name(g->y,g->output->directory,"_program",".h");open_output(g,file,false);
     print(g,"/* Private generated-program ABI; use a matching Y1 SDK. */\n#ifndef Y1_GENERATED_PROGRAM_H\n#define Y1_GENERATED_PROGRAM_H\n#include \"y1_aot.h\"\n#include \"platform.h\"\n#ifdef _WIN32\n#include <shellapi.h>\n#endif\nextern void *y1_program_objects[];\n#define o y1_program_objects\n");
     print(g,"#if Y1_AOT_ABI != %d\n#error generated program requires a matching Y1 SDK\n#endif\n",Y1_AOT_ABI);
+    raw_leaf_prototypes(g);
     print(g,"#define scalar_type(...) false\n#define scalar_tree(...) false\n#define scalar_cell(...) ((YCell*)NULL)\n#define scalar_element(...) ((YCell*)NULL)\n#define scalar_eval(...) INT64_C(0)\n#define scalar_read(...) INT64_C(0)\n#define scalar_store(...) ((void)0)\n#define scalar_operation(...) INT64_C(0)\n#define scalar_opcode(...) 0\n");
     for(size_t i=0;i<g->output->modules.size;++i){YCModule*m=g->output->modules.data[i];print(g,"void %s__allocate(Y*);\nvoid %s__initialize(Y*);\n",m->symbol,m->symbol);}
     print(g,"#endif\n");close_output(g);
@@ -94,7 +95,12 @@ static void export_declaration(Graph*g,YCExport*e,bool definition){
 static void emit_module(Graph*g,size_t unit){
     YCModule*m=g->output->modules.data[unit];open_output(g,m->h_file,false);print(g,"#ifndef %s__HEADER\n#define %s__HEADER\n#include \"y1_aot.h\"\n",m->symbol,m->symbol);
     print(g,"/* Function bridges take alternating YValue* / YCell* argument entries.\n   Multi-results and returned positions use Y.results / Y.returned_position. */\n");
-    for(size_t i=0;i<m->exports.size;++i)export_declaration(g,m->exports.data[i],false);
+    for (size_t i = 0; i < m->exports.size; ++i) {
+        YCExport *entry = m->exports.data[i];
+        export_declaration(g, entry, false);
+        if (!entry->kind && raw_leaf(entry->definition))
+            raw_leaf_signature(g, entry->definition, lookup(g, entry->definition), true);
+    }
     print(g,"void %s__module_main(Y*);\n#endif\n",m->symbol);close_output(g);
     open_output(g,m->c_file,true);print(g,"#include ");text(g,include_name(g,m->c_file,output_name(g->y,g->output->directory,"_program",".h")));print(g,"\n#include ");text(g,base_name(m->h_file));print(g,"\n");
     for(size_t i=0;i<g->output->modules.size;++i){YCModule*dependency=g->output->modules.data[i];bool used=false;

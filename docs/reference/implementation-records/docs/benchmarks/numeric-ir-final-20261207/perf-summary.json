@@ -1,0 +1,9 @@
+{
+  "executable_sha256": "215dfcc818d499c4ec8d039f64ce5b5ddfc46513f5c1739cd3c10b31667aeb1f",
+  "n": 1000000,
+  "event": "task-clock:u",
+  "frequency": 499,
+  "affinity_cpu": 0,
+  "stdout": "-0.169075164\n-0.169086185\n",
+  "perf_stderr": "[ perf record: Woken up 1 times to write data ]\n[ perf record: Captured and wrote 0.151 MB /data/codex/yy42/build/numeric-ir-final-20261207/perf.data (3915 samples) ]\n"
+}

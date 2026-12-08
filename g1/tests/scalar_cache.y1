@@ -1,0 +1,17 @@
+// coding: utf-8
+import ../src/runtime as rt;
+import ../src/value as v;
+v.Cell slot=v.cell(v.small_number(1));v.Numbers numbers=new();numbers.values.append(7);
+slot.numbers=numbers;v.Value snapshot=v.read(slot);numbers.values[0]=9;
+assert(v.read(slot).integer==i256(9)&&snapshot.integer==i256(7));
+v.writable(v.location(slot))=v.small_number(12);
+assert(slot.numbers==nil&&v.scalar_value(slot)==12&&numbers.values[0]==9);
+v.Cell flag=v.cell(v.boolean(false));flag.numbers=numbers;numbers.values[0]=1;
+assert(v.read(flag).flag);numbers.values[0]=0;assert(!v.read(flag).flag);
+rt.Engine engine=rt.create();rt.run(engine,"i32[1] a=[1];i32 n;");
+v.Value array=v.read(engine.globals.find("a"));engine.globals.bind("alias",v.location(array.items[0]));
+rt.run(engine,"while(n<2){a[0]+=1;alias+=a[0];n+=1;}");
+assert(v.read(array.items[0]).integer==i256(10)&&v.read(engine.globals.find("alias")).integer==i256(10));
+rt.run(engine,"a[0]=40;n=0;while(n<2){a[0]+=1;n+=1;}");
+assert(v.read(array.items[0]).integer==i256(42));
+out("ok\n");

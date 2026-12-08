@@ -1,0 +1,630 @@
+ Percent |	Source code & Disassembly of y1-g0 for task-clock:u (985 samples, percent: local period)
+--------------------------------------------------------------------------------------------------------
+         :
+         :
+         :
+         : 3      Disassembly of section .text:
+         :
+         : 5      00000000004231e0 <number_assignment>:
+    0.41 :   4231e0: push   %r15
+    1.22 :   4231e2: push   %r14
+    0.91 :   4231e4: push   %r13
+    0.41 :   4231e6: push   %r12
+    0.51 :   4231e8: push   %rbp
+    0.20 :   4231e9: mov    %rsi,%rbp
+    1.02 :   4231ec: push   %rbx
+    0.61 :   4231ed: sub    $0x38,%rsp
+    0.51 :   4231f1: mov    0x38(%rdx),%rax
+    1.22 :   4231f5: mov    %rax,(%rsp)
+    0.41 :   4231f9: mov    0x40(%rdx),%rax
+    0.30 :   4231fd: mov    %rax,0x8(%rsp)
+    1.93 :   423202: mov    0xb60(%rsi),%rax
+    0.00 :   423209: add    $0x1,%rax
+    0.00 :   42320d: mov    %rax,0xb60(%rsi)
+    0.10 :   423214: cmp    0xb68(%rsi),%rax
+    0.00 :   42321b: ja     423c32 <number_assignment+0xa52>
+    1.02 :   423221: mov    0xa8(%rdx),%rax
+    0.91 :   423228: mov    %rdi,%r12
+    0.10 :   42322b: mov    %rdx,%rbx
+    0.00 :   42322e: mov    (%rax),%r13
+   12.59 :   423231: mov    0xc0(%rdx),%rax
+    0.00 :   423238: cmpl   $0x9,0x18(%r13)
+   18.48 :   42323d: mov    (%rax),%r15
+    0.41 :   423240: je     423560 <number_assignment+0x380>
+    0.20 :   423246: mov    %r13,%rsi
+    0.00 :   423249: mov    %rbp,%rdi
+    0.00 :   42324c: callq  41ceb0 <binding>
+    0.00 :   423251: mov    0x18(%rax),%r14
+    3.15 :   423255: jmp    423263 <number_assignment+0x83>
+    0.00 :   423257: nopw   0x0(%rax,%rax,1)
+    0.00 :   423260: mov    %r9,%r14
+    0.00 :   423263: mov    %r14,%rdi
+    0.00 :   423266: callq  4178b0 <y_cell_alive>
+    0.30 :   42326b: test   %al,%al
+    0.00 :   42326d: je     423b6b <number_assignment+0x98b>
+    0.00 :   423273: cmpb   $0x0,0x1(%r14)
+    0.41 :   423278: jne    423b83 <number_assignment+0x9a3>
+    0.71 :   42327e: mov    0x8(%r14),%r9
+    0.00 :   423282: test   %r9,%r9
+    0.00 :   423285: jne    423260 <number_assignment+0x80>
+    0.00 :   423287: cmpb   $0x0,0x121(%rbx)
+    0.00 :   42328e: jne    423430 <number_assignment+0x250>
+    0.00 :   423294: movq   $0x0,0x18(%rsp)
+    0.00 :   42329d: pxor   %xmm3,%xmm3
+    0.00 :   4232a1: movsd  %xmm3,0x20(%rsp)
+    0.00 :   4232a7: movsd  %xmm3,0x28(%rsp)
+    0.00 :   4232ad: xor    %edx,%edx
+    0.30 :   4232af: mov    %r15,%rsi
+    0.00 :   4232b2: mov    %rbp,%rdi
+    0.51 :   4232b5: mov    %r9,0x10(%rsp)
+    0.00 :   4232ba: callq  421f30 <number_eval>
+    0.00 :   4232bf: movzbl 0x121(%rbx),%eax
+    0.00 :   4232c6: mov    0x10(%rsp),%r9
+    1.22 :   4232cb: mov    0x108(%r15),%r15
+    0.00 :   4232d2: movapd %xmm0,%xmm1
+    0.00 :   4232d6: test   %al,%al
+    0.00 :   4232d8: je     423315 <number_assignment+0x135>
+    1.12 :   4232da: mov    0x110(%rbx),%r15
+    0.00 :   4232e1: test   %r15,%r15
+    0.00 :   4232e4: je     423790 <number_assignment+0x5b0>
+    0.10 :   4232ea: mov    (%rsp),%rcx
+    0.10 :   4232ee: mov    0x8(%rsp),%r8
+    1.32 :   4232f3: movzbl %al,%esi
+    0.00 :   4232f6: mov    %r15,%rdx
+    0.00 :   4232f9: movsd  0x28(%rsp),%xmm0
+    0.00 :   4232ff: mov    %rbp,%rdi
+    1.12 :   423302: mov    %r9,0x10(%rsp)
+    0.00 :   423307: callq  41c8f0 <number_op>
+    0.20 :   42330c: mov    0x10(%rsp),%r9
+    0.71 :   423311: movapd %xmm0,%xmm1
+    0.51 :   423315: mov    0x108(%r13),%rdx
+    0.10 :   42331c: cmp    %r15,%rdx
+    0.00 :   42331f: je     423347 <number_assignment+0x167>
+    0.00 :   423321: mov    (%rsp),%rcx
+    0.00 :   423325: mov    0x8(%rsp),%r8
+    0.00 :   42332a: movapd %xmm1,%xmm0
+    0.00 :   42332e: mov    %r15,%rsi
+    0.00 :   423331: mov    %rbp,%rdi
+    0.00 :   423334: mov    %r9,0x10(%rsp)
+    0.00 :   423339: callq  41d2b0 <number_convert>
+    0.00 :   42333e: mov    0x10(%rsp),%r9
+    0.00 :   423343: movapd %xmm0,%xmm1
+    0.00 :   423347: movsd  0x20(%rsp),%xmm2
+    1.12 :   42334d: ucomisd %xmm2,%xmm1
+    0.30 :   423351: jp     423366 <number_assignment+0x186>
+    0.71 :   423353: movq   %xmm1,%rax
+    0.00 :   423358: movq   %xmm2,%rcx
+    0.61 :   42335d: cmove  %rcx,%rax
+    0.10 :   423361: movq   %rax,%xmm1
+    0.91 :   423366: test   %r9,%r9
+    0.00 :   423369: je     4235f0 <number_assignment+0x410>
+    0.00 :   42336f: mov    0x60(%r9),%rcx
+    1.42 :   423373: mov    0x58(%r9),%rsi
+    0.00 :   423377: cmpl   $0x2,(%rcx)
+    2.13 :   42337a: je     423480 <number_assignment+0x2a0>
+    0.00 :   423380: cvttsd2si %xmm1,%r8
+    0.00 :   423385: test   %rsi,%rsi
+    0.00 :   423388: je     423716 <number_assignment+0x536>
+    0.00 :   42338e: mov    0x58(%rsi),%r10
+    0.00 :   423392: test   %r10,%r10
+    0.00 :   423395: je     4238e1 <number_assignment+0x701>
+    0.00 :   42339b: mov    0x58(%r10),%r11
+    0.00 :   42339f: test   %r11,%r11
+    0.00 :   4233a2: je     423a7b <number_assignment+0x89b>
+    0.00 :   4233a8: mov    0x58(%r11),%rbx
+    0.00 :   4233ac: test   %rbx,%rbx
+    0.00 :   4233af: je     423afa <number_assignment+0x91a>
+    0.00 :   4233b5: mov    0x58(%rbx),%rbp
+    0.00 :   4233b9: test   %rbp,%rbp
+    0.00 :   4233bc: je     423b47 <number_assignment+0x967>
+    0.00 :   4233c2: mov    0x58(%rbp),%rcx
+    0.00 :   4233c6: test   %rcx,%rcx
+    0.00 :   4233c9: je     423ba6 <number_assignment+0x9c6>
+    0.00 :   4233cf: mov    0x58(%rcx),%rdi
+    0.00 :   4233d3: test   %rdi,%rdi
+    0.00 :   4233d6: je     423bb8 <number_assignment+0x9d8>
+    0.00 :   4233dc: callq  41dd70 <y_array_data>
+    0.00 :   4233e1: mov    0x78(%rcx),%rdx
+    0.00 :   4233e5: imul   0x70(%rcx),%rdx
+    0.00 :   4233ea: add    %rdx,%rax
+    0.00 :   4233ed: mov    0x78(%rbp),%rdx
+    0.00 :   4233f1: imul   0x70(%rbp),%rdx
+    0.00 :   4233f6: add    %rdx,%rax
+    0.00 :   4233f9: mov    0x78(%rbx),%rdx
+    0.00 :   4233fd: imul   0x70(%rbx),%rdx
+    0.00 :   423402: add    %rdx,%rax
+    0.00 :   423405: mov    0x78(%r11),%rdx
+    0.00 :   423409: imul   0x70(%r11),%rdx
+    0.00 :   42340e: add    %rdx,%rax
+    0.00 :   423411: mov    0x78(%r10),%rdx
+    0.00 :   423415: imul   0x70(%r10),%rdx
+    0.00 :   42341a: add    %rdx,%rax
+    0.00 :   42341d: mov    0x78(%rsi),%rdx
+    0.00 :   423421: imul   0x70(%rsi),%rdx
+    0.00 :   423426: lea    (%rax,%rdx,1),%rsi
+    0.00 :   42342a: jmpq   4238e5 <number_assignment+0x705>
+    0.00 :   42342f: nop
+    0.10 :   423430: mov    0x108(%r13),%rax
+    0.10 :   423437: mov    0x48(%r14),%r8
+    0.00 :   42343b: cmpl   $0x2,(%rax)
+    0.00 :   42343e: je     4237a9 <number_assignment+0x5c9>
+    0.41 :   423444: test   %r8,%r8
+    0.00 :   423447: je     423454 <number_assignment+0x274>
+    0.00 :   423449: cmpb   $0x0,0x3(%r14)
+    0.00 :   42344e: je     423aa7 <number_assignment+0x8c7>
+    0.00 :   423454: mov    0x10(%r14),%rax
+    0.10 :   423458: pxor   %xmm5,%xmm5
+    0.00 :   42345c: pxor   %xmm6,%xmm6
+    0.10 :   423460: movq   $0x0,0x18(%rsp)
+    0.10 :   423469: cvtsi2sd %rax,%xmm5
+    0.81 :   42346e: movsd  %xmm6,0x20(%rsp)
+    0.10 :   423474: movsd  %xmm5,0x28(%rsp)
+    0.20 :   42347a: jmpq   4232ad <number_assignment+0xcd>
+    0.00 :   42347f: nop
+    0.30 :   423480: test   %rsi,%rsi
+    0.00 :   423483: je     4236cd <number_assignment+0x4ed>
+    0.00 :   423489: mov    0x58(%rsi),%r8
+    0.00 :   42348d: test   %r8,%r8
+    0.00 :   423490: je     4238c9 <number_assignment+0x6e9>
+    0.00 :   423496: mov    0x58(%r8),%r10
+    0.00 :   42349a: test   %r10,%r10
+    0.00 :   42349d: je     423ac2 <number_assignment+0x8e2>
+    0.00 :   4234a3: mov    0x58(%r10),%r11
+    0.00 :   4234a7: test   %r11,%r11
+    0.00 :   4234aa: je     423a9e <number_assignment+0x8be>
+    0.00 :   4234b0: mov    0x58(%r11),%rbx
+    0.00 :   4234b4: test   %rbx,%rbx
+    0.00 :   4234b7: je     423b35 <number_assignment+0x955>
+    0.00 :   4234bd: mov    0x58(%rbx),%rbp
+    0.00 :   4234c1: test   %rbp,%rbp
+    0.00 :   4234c4: je     423b62 <number_assignment+0x982>
+    0.00 :   4234ca: mov    0x58(%rbp),%r13
+    0.00 :   4234ce: test   %r13,%r13
+    0.00 :   4234d1: je     423bd3 <number_assignment+0x9f3>
+    0.00 :   4234d7: mov    0x58(%r13),%r14
+    0.00 :   4234db: test   %r14,%r14
+    0.00 :   4234de: je     423bdc <number_assignment+0x9fc>
+    0.00 :   4234e4: mov    0x58(%r14),%rdi
+    0.00 :   4234e8: test   %rdi,%rdi
+    0.00 :   4234eb: je     423c12 <number_assignment+0xa32>
+    0.00 :   4234f1: callq  41dd70 <y_array_data>
+    0.00 :   4234f6: mov    0x78(%r14),%rdx
+    0.00 :   4234fa: imul   0x70(%r14),%rdx
+    0.00 :   4234ff: add    %rax,%rdx
+    0.00 :   423502: mov    0x78(%r13),%rax
+    0.00 :   423506: imul   0x70(%r13),%rax
+    0.00 :   42350b: add    %rax,%rdx
+    0.00 :   42350e: mov    0x78(%rbp),%rax
+    0.00 :   423512: imul   0x70(%rbp),%rax
+    0.00 :   423517: add    %rax,%rdx
+    0.00 :   42351a: mov    0x78(%rbx),%rax
+    0.00 :   42351e: imul   0x70(%rbx),%rax
+    0.00 :   423523: add    %rax,%rdx
+    0.00 :   423526: mov    0x78(%r11),%rax
+    0.00 :   42352a: imul   0x70(%r11),%rax
+    0.00 :   42352f: add    %rax,%rdx
+    0.00 :   423532: mov    0x78(%r10),%rax
+    0.00 :   423536: imul   0x70(%r10),%rax
+    0.00 :   42353b: add    %rax,%rdx
+    0.00 :   42353e: mov    0x78(%r8),%rax
+    0.00 :   423542: imul   0x70(%r8),%rax
+    0.00 :   423547: add    %rax,%rdx
+    0.00 :   42354a: mov    0x78(%rsi),%rax
+    0.00 :   42354e: imul   0x70(%rsi),%rax
+    0.00 :   423553: add    %rax,%rdx
+    0.00 :   423556: jmpq   4238cd <number_assignment+0x6ed>
+    0.00 :   42355b: nopl   0x0(%rax,%rax,1)
+    1.12 :   423560: mov    0x60(%r13),%rax
+    0.30 :   423564: mov    (%rsp),%rdx
+    0.00 :   423568: mov    %rbp,%rdi
+    0.00 :   42356b: mov    0x8(%rsp),%rcx
+    0.91 :   423570: mov    0x178(%rax),%rsi
+   11.68 :   423577: callq  41de20 <scalar_array.isra.0>
+    0.00 :   42357c: mov    %r13,%rsi
+    0.00 :   42357f: mov    %rbp,%rdi
+    0.00 :   423582: mov    %rax,%rdx
+    0.91 :   423585: mov    %rax,0x10(%rsp)
+    0.00 :   42358a: callq  4200e0 <scalar_offset>
+    0.00 :   42358f: cmpb   $0x0,0x121(%rbx)
+    0.20 :   423596: mov    0x10(%rsp),%r9
+    1.02 :   42359b: mov    %rax,0x18(%rsp)
+    0.00 :   4235a0: je     4236b5 <number_assignment+0x4d5>
+    0.00 :   4235a6: mov    0x108(%r13),%rax
+    1.42 :   4235ad: cmpl   $0x2,(%rax)
+    0.20 :   4235b0: je     423910 <number_assignment+0x730>
+    0.00 :   4235b6: mov    0x18(%rsp),%rsi
+    0.00 :   4235bb: mov    %r9,%rdi
+    0.00 :   4235be: mov    %r9,0x10(%rsp)
+    0.00 :   4235c3: xor    %r14d,%r14d
+    0.00 :   4235c6: pxor   %xmm7,%xmm7
+    0.00 :   4235ca: callq  41f2f0 <y_item_integer>
+    0.00 :   4235cf: mov    0x10(%rsp),%r9
+    0.00 :   4235d4: cvtsi2sd %rax,%xmm7
+    0.00 :   4235d9: movsd  %xmm7,0x28(%rsp)
+    0.00 :   4235df: pxor   %xmm7,%xmm7
+    0.00 :   4235e3: movsd  %xmm7,0x20(%rsp)
+    0.00 :   4235e9: jmpq   4232ad <number_assignment+0xcd>
+    0.00 :   4235ee: xchg   %ax,%ax
+    0.00 :   4235f0: mov    0x18(%r14),%rcx
+    0.00 :   4235f4: cmpl   $0x2,(%rcx)
+    0.00 :   4235f7: jne    42376f <number_assignment+0x58f>
+    0.00 :   4235fd: mov    0x48(%r14),%rsi
+    0.00 :   423601: test   %rsi,%rsi
+    0.00 :   423604: je     4238f9 <number_assignment+0x719>
+    0.00 :   42360a: mov    0x58(%rsi),%r9
+    0.00 :   42360e: test   %r9,%r9
+    0.00 :   423611: je     423a6e <number_assignment+0x88e>
+    0.00 :   423617: mov    0x58(%r9),%r11
+    0.00 :   42361b: test   %r11,%r11
+    0.00 :   42361e: je     423af1 <number_assignment+0x911>
+    0.00 :   423624: mov    0x58(%r11),%rbx
+    0.00 :   423628: test   %rbx,%rbx
+    0.00 :   42362b: je     423b3e <number_assignment+0x95e>
+    0.00 :   423631: mov    0x58(%rbx),%rbp
+    0.00 :   423635: test   %rbp,%rbp
+    0.00 :   423638: je     423b9d <number_assignment+0x9bd>
+    0.00 :   42363e: mov    0x58(%rbp),%r8
+    0.00 :   423642: test   %r8,%r8
+    0.00 :   423645: je     423baf <number_assignment+0x9cf>
+    0.00 :   42364b: mov    0x58(%r8),%rdi
+    0.00 :   42364f: test   %rdi,%rdi
+    0.00 :   423652: je     423c09 <number_assignment+0xa29>
+    0.00 :   423658: callq  41dd70 <y_array_data>
+    0.00 :   42365d: mov    0x78(%r8),%rdx
+    0.00 :   423661: imul   0x70(%r8),%rdx
+    0.00 :   423666: add    %rdx,%rax
+    0.00 :   423669: mov    0x78(%rbp),%rdx
+    0.00 :   42366d: imul   0x70(%rbp),%rdx
+    0.00 :   423672: add    %rdx,%rax
+    0.00 :   423675: mov    0x78(%rbx),%rdx
+    0.00 :   423679: imul   0x70(%rbx),%rdx
+    0.00 :   42367e: add    %rdx,%rax
+    0.00 :   423681: mov    0x78(%r11),%rdx
+    0.00 :   423685: imul   0x70(%r11),%rdx
+    0.00 :   42368a: add    %rdx,%rax
+    0.00 :   42368d: mov    0x78(%r9),%rdx
+    0.00 :   423691: imul   0x70(%r9),%rdx
+    0.00 :   423696: add    %rdx,%rax
+    0.00 :   423699: mov    0x70(%rsi),%rdx
+    0.00 :   42369d: mov    0x78(%rsi),%rbx
+    0.00 :   4236a1: imul   %rdx,%rbx
+    0.00 :   4236a5: add    %rbx,%rax
+    0.00 :   4236a8: imul   0x50(%r14),%rdx
+    0.00 :   4236ad: add    %rdx,%rax
+    0.00 :   4236b0: jmpq   4238fd <number_assignment+0x71d>
+    0.00 :   4236b5: pxor   %xmm4,%xmm4
+    0.00 :   4236b9: xor    %r14d,%r14d
+    0.00 :   4236bc: movsd  %xmm4,0x20(%rsp)
+    0.00 :   4236c2: movsd  %xmm4,0x28(%rsp)
+    0.00 :   4236c8: jmpq   4232ad <number_assignment+0xcd>
+    0.51 :   4236cd: mov    0x68(%r9),%rdx
+    0.00 :   4236d1: mov    0x70(%r9),%rax
+    0.00 :   4236d5: imul   0x18(%rsp),%rax
+    0.00 :   4236db: add    %rax,%rdx
+    0.71 :   4236de: cmpl   $0x20,0x10(%rcx)
+    0.00 :   4236e2: je     42379c <number_assignment+0x5bc>
+    0.00 :   4236e8: movsd  %xmm1,(%rdx)
+    3.25 :   4236ec: movq   $0x0,0x20(%r12)
+    0.51 :   4236f5: pxor   %xmm0,%xmm0
+    0.00 :   4236f9: mov    %r12,%rax
+    0.00 :   4236fc: movups %xmm0,(%r12)
+    1.22 :   423701: movups %xmm0,0x10(%r12)
+    0.61 :   423707: add    $0x38,%rsp
+    0.00 :   42370b: pop    %rbx
+    0.00 :   42370c: pop    %rbp
+    0.81 :   42370d: pop    %r12
+    1.22 :   42370f: pop    %r13
+    0.00 :   423711: pop    %r14
+    0.00 :   423713: pop    %r15
+    1.02 :   423715: retq
+    0.00 :   423716: mov    0x68(%r9),%rsi
+    0.00 :   42371a: mov    0x70(%r9),%rax
+    0.00 :   42371e: mov    0x18(%rsp),%rdx
+    0.00 :   423723: imul   %rax,%rdx
+    0.00 :   423727: add    %rdx,%rsi
+    0.00 :   42372a: cmp    $0x4,%rax
+    0.00 :   42372e: je     423a1d <number_assignment+0x83d>
+    0.00 :   423734: ja     423781 <number_assignment+0x5a1>
+    0.00 :   423736: cmp    $0x1,%rax
+    0.00 :   42373a: je     423a25 <number_assignment+0x845>
+    0.00 :   423740: cmp    $0x2,%rax
+    0.00 :   423744: jne    42388a <number_assignment+0x6aa>
+    0.00 :   42374a: mov    %r8w,(%rsi)
+    0.00 :   42374e: xchg   %ax,%ax
+    0.00 :   423750: mov    (%r9),%rax
+    0.00 :   423753: test   %rax,%rax
+    0.00 :   423756: je     4236ec <number_assignment+0x50c>
+    0.00 :   423758: mov    0x18(%rsp),%rcx
+    0.00 :   42375d: mov    (%rax,%rcx,8),%rax
+    0.00 :   423761: test   %rax,%rax
+    0.00 :   423764: je     4236ec <number_assignment+0x50c>
+    0.00 :   423766: mov    %r8,0x10(%rax)
+    0.00 :   42376a: jmpq   4236ec <number_assignment+0x50c>
+    0.20 :   42376f: cvttsd2si %xmm1,%rsi
+    0.00 :   423774: mov    %r14,%rdi
+    0.00 :   423777: callq  41e7b0 <y_cell_scalar>
+    0.00 :   42377c: jmpq   4236ec <number_assignment+0x50c>
+    0.00 :   423781: cmp    $0x8,%rax
+    0.00 :   423785: jne    423893 <number_assignment+0x6b3>
+    0.00 :   42378b: mov    %r8,(%rsi)
+    0.00 :   42378e: jmp    423750 <number_assignment+0x570>
+    0.00 :   423790: mov    0x108(%r13),%r15
+    0.00 :   423797: jmpq   4232ea <number_assignment+0x10a>
+    0.00 :   42379c: cvtsd2ss %xmm1,%xmm1
+    0.00 :   4237a0: movss  %xmm1,(%rdx)
+    0.00 :   4237a4: jmpq   4236ec <number_assignment+0x50c>
+    0.00 :   4237a9: test   %r8,%r8
+    0.00 :   4237ac: je     423a2d <number_assignment+0x84d>
+    0.00 :   4237b2: mov    0x58(%r8),%rcx
+    0.00 :   4237b6: test   %rcx,%rcx
+    0.00 :   4237b9: je     423a84 <number_assignment+0x8a4>
+    0.00 :   4237bf: mov    0x58(%rcx),%r10
+    0.00 :   4237c3: test   %r10,%r10
+    0.00 :   4237c6: je     423b03 <number_assignment+0x923>
+    0.00 :   4237cc: mov    0x58(%r10),%rdx
+    0.00 :   4237d0: test   %rdx,%rdx
+    0.00 :   4237d3: je     423b50 <number_assignment+0x970>
+    0.00 :   4237d9: mov    0x58(%rdx),%rsi
+    0.00 :   4237dd: test   %rsi,%rsi
+    0.00 :   4237e0: je     423bca <number_assignment+0x9ea>
+    0.00 :   4237e6: mov    0x58(%rsi),%r11
+    0.00 :   4237ea: test   %r11,%r11
+    0.00 :   4237ed: je     423c00 <number_assignment+0xa20>
+    0.00 :   4237f3: mov    0x58(%r11),%rax
+    0.00 :   4237f7: test   %rax,%rax
+    0.00 :   4237fa: je     423bee <number_assignment+0xa0e>
+    0.00 :   423800: mov    0x58(%rax),%rdi
+    0.00 :   423804: mov    %rax,0x10(%rsp)
+    0.00 :   423809: test   %rdi,%rdi
+    0.00 :   42380c: je     423c24 <number_assignment+0xa44>
+    0.00 :   423812: mov    %rdx,0x18(%rsp)
+    0.00 :   423817: callq  41dd70 <y_array_data>
+    0.00 :   42381c: mov    0x10(%rsp),%rdx
+    0.00 :   423821: mov    0x78(%rdx),%rdi
+    0.00 :   423825: imul   0x70(%rdx),%rdi
+    0.00 :   42382a: mov    0x18(%rsp),%rdx
+    0.00 :   42382f: add    %rdi,%rax
+    0.00 :   423832: mov    0x78(%r11),%rdi
+    0.00 :   423836: imul   0x70(%r11),%rdi
+    0.00 :   42383b: add    %rdi,%rax
+    0.00 :   42383e: mov    0x78(%rsi),%rdi
+    0.00 :   423842: imul   0x70(%rsi),%rdi
+    0.00 :   423847: add    %rdi,%rax
+    0.00 :   42384a: mov    0x78(%rdx),%rsi
+    0.00 :   42384e: imul   0x70(%rdx),%rsi
+    0.00 :   423853: add    %rsi,%rax
+    0.00 :   423856: mov    0x78(%r10),%rdx
+    0.00 :   42385a: imul   0x70(%r10),%rdx
+    0.00 :   42385f: add    %rdx,%rax
+    0.00 :   423862: mov    0x78(%rcx),%rdx
+    0.00 :   423866: imul   0x70(%rcx),%rdx
+    0.00 :   42386b: add    %rdx,%rax
+    0.00 :   42386e: mov    0x70(%r8),%rdx
+    0.00 :   423872: mov    0x78(%r8),%rcx
+    0.00 :   423876: imul   %rdx,%rcx
+    0.00 :   42387a: add    %rcx,%rax
+    0.00 :   42387d: imul   0x50(%r14),%rdx
+    0.00 :   423882: add    %rdx,%rax
+    0.00 :   423885: jmpq   423a31 <number_assignment+0x851>
+    0.00 :   42388a: test   %rax,%rax
+    0.00 :   42388d: je     423750 <number_assignment+0x570>
+    0.00 :   423893: mov    %r8,%rax
+    0.00 :   423896: xor    %edx,%edx
+    0.00 :   423898: sar    $0x3f,%rax
+    0.00 :   42389c: mov    %rax,%rdi
+    0.00 :   42389f: nop
+    0.00 :   4238a0: lea    0x0(,%rdx,8),%ecx
+    0.00 :   4238a7: mov    %r8,%rbx
+    0.00 :   4238aa: mov    %edi,%eax
+    0.00 :   4238ac: shr    %cl,%rbx
+    0.00 :   4238af: cmp    $0x8,%rdx
+    0.00 :   4238b3: cmovb  %rbx,%rax
+    0.00 :   4238b7: mov    %al,(%rsi,%rdx,1)
+    0.00 :   4238ba: add    $0x1,%rdx
+    0.00 :   4238be: cmp    0x70(%r9),%rdx
+    0.00 :   4238c2: jb     4238a0 <number_assignment+0x6c0>
+    0.00 :   4238c4: jmpq   423750 <number_assignment+0x570>
+    0.00 :   4238c9: mov    0x68(%rsi),%rdx
+    0.00 :   4238cd: mov    0x70(%r9),%rax
+    0.00 :   4238d1: mov    0x78(%r9),%rsi
+    0.00 :   4238d5: imul   %rax,%rsi
+    0.00 :   4238d9: add    %rsi,%rdx
+    0.00 :   4238dc: jmpq   4236d5 <number_assignment+0x4f5>
+    0.00 :   4238e1: mov    0x68(%rsi),%rsi
+    0.00 :   4238e5: mov    0x70(%r9),%rax
+    0.00 :   4238e9: mov    0x78(%r9),%rdx
+    0.00 :   4238ed: imul   %rax,%rdx
+    0.00 :   4238f1: add    %rdx,%rsi
+    0.00 :   4238f4: jmpq   42371e <number_assignment+0x53e>
+    0.00 :   4238f9: mov    0x20(%r14),%rax
+    0.00 :   4238fd: cmpl   $0x20,0x10(%rcx)
+    0.00 :   423901: je     423a61 <number_assignment+0x881>
+    0.00 :   423907: movsd  %xmm1,(%rax)
+    0.00 :   42390b: jmpq   4236ec <number_assignment+0x50c>
+    0.10 :   423910: mov    0x58(%r9),%rcx
+    0.10 :   423914: test   %rcx,%rcx
+    0.00 :   423917: je     423a91 <number_assignment+0x8b1>
+    0.00 :   42391d: mov    0x58(%rcx),%rdx
+    0.00 :   423921: test   %rdx,%rdx
+    0.00 :   423924: je     423b0c <number_assignment+0x92c>
+    0.00 :   42392a: mov    0x58(%rdx),%rsi
+    0.00 :   42392e: test   %rsi,%rsi
+    0.00 :   423931: je     423b59 <number_assignment+0x979>
+    0.00 :   423937: mov    0x58(%rsi),%r8
+    0.00 :   42393b: test   %r8,%r8
+    0.00 :   42393e: je     423bc1 <number_assignment+0x9e1>
+    0.00 :   423944: mov    0x58(%r8),%r10
+    0.00 :   423948: test   %r10,%r10
+    0.00 :   42394b: je     423bf7 <number_assignment+0xa17>
+    0.00 :   423951: mov    0x58(%r10),%r11
+    0.00 :   423955: test   %r11,%r11
+    0.00 :   423958: je     423be5 <number_assignment+0xa05>
+    0.00 :   42395e: mov    0x58(%r11),%r14
+    0.00 :   423962: test   %r14,%r14
+    0.00 :   423965: je     423c1b <number_assignment+0xa3b>
+    0.00 :   42396b: mov    0x58(%r14),%rdi
+    0.00 :   42396f: test   %rdi,%rdi
+    0.00 :   423972: je     423c4c <number_assignment+0xa6c>
+    0.00 :   423978: mov    %rdx,0x10(%rsp)
+    0.00 :   42397d: callq  41dd70 <y_array_data>
+    0.00 :   423982: mov    0x78(%r14),%rdi
+    0.00 :   423986: imul   0x70(%r14),%rdi
+    0.00 :   42398b: mov    0x10(%rsp),%rdx
+    0.00 :   423990: add    %rdi,%rax
+    0.00 :   423993: mov    0x78(%r11),%rdi
+    0.00 :   423997: imul   0x70(%r11),%rdi
+    0.00 :   42399c: add    %rdi,%rax
+    0.00 :   42399f: mov    0x78(%r10),%rdi
+    0.00 :   4239a3: imul   0x70(%r10),%rdi
+    0.00 :   4239a8: add    %rdi,%rax
+    0.00 :   4239ab: mov    0x78(%r8),%rdi
+    0.00 :   4239af: imul   0x70(%r8),%rdi
+    0.00 :   4239b4: add    %rdi,%rax
+    0.00 :   4239b7: mov    0x78(%rsi),%rdi
+    0.00 :   4239bb: imul   0x70(%rsi),%rdi
+    0.00 :   4239c0: add    %rdi,%rax
+    0.00 :   4239c3: mov    0x78(%rdx),%rsi
+    0.00 :   4239c7: imul   0x70(%rdx),%rsi
+    0.00 :   4239cc: add    %rsi,%rax
+    0.00 :   4239cf: mov    0x78(%rcx),%rdx
+    0.00 :   4239d3: imul   0x70(%rcx),%rdx
+    0.00 :   4239d8: add    %rdx,%rax
+    0.00 :   4239db: mov    0x70(%r9),%rdx
+    0.00 :   4239df: mov    0x78(%r9),%rcx
+    0.00 :   4239e3: imul   %rdx,%rcx
+    0.00 :   4239e7: add    %rcx,%rax
+    1.73 :   4239ea: imul   0x18(%rsp),%rdx
+    0.00 :   4239f0: add    %rdx,%rax
+    0.00 :   4239f3: mov    0x60(%r9),%rdx
+    0.00 :   4239f7: cmpl   $0x20,0x10(%rdx)
+    1.02 :   4239fb: je     423b15 <number_assignment+0x935>
+    0.00 :   423a01: movsd  (%rax),%xmm7
+    1.83 :   423a05: xor    %r14d,%r14d
+    0.00 :   423a08: movsd  %xmm7,0x28(%rsp)
+    2.03 :   423a0e: pxor   %xmm7,%xmm7
+    0.00 :   423a12: movsd  %xmm7,0x20(%rsp)
+    0.00 :   423a18: jmpq   4232ad <number_assignment+0xcd>
+    0.00 :   423a1d: mov    %r8d,(%rsi)
+    0.00 :   423a20: jmpq   423750 <number_assignment+0x570>
+    0.00 :   423a25: mov    %r8b,(%rsi)
+    0.00 :   423a28: jmpq   423750 <number_assignment+0x570>
+    0.00 :   423a2d: mov    0x20(%r14),%rax
+    0.00 :   423a31: mov    0x18(%r14),%rdx
+    0.00 :   423a35: cmpl   $0x20,0x10(%rdx)
+    0.00 :   423a39: je     423acb <number_assignment+0x8eb>
+    0.00 :   423a3f: movsd  (%rax),%xmm5
+    0.00 :   423a43: pxor   %xmm6,%xmm6
+    0.00 :   423a47: movq   $0x0,0x18(%rsp)
+    0.00 :   423a50: movsd  %xmm6,0x20(%rsp)
+    0.00 :   423a56: movsd  %xmm5,0x28(%rsp)
+    0.00 :   423a5c: jmpq   4232ad <number_assignment+0xcd>
+    0.00 :   423a61: cvtsd2ss %xmm1,%xmm1
+    0.00 :   423a65: movss  %xmm1,(%rax)
+    0.00 :   423a69: jmpq   4236ec <number_assignment+0x50c>
+    0.00 :   423a6e: mov    0x68(%rsi),%rax
+    0.00 :   423a72: mov    0x70(%rsi),%rdx
+    0.00 :   423a76: jmpq   4236a8 <number_assignment+0x4c8>
+    0.00 :   423a7b: mov    0x68(%r10),%rax
+    0.00 :   423a7f: jmpq   42341d <number_assignment+0x23d>
+    0.00 :   423a84: mov    0x68(%r8),%rax
+    0.00 :   423a88: mov    0x70(%r8),%rdx
+    0.00 :   423a8c: jmpq   42387d <number_assignment+0x69d>
+    0.41 :   423a91: mov    0x68(%r9),%rax
+    0.00 :   423a95: mov    0x70(%r9),%rdx
+    0.00 :   423a99: jmpq   4239ea <number_assignment+0x80a>
+    0.00 :   423a9e: mov    0x68(%r10),%rdx
+    0.00 :   423aa2: jmpq   42353e <number_assignment+0x35e>
+    0.00 :   423aa7: mov    0x50(%r14),%rsi
+    0.00 :   423aab: mov    %r8,%rdi
+    0.00 :   423aae: mov    %r9,0x10(%rsp)
+    0.00 :   423ab3: callq  41f2f0 <y_item_integer>
+    0.00 :   423ab8: mov    0x10(%rsp),%r9
+    0.00 :   423abd: jmpq   423458 <number_assignment+0x278>
+    0.00 :   423ac2: mov    0x68(%r8),%rdx
+    0.00 :   423ac6: jmpq   42354a <number_assignment+0x36a>
+    0.00 :   423acb: pxor   %xmm7,%xmm7
+    0.00 :   423acf: pxor   %xmm5,%xmm5
+    0.00 :   423ad3: movq   $0x0,0x18(%rsp)
+    0.00 :   423adc: cvtss2sd (%rax),%xmm7
+    0.00 :   423ae0: movsd  %xmm5,0x20(%rsp)
+    0.00 :   423ae6: movsd  %xmm7,0x28(%rsp)
+    0.00 :   423aec: jmpq   4232ad <number_assignment+0xcd>
+    0.00 :   423af1: mov    0x68(%r9),%rax
+    0.00 :   423af5: jmpq   423699 <number_assignment+0x4b9>
+    0.00 :   423afa: mov    0x68(%r11),%rax
+    0.00 :   423afe: jmpq   423411 <number_assignment+0x231>
+    0.00 :   423b03: mov    0x68(%rcx),%rax
+    0.00 :   423b07: jmpq   42386e <number_assignment+0x68e>
+    0.00 :   423b0c: mov    0x68(%rcx),%rax
+    0.00 :   423b10: jmpq   4239db <number_assignment+0x7fb>
+    0.00 :   423b15: pxor   %xmm5,%xmm5
+    0.00 :   423b19: pxor   %xmm6,%xmm6
+    0.00 :   423b1d: xor    %r14d,%r14d
+    0.00 :   423b20: cvtss2sd (%rax),%xmm5
+    0.00 :   423b24: movsd  %xmm6,0x20(%rsp)
+    0.00 :   423b2a: movsd  %xmm5,0x28(%rsp)
+    0.00 :   423b30: jmpq   4232ad <number_assignment+0xcd>
+    0.00 :   423b35: mov    0x68(%r11),%rdx
+    0.00 :   423b39: jmpq   423532 <number_assignment+0x352>
+    0.00 :   423b3e: mov    0x68(%r11),%rax
+    0.00 :   423b42: jmpq   42368d <number_assignment+0x4ad>
+    0.00 :   423b47: mov    0x68(%rbx),%rax
+    0.00 :   423b4b: jmpq   423405 <number_assignment+0x225>
+    0.00 :   423b50: mov    0x68(%r10),%rax
+    0.00 :   423b54: jmpq   423862 <number_assignment+0x682>
+    0.00 :   423b59: mov    0x68(%rdx),%rax
+    0.00 :   423b5d: jmpq   4239cf <number_assignment+0x7ef>
+    0.00 :   423b62: mov    0x68(%rbx),%rdx
+    0.00 :   423b66: jmpq   423526 <number_assignment+0x346>
+    0.00 :   423b6b: mov    (%rsp),%rsi
+    0.00 :   423b6f: mov    0x8(%rsp),%rdx
+    0.00 :   423b74: lea    0x1d764(%rip),%rcx        # 4412df <levels.0+0x11df>
+    0.00 :   423b7b: mov    %rbp,%rdi
+    0.00 :   423b7e: callq  40b610 <y_fail>
+    0.00 :   423b83: mov    (%rsp),%rsi
+    0.00 :   423b87: mov    0x8(%rsp),%rdx
+    0.00 :   423b8c: mov    %rbp,%rdi
+    0.00 :   423b8f: xor    %eax,%eax
+    0.00 :   423b91: lea    0x1d764(%rip),%rcx        # 4412fc <levels.0+0x11fc>
+    0.00 :   423b98: callq  40b610 <y_fail>
+    0.00 :   423b9d: mov    0x68(%rbx),%rax
+    0.00 :   423ba1: jmpq   423681 <number_assignment+0x4a1>
+    0.00 :   423ba6: mov    0x68(%rbp),%rax
+    0.00 :   423baa: jmpq   4233f9 <number_assignment+0x219>
+    0.00 :   423baf: mov    0x68(%rbp),%rax
+    0.00 :   423bb3: jmpq   423675 <number_assignment+0x495>
+    0.00 :   423bb8: mov    0x68(%rcx),%rax
+    0.00 :   423bbc: jmpq   4233ed <number_assignment+0x20d>
+    0.00 :   423bc1: mov    0x68(%rsi),%rax
+    0.00 :   423bc5: jmpq   4239c3 <number_assignment+0x7e3>
+    0.00 :   423bca: mov    0x68(%rdx),%rax
+    0.00 :   423bce: jmpq   423856 <number_assignment+0x676>
+    0.00 :   423bd3: mov    0x68(%rbp),%rdx
+    0.00 :   423bd7: jmpq   42351a <number_assignment+0x33a>
+    0.00 :   423bdc: mov    0x68(%r13),%rdx
+    0.00 :   423be0: jmpq   42350e <number_assignment+0x32e>
+    0.00 :   423be5: mov    0x68(%r10),%rax
+    0.00 :   423be9: jmpq   4239ab <number_assignment+0x7cb>
+    0.00 :   423bee: mov    0x68(%r11),%rax
+    0.00 :   423bf2: jmpq   42383e <number_assignment+0x65e>
+    0.00 :   423bf7: mov    0x68(%r8),%rax
+    0.00 :   423bfb: jmpq   4239b7 <number_assignment+0x7d7>
+    0.00 :   423c00: mov    0x68(%rsi),%rax
+    0.00 :   423c04: jmpq   42384a <number_assignment+0x66a>
+    0.00 :   423c09: mov    0x68(%r8),%rax
+    0.00 :   423c0d: jmpq   423669 <number_assignment+0x489>
+    0.00 :   423c12: mov    0x68(%r14),%rdx
+    0.00 :   423c16: jmpq   423502 <number_assignment+0x322>
+    0.00 :   423c1b: mov    0x68(%r11),%rax
+    0.00 :   423c1f: jmpq   42399f <number_assignment+0x7bf>
+    0.00 :   423c24: mov    0x10(%rsp),%rax
+    0.00 :   423c29: mov    0x68(%rax),%rax
+    0.00 :   423c2d: jmpq   423832 <number_assignment+0x652>
+    0.00 :   423c32: mov    (%rsp),%rsi
+    0.00 :   423c36: mov    0x8(%rsp),%rdx
+    0.00 :   423c3b: mov    %rbp,%rdi
+    0.00 :   423c3e: xor    %eax,%eax
+    0.00 :   423c40: lea    0x1d8f9(%rip),%rcx        # 441540 <levels.0+0x1440>
+    0.00 :   423c47: callq  40b610 <y_fail>
+    0.00 :   423c4c: mov    0x68(%r14),%rax
+    0.00 :   423c50: jmpq   423993 <number_assignment+0x7b3>

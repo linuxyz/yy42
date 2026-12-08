@@ -73,7 +73,11 @@ static bool scalar_tree(Y *y, YNode *node) {
     node->fast_mode = eligible ? 2 : 1;
     return eligible;
 }
-static int64_t scalar_checked(Y *y, int64_t value, YType *type, YLoc loc) {
+/* Keep the small checked operation in its caller's register sequence. */
+#if defined(__GNUC__) || defined(__clang__)
+__attribute__((always_inline))
+#endif
+static inline int64_t scalar_checked(Y *y, int64_t value, YType *type, YLoc loc) {
     if (type->kind == Y_BOOL) return value != 0;
     if(!SCALAR_CHECK(y,1u))return value;
     int64_t maximum = (INT64_C(1) << (type->bits - (type->sign ? 1 : 0))) - 1;
@@ -112,7 +116,7 @@ static int64_t scalar_operation(Y *y, unsigned char opcode, int64_t x, int64_t z
 }
 static YCell *scalar_cell(Y *y, YCell *cell, bool write, YLoc loc) {
     for (;;) {
-        if(SCALAR_CHECK(y,64u) && (!cell || !cell->alive)) y_fail(y,loc,"invalidated interior binding");
+        if(SCALAR_CHECK(y,64u) && (!cell || !cell->alive || (cell->storage && !y_cell_alive(cell)))) y_fail(y,loc,"invalidated interior binding");
         if(write && cell->readonly) y_fail(y,loc,"write through const binding");
         if(!cell->alias) return cell;
         cell=cell->alias;
@@ -125,47 +129,48 @@ static inline YBinding *scalar_binding(Y *y,YNode *node) {
 }
 static int64_t scalar_read(Y *y, YCell *cell, YLoc loc) {
     cell=scalar_cell(y,cell,false,loc);
-    return cell->scalar;
+    return y_cell_integer(cell);
 }
 static int64_t scalar_eval(Y *, YNode *);
 static YAggregate *scalar_array(Y *y,YNode *name,YLoc loc) {
     YBinding *bound=scalar_binding(y,name);
     if(y->scalar_running && bound->scalar_epoch==y->scalar_epoch && bound->scalar_array) return bound->scalar_array;
     YCell *cell=scalar_cell(y,bound->cell,false,loc);
-    YAggregate *array=cell->value.aggregate;
+    YAggregate *array=y_cell_aggregate(cell);
     if(!array) y_fail(y,loc,"missing array storage");
-    if(array->storage_dead || (array->borrow_source && array->borrow_source->storage_dead))
-        y_fail(y,loc,"invalidated interior binding");
-    if(array->borrow_source) for(size_t i=0;i<array->size;++i)
-        if(!array->items[i]->alive) y_fail(y,loc,"invalidated interior binding");
+    if(!y_storage_alive(array))y_fail(y,loc,"invalidated interior binding");
     if(y->scalar_running){bound->scalar_array=array;bound->scalar_epoch=y->scalar_epoch;}
     return array;
 }
-static YCell *scalar_element(Y *y,YNode *node) {
-    YLoc loc=node->token.loc;YAggregate *array=scalar_array(y,node->a,loc);
-    if(node->fixed_index) return array->items[node->fixed_offset];
+static size_t scalar_offset(Y *y,YNode *node,YAggregate *array) {
+    YLoc loc=node->token.loc;
+    if(node->fixed_index) return node->fixed_offset;
     if(node->body.size==1) {
         int64_t index=scalar_eval(y,node->body.data[0]),length=array->shape[0];
         if(index<0) index+=length;
         if(index<0 || index>=length) y_fail(y,loc,"array index out of bounds");
-        return array->items[(size_t)index];
+        return (size_t)index;
     }
-    size_t offset=0,stride=array->size;
+    size_t offset=0;
     for(size_t i=0;i<node->body.size;++i) {
-        int64_t index=scalar_eval(y,node->body.data[i]),length=array->shape[i];
+        YNode *at=node->body.data[i];
+        int64_t index=at->kind==YN_LITERAL?narrow_value(at->literal_value):scalar_eval(y,at),length=array->shape[i];
         if(index<0) index+=length;
         if(index<0 || index>=length) y_fail(y,loc,"array index out of bounds");
-        stride=node->a->type->strides?node->a->type->strides[i]:i+1==array->rank?1:length?stride/(size_t)length:0;
-        offset+=(size_t)index*stride;
+        offset+=(size_t)index*array->strides[i];
     }
-    return array->items[offset];
+    return offset;
+}
+static YCell *scalar_element(Y *y,YNode *node) {
+    YAggregate *array=scalar_array(y,node->a,node->token.loc);
+    return y_position(y,node,array,scalar_offset(y,node,array));
 }
 static int64_t scalar_eval(Y *y,YNode *node) {
     YLoc loc=node->token.loc;
     switch(node->kind) {
     case YN_LITERAL:return node->type->kind==Y_BOOL?node->fast_opcode:narrow_value(node->literal_value);
     case YN_NAME:return scalar_read(y,scalar_binding(y,node)->cell,loc);
-    case YN_INDEX:return scalar_element(y,node)->scalar;
+    case YN_INDEX:{YAggregate*a=scalar_array(y,node->a,loc);return y_item_integer(a,scalar_offset(y,node,a));}
     case YN_MEMBER:return (int64_t)scalar_array(y,node->a,loc)->size;
     case YN_CALL:return scalar_checked(y,scalar_eval(y,node->body.data[0]),node->type,loc);
     case YN_CONDITIONAL:return scalar_checked(y,scalar_eval(y,scalar_eval(y,node->a)?node->b:node->c),node->type,loc);
@@ -187,11 +192,10 @@ static int64_t scalar_eval(Y *y,YNode *node) {
 }
 static void scalar_store_valid(Y *y,YCell *cell,int64_t value,YLoc loc) {
     cell=scalar_cell(y,cell,true,loc);cell->scalar=value;
-    if(cell->value.type->kind==Y_BOOL) cell->value.boolean=value!=0;
-    else {cell->value.integer.words[0]=(uint32_t)(value<0?-value:value);cell->value.integer.negative=value<0;}
+    y_cell_scalar(cell,value);
 }
 static void scalar_store(Y *y,YCell *cell,int64_t value,YLoc loc) {
-    scalar_store_valid(y,cell,scalar_checked(y,value,cell->value.type,loc),loc);
+    scalar_store_valid(y,cell,scalar_checked(y,value,cell->type,loc),loc);
 }
 static bool scalar_statements(Y *y,YNode *node) {
     if(!node) return true;
@@ -261,14 +265,13 @@ static int scalar_execute(Y *y,YNode *node,YFlow *result,bool track) {
             int64_t number=node->a?scalar_checked(y,scalar_eval(y,node->a),node->type,loc):0;
             if(bound->cell && bound->cell->alive && !bound->cell->alias) {
                 bound->cell->scalar=number;
-                if(node->type->kind==Y_BOOL) bound->cell->value.boolean=number!=0;
-                else {bound->cell->value.integer.words[0]=(uint32_t)(number<0?-number:number);bound->cell->value.integer.negative=number<0;}
+                y_cell_scalar(bound->cell,number);
                 return 0;
             }
             if(node->type->kind==Y_BOOL) value.boolean=number!=0;
             else {value.integer.words[0]=(uint32_t)(number<0?-number:number);value.integer.negative=number<0;}
         } else value=y_default(y,node->type);
-        bound->cell=y_cell(y,value,node->readonly);
+        bound->cell=y_local_cell(y,bound,value,node->readonly);
         bound->scalar_array=value.aggregate;bound->scalar_epoch=y->scalar_epoch;
         if(y->active) y_push(y,&y->current->owned,bound->cell);
         return 0;
@@ -297,10 +300,10 @@ static int scalar_execute(Y *y,YNode *node,YFlow *result,bool track) {
     case YN_RETURN:
         for(size_t i=0;i<node->right.size;++i) {
             YNode *expression=node->right.data[i];int64_t number=scalar_eval(y,expression);
-            YValue *value=y_alloc(y,sizeof(*value));value->type=expression->type;
-            if(expression->type->kind==Y_BOOL) value->boolean=number!=0;
-            else {value->integer.words[0]=(uint32_t)(number<0?-number:number);value->integer.negative=number<0;}
-            y_push(y,&result->values,value);
+            YValue value={0};value.type=expression->type;
+            if(expression->type->kind==Y_BOOL) value.boolean=number!=0;
+            else {value.integer.words[0]=(uint32_t)(number<0?-number:number);value.integer.negative=number<0;}
+            y_flow_append(y,result,value);
         }
         return 1;
     default:y_fail(y,loc,"invalid scalar statement");

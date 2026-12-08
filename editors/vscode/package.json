@@ -1,0 +1,25 @@
+{
+  "name": "yy42-lsp-demo",
+  "displayName": "YY42 LSP Demo",
+  "version": "0.1.0",
+  "publisher": "yy42-local",
+  "private": true,
+  "engines": { "vscode": "^1.85.0" },
+  "main": "./extension.js",
+  "activationEvents": ["onLanguage:y1", "onCommand:yy42.openLspDemo"],
+  "capabilities": {
+    "untrustedWorkspaces": { "supported": true }
+  },
+  "contributes": {
+    "commands": [
+      { "command": "yy42.openLspDemo", "title": "YY42: Open LSP Demo" }
+    ],
+    "languages": [
+      {
+        "id": "y1",
+        "aliases": ["Y1", "Y0"],
+        "extensions": [".y1", ".y0"]
+      }
+    ]
+  }
+}

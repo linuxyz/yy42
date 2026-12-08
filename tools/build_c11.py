@@ -14,6 +14,22 @@ from generations import write_metadata
 ROOT = Path(__file__).resolve().parents[1]
 
 
+def install_executable(candidate, destination):
+    for attempt in range(30):
+        try:
+            os.replace(candidate, destination)
+            return
+        except PermissionError as error:
+            if os.name != 'nt' or getattr(error, 'winerror', None) not in (5, 32, 33):
+                raise
+            if attempt == 29:
+                raise SystemExit(
+                    f'Cannot replace {destination}. If it is running, close it or use '
+                    f'--build-dir. Linked candidate: {candidate}'
+                ) from error
+            time.sleep(0.1)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--debug', action='store_true')
@@ -130,22 +146,22 @@ def main():
     suffix = '.exe' if windows else ''
     binary = build/('y1-g0'+suffix)
     linked = build/('y1-g0-link'+suffix)
-    subprocess.run([compiler, str(main_object), *link_inputs, *link_flags, *libraries, '-o', str(linked)], check=True)
-    for attempt in range(30):
-        try:
-            os.replace(linked, binary)
-            break
-        except PermissionError:
-            if attempt == 29:
-                raise SystemExit(f'Executable is in use; completed candidate: {linked}')
-            time.sleep(0.1)
+    compiler_binary = build/('y1-g0c'+suffix)
+    compiler_linked = build/('y1-g0c-link'+suffix)
+    lsp_binary = build/('y1-lsp'+suffix)
+    lsp_linked = build/('y1-lsp-link'+suffix)
     compiler_main=build/'compiler_main.o'
     subprocess.run([compiler,*flags,'-DY1_COMPILER_ENTRY','-c',str(ROOT/'g0/main.c'),'-o',str(compiler_main)],check=True)
-    subprocess.run([compiler,str(compiler_main),*link_inputs,*link_flags,*libraries,'-o',str(build/('y1-g0c'+suffix))],check=True)
+    for obj, candidate in ((main_object, linked), (compiler_main, compiler_linked)):
+        subprocess.run([compiler, str(obj), *link_inputs, *link_flags, *libraries, '-o', str(candidate)], check=True)
+    subprocess.run([compiler, *flags, str(ROOT/'lsp/main.c'), str(ROOT/'lsp/json.c'),
+                    *link_inputs, *link_flags, *libraries, '-o', str(lsp_linked)], check=True)
+    install_executable(compiler_linked, compiler_binary)
+    install_executable(linked, binary)
     (build/'compiler.path').write_text(str(compiler)+'\n',encoding='utf-8')
     settings.write_text(config)
     (build/'include').mkdir(exist_ok=True)
-    for header in ['y1_runtime.h','y1_std.h','y1_math.def','y1_std_api.inc','y1_core_api.inc','yy42.h','builtins.h','platform.h','y1_aot.h','scalar_plan.h']:
+    for header in ['y1_runtime.h','y1_std.h','y1_math.def','y1_std_api.inc','y1_core_api.inc','yy42.h','builtins.h','platform.h','y1_aot.h','scalar_plan.h','analysis.h']:
         shutil.copy2(ROOT/'g0/include'/header,build/'include'/header)
     (build/'builtins').mkdir(exist_ok=True)
     shutil.copy2(ROOT/'g0/builtins/table.def',build/'builtins/table.def')
@@ -172,6 +188,7 @@ def main():
     shutil.copy2(ROOT/'lib/builtins.json',build/'lib/builtins.json')
     subprocess.run([sys.executable, str(ROOT/'tools/test_runtime.py'), str(build)], check=True)
     write_metadata(binary)
+    install_executable(lsp_linked, lsp_binary)
     print(binary, flush=True)
 
 

@@ -1,0 +1,1874 @@
+ Percent |	Source code & Disassembly of y1-g0 for task-clock:u (769 samples, percent: local period)
+--------------------------------------------------------------------------------------------------------
+         :
+         :
+         :
+         : 3      Disassembly of section .text:
+         :
+         : 5      000000000042cbd0 <execute.constprop.0>:
+    0.39 :   42cbd0: push   %r15
+    1.17 :   42cbd2: pxor   %xmm0,%xmm0
+    0.13 :   42cbd6: push   %r14
+    0.26 :   42cbd8: push   %r13
+    1.04 :   42cbda: push   %r12
+    1.69 :   42cbdc: push   %rbp
+    0.26 :   42cbdd: push   %rbx
+    0.00 :   42cbde: sub    $0x10a8,%rsp
+    1.69 :   42cbe5: mov    %rdi,0x28(%rsp)
+    0.78 :   42cbea: movq   $0x0,0x130(%rsp)
+    0.26 :   42cbf6: movaps %xmm0,0x110(%rsp)
+    0.26 :   42cbfe: movaps %xmm0,0x120(%rsp)
+    1.82 :   42cc06: test   %rdx,%rdx
+    0.00 :   42cc09: je     42ce50 <execute.constprop.0+0x280>
+    0.13 :   42cc0f: mov    0xb60(%rsi),%rax
+    0.13 :   42cc16: movdqu 0x38(%rdx),%xmm2
+    0.65 :   42cc1b: mov    %rsi,%rbp
+    1.04 :   42cc1e: mov    %rdx,%r13
+    0.13 :   42cc21: add    $0x1,%rax
+    0.00 :   42cc25: movaps %xmm2,(%rsp)
+    0.65 :   42cc29: mov    %rax,0xb60(%rsi)
+    1.43 :   42cc30: cmp    0xb68(%rsi),%rax
+    0.00 :   42cc37: ja     42f1c1 <execute.constprop.0+0x25f1>
+    0.00 :   42cc3d: mov    0x18(%rdx),%edx
+    0.26 :   42cc40: cmp    $0x1b,%edx
+    0.00 :   42cc43: ja     42cc60 <execute.constprop.0+0x90>
+    0.52 :   42cc45: lea    0x150bc(%rip),%rcx        # 441d08 <levels.0+0x1c08>
+    1.43 :   42cc4c: mov    %edx,%eax
+    0.39 :   42cc4e: movslq (%rcx,%rax,4),%rax
+    0.52 :   42cc52: add    %rcx,%rax
+    0.91 :   42cc55: jmpq   *%rax
+    0.00 :   42cc57: nopw   0x0(%rax,%rax,1)
+    0.00 :   42cc60: lea    0x80(%rsp),%rdi
+    0.00 :   42cc68: mov    %r13,%rdx
+    0.00 :   42cc6b: mov    %rbp,%rsi
+    0.00 :   42cc6e: callq  42c0b0 <y_eval>
+    0.00 :   42cc73: nopl   0x0(%rax,%rax,1)
+    2.47 :   42cc78: mov    0x28(%rsp),%rcx
+    2.86 :   42cc7d: mov    0x130(%rsp),%rax
+    0.65 :   42cc85: movdqa 0x110(%rsp),%xmm3
+    1.82 :   42cc8e: movdqa 0x120(%rsp),%xmm4
+    0.00 :   42cc97: mov    %rax,0x20(%rcx)
+    2.08 :   42cc9b: movups %xmm3,(%rcx)
+    0.91 :   42cc9e: movups %xmm4,0x10(%rcx)
+    0.78 :   42cca2: mov    0x28(%rsp),%rax
+    0.00 :   42cca7: add    $0x10a8,%rsp
+    0.13 :   42ccae: pop    %rbx
+    0.26 :   42ccaf: pop    %rbp
+    1.43 :   42ccb0: pop    %r12
+    0.13 :   42ccb2: pop    %r13
+    0.00 :   42ccb4: pop    %r14
+    0.26 :   42ccb6: pop    %r15
+    1.30 :   42ccb8: retq
+    0.00 :   42ccb9: mov    0x128(%rsi),%rax
+    0.00 :   42ccc0: movl   $0x1,0x110(%rsp)
+    0.00 :   42cccb: cmpb   $0x0,0x72(%rax)
+    0.00 :   42cccf: jne    42e6d9 <execute.constprop.0+0x1b09>
+    0.00 :   42ccd5: cmpq   $0x0,0xc8(%r13)
+    0.00 :   42ccdd: je     42ce50 <execute.constprop.0+0x280>
+    0.00 :   42cce3: xor    %r15d,%r15d
+    0.00 :   42cce6: lea    0x1d0(%rsp),%r12
+    0.00 :   42ccee: lea    0x140(%rsp),%r14
+    0.00 :   42ccf6: lea    0x110(%rsp),%rbx
+    0.00 :   42ccfe: xchg   %ax,%ax
+    0.00 :   42cd00: mov    0xc0(%r13),%rax
+    0.00 :   42cd07: mov    %rbp,%rsi
+    0.00 :   42cd0a: mov    %r12,%rdi
+    0.00 :   42cd0d: mov    (%rax,%r15,8),%rdx
+    0.00 :   42cd11: add    $0x1,%r15
+    0.00 :   42cd15: callq  42c0b0 <y_eval>
+    0.00 :   42cd1a: pushq  0x258(%rsp)
+    0.00 :   42cd21: mov    %rbp,%rsi
+    0.00 :   42cd24: mov    %r14,%rdi
+    0.00 :   42cd27: pushq  0x258(%rsp)
+    0.00 :   42cd2e: pushq  0x258(%rsp)
+    0.00 :   42cd35: pushq  0x258(%rsp)
+    0.00 :   42cd3c: pushq  0x258(%rsp)
+    0.00 :   42cd43: pushq  0x258(%rsp)
+    0.00 :   42cd4a: pushq  0x258(%rsp)
+    0.00 :   42cd51: pushq  0x258(%rsp)
+    0.00 :   42cd58: pushq  0x258(%rsp)
+    0.00 :   42cd5f: pushq  0x258(%rsp)
+    0.00 :   42cd66: pushq  0x258(%rsp)
+    0.00 :   42cd6d: pushq  0x258(%rsp)
+    0.00 :   42cd74: pushq  0x258(%rsp)
+    0.00 :   42cd7b: pushq  0x258(%rsp)
+    0.00 :   42cd82: pushq  0x258(%rsp)
+    0.00 :   42cd89: pushq  0x258(%rsp)
+    0.00 :   42cd90: pushq  0x258(%rsp)
+    0.00 :   42cd97: pushq  0x258(%rsp)
+    0.00 :   42cd9e: callq  419490 <y_copy>
+    0.00 :   42cda3: add    $0x90,%rsp
+    0.00 :   42cdaa: mov    %rbx,%rsi
+    0.00 :   42cdad: mov    %rbp,%rdi
+    0.00 :   42cdb0: pushq  0x1c8(%rsp)
+    0.00 :   42cdb7: pushq  0x1c8(%rsp)
+    0.00 :   42cdbe: pushq  0x1c8(%rsp)
+    0.00 :   42cdc5: pushq  0x1c8(%rsp)
+    0.00 :   42cdcc: pushq  0x1c8(%rsp)
+    0.00 :   42cdd3: pushq  0x1c8(%rsp)
+    0.00 :   42cdda: pushq  0x1c8(%rsp)
+    0.00 :   42cde1: pushq  0x1c8(%rsp)
+    0.00 :   42cde8: pushq  0x1c8(%rsp)
+    0.00 :   42cdef: pushq  0x1c8(%rsp)
+    0.00 :   42cdf6: pushq  0x1c8(%rsp)
+    0.00 :   42cdfd: pushq  0x1c8(%rsp)
+    0.00 :   42ce04: pushq  0x1c8(%rsp)
+    0.00 :   42ce0b: pushq  0x1c8(%rsp)
+    0.00 :   42ce12: pushq  0x1c8(%rsp)
+    0.00 :   42ce19: pushq  0x1c8(%rsp)
+    0.00 :   42ce20: pushq  0x1c8(%rsp)
+    0.00 :   42ce27: pushq  0x1c8(%rsp)
+    0.00 :   42ce2e: callq  418ee0 <y_flow_append>
+    0.00 :   42ce33: add    $0x90,%rsp
+    0.00 :   42ce3a: cmp    0xc8(%r13),%r15
+    0.00 :   42ce41: jb     42cd00 <execute.constprop.0+0x130>
+    0.00 :   42ce47: nopw   0x0(%rax,%rax,1)
+    0.00 :   42ce50: mov    0x28(%rsp),%rcx
+    0.00 :   42ce55: mov    0x130(%rsp),%rax
+    0.00 :   42ce5d: movdqa 0x110(%rsp),%xmm4
+    0.00 :   42ce66: movdqa 0x120(%rsp),%xmm5
+    0.00 :   42ce6f: mov    %rax,0x20(%rcx)
+    0.00 :   42ce73: movups %xmm4,(%rcx)
+    0.00 :   42ce76: movups %xmm5,0x10(%rcx)
+    0.00 :   42ce7a: jmpq   42cca2 <execute.constprop.0+0xd2>
+    0.00 :   42ce7f: cmp    $0x16,%edx
+    0.00 :   42ce82: je     42e6c6 <execute.constprop.0+0x1af6>
+    0.00 :   42ce88: lea    0xc20(%rsp),%rbx
+    0.26 :   42ce90: mov    0x60(%r13),%rsi
+    0.00 :   42ce94: test   %rsi,%rsi
+    0.00 :   42ce97: je     42cea9 <execute.constprop.0+0x2d9>
+    0.13 :   42ce99: mov    %rbp,%rdi
+    0.13 :   42ce9c: callq  42cb80 <condition>
+    0.26 :   42cea1: test   %al,%al
+    0.00 :   42cea3: je     42cc78 <execute.constprop.0+0xa8>
+    0.00 :   42cea9: mov    0xb60(%rbp),%rax
+    0.00 :   42ceb0: add    $0x1,%rax
+    0.13 :   42ceb4: mov    %rax,0xb60(%rbp)
+    0.39 :   42cebb: cmp    0xb68(%rbp),%rax
+    0.00 :   42cec2: ja     42f1c1 <execute.constprop.0+0x25f1>
+    0.00 :   42cec8: mov    0x80(%r13),%rdx
+    0.00 :   42cecf: cmpl   $0x15,0x18(%r13)
+    0.00 :   42ced4: mov    %rbp,%rsi
+    0.39 :   42ced7: mov    %rbx,%rdi
+    0.00 :   42ceda: cmove  0x78(%r13),%rdx
+    0.00 :   42cedf: callq  427320 <y_exec>
+    0.13 :   42cee4: mov    0xc20(%rsp),%eax
+    0.52 :   42ceeb: cmp    $0x1,%eax
+    0.00 :   42ceee: je     42e5aa <execute.constprop.0+0x19da>
+    0.52 :   42cef4: cmp    $0x2,%eax
+    0.00 :   42cef7: je     42cc78 <execute.constprop.0+0xa8>
+    0.13 :   42cefd: cmpl   $0x16,0x18(%r13)
+    0.26 :   42cf02: jne    42ce90 <execute.constprop.0+0x2c0>
+    0.13 :   42cf04: mov    0x88(%r13),%rdx
+    0.13 :   42cf0b: lea    0x50(%rsp),%rdi
+    0.13 :   42cf10: mov    %rbp,%rsi
+    0.00 :   42cf13: callq  427320 <y_exec>
+    0.00 :   42cf18: jmpq   42ce90 <execute.constprop.0+0x2c0>
+    0.00 :   42cf1d: mov    0x28(%rsp),%rcx
+    0.00 :   42cf22: mov    0x130(%rsp),%rax
+    0.00 :   42cf2a: movl   $0x3,0x110(%rsp)
+    0.00 :   42cf35: movdqa 0x120(%rsp),%xmm4
+    0.00 :   42cf3e: movdqa 0x110(%rsp),%xmm1
+    0.00 :   42cf47: mov    %rax,0x20(%rcx)
+    0.00 :   42cf4b: movups %xmm1,(%rcx)
+    0.00 :   42cf4e: movups %xmm4,0x10(%rcx)
+    0.00 :   42cf52: jmpq   42cca2 <execute.constprop.0+0xd2>
+    0.00 :   42cf57: mov    0x28(%rsp),%rcx
+    0.00 :   42cf5c: mov    0x130(%rsp),%rax
+    0.00 :   42cf64: movl   $0x2,0x110(%rsp)
+    0.00 :   42cf6f: movdqa 0x120(%rsp),%xmm7
+    0.00 :   42cf78: movdqa 0x110(%rsp),%xmm6
+    0.00 :   42cf81: mov    %rax,0x20(%rcx)
+    0.00 :   42cf85: movups %xmm6,(%rcx)
+    0.00 :   42cf88: movups %xmm7,0x10(%rcx)
+    0.00 :   42cf8c: jmpq   42cca2 <execute.constprop.0+0xd2>
+    1.17 :   42cf91: mov    0x108(%r13),%r12
+    0.13 :   42cf98: test   %r12,%r12
+    0.00 :   42cf9b: je     42cfb6 <execute.constprop.0+0x3e6>
+    0.00 :   42cf9d: mov    (%r12),%eax
+    0.52 :   42cfa1: lea    -0x2(%rax),%edx
+    1.04 :   42cfa4: cmp    $0x1,%edx
+    0.00 :   42cfa7: jbe    42e41c <execute.constprop.0+0x184c>
+    0.00 :   42cfad: cmp    $0x1,%eax
+    0.00 :   42cfb0: je     42e410 <execute.constprop.0+0x1840>
+    0.00 :   42cfb6: mov    0x60(%r13),%r8
+    0.00 :   42cfba: test   %r8,%r8
+    0.00 :   42cfbd: je     42e6ae <execute.constprop.0+0x1ade>
+    0.00 :   42cfc3: lea    0x920(%rsp),%rdi
+    0.00 :   42cfcb: mov    %r8,%rdx
+    0.00 :   42cfce: mov    %rbp,%rsi
+    0.00 :   42cfd1: callq  42c0b0 <y_eval>
+    0.00 :   42cfd6: mov    (%rsp),%rax
+    0.00 :   42cfda: mov    0x8(%rsp),%rdx
+    0.00 :   42cfdf: mov    %rbp,%rsi
+    0.00 :   42cfe2: lea    0xc20(%rsp),%rdi
+    0.00 :   42cfea: pushq  0x9a8(%rsp)
+    0.00 :   42cff1: pushq  0x9a8(%rsp)
+    0.00 :   42cff8: mov    %rdx,%r8
+    0.00 :   42cffb: mov    %rax,%rcx
+    0.00 :   42cffe: mov    %r12,%rdx
+    0.00 :   42d001: pushq  0x9a8(%rsp)
+    0.00 :   42d008: pushq  0x9a8(%rsp)
+    0.00 :   42d00f: pushq  0x9a8(%rsp)
+    0.00 :   42d016: pushq  0x9a8(%rsp)
+    0.00 :   42d01d: pushq  0x9a8(%rsp)
+    0.00 :   42d024: pushq  0x9a8(%rsp)
+    0.00 :   42d02b: pushq  0x9a8(%rsp)
+    0.00 :   42d032: pushq  0x9a8(%rsp)
+    0.00 :   42d039: pushq  0x9a8(%rsp)
+    0.00 :   42d040: pushq  0x9a8(%rsp)
+    0.00 :   42d047: pushq  0x9a8(%rsp)
+    0.00 :   42d04e: pushq  0x9a8(%rsp)
+    0.00 :   42d055: pushq  0x9a8(%rsp)
+    0.00 :   42d05c: pushq  0x9a8(%rsp)
+    0.00 :   42d063: pushq  0x9a8(%rsp)
+    0.00 :   42d06a: pushq  0x9a8(%rsp)
+    0.00 :   42d071: callq  41a230 <y_convert>
+    0.00 :   42d076: add    $0x90,%rsp
+    0.00 :   42d07d: mov    %r13,%rsi
+    0.00 :   42d080: mov    %rbp,%rdi
+    0.00 :   42d083: callq  41ceb0 <binding>
+    0.00 :   42d088: mov    %rax,%rbx
+    0.00 :   42d08b: mov    0x108(%r13),%rax
+    0.00 :   42d092: mov    (%rax),%eax
+    0.00 :   42d094: sub    $0x1,%eax
+    0.00 :   42d097: cmp    $0x3,%eax
+    0.00 :   42d09a: ja     42d0b5 <execute.constprop.0+0x4e5>
+    0.00 :   42d09c: mov    0x18(%rbx),%rsi
+    0.00 :   42d0a0: test   %rsi,%rsi
+    0.00 :   42d0a3: je     42d0b5 <execute.constprop.0+0x4e5>
+    0.00 :   42d0a5: cmpb   $0x0,(%rsi)
+    0.00 :   42d0a8: je     42d0b5 <execute.constprop.0+0x4e5>
+    0.00 :   42d0aa: cmpq   $0x0,0x8(%rsi)
+    0.00 :   42d0af: je     42efc9 <execute.constprop.0+0x23f9>
+    0.00 :   42d0b5: lea    0x890(%rsp),%rdi
+    0.00 :   42d0bd: movzbl 0x160(%r13),%r12d
+    0.00 :   42d0c5: mov    %rbp,%rsi
+    0.00 :   42d0c8: pushq  0xca8(%rsp)
+    0.00 :   42d0cf: pushq  0xca8(%rsp)
+    0.00 :   42d0d6: pushq  0xca8(%rsp)
+    0.00 :   42d0dd: pushq  0xca8(%rsp)
+    0.00 :   42d0e4: pushq  0xca8(%rsp)
+    0.00 :   42d0eb: pushq  0xca8(%rsp)
+    0.00 :   42d0f2: pushq  0xca8(%rsp)
+    0.00 :   42d0f9: pushq  0xca8(%rsp)
+    0.00 :   42d100: pushq  0xca8(%rsp)
+    0.00 :   42d107: pushq  0xca8(%rsp)
+    0.00 :   42d10e: pushq  0xca8(%rsp)
+    0.00 :   42d115: pushq  0xca8(%rsp)
+    0.00 :   42d11c: pushq  0xca8(%rsp)
+    0.00 :   42d123: pushq  0xca8(%rsp)
+    0.00 :   42d12a: pushq  0xca8(%rsp)
+    0.00 :   42d131: pushq  0xca8(%rsp)
+    0.00 :   42d138: pushq  0xca8(%rsp)
+    0.00 :   42d13f: pushq  0xca8(%rsp)
+    0.00 :   42d146: callq  419490 <y_copy>
+    0.00 :   42d14b: mov    %r12d,%edx
+    0.00 :   42d14e: mov    %rbx,%rsi
+    0.00 :   42d151: mov    %rbp,%rdi
+    0.00 :   42d154: add    $0x90,%rsp
+    0.00 :   42d15b: pushq  0x918(%rsp)
+    0.00 :   42d162: pushq  0x918(%rsp)
+    0.00 :   42d169: pushq  0x918(%rsp)
+    0.00 :   42d170: pushq  0x918(%rsp)
+    0.00 :   42d177: pushq  0x918(%rsp)
+    0.00 :   42d17e: pushq  0x918(%rsp)
+    0.00 :   42d185: pushq  0x918(%rsp)
+    0.00 :   42d18c: pushq  0x918(%rsp)
+    0.00 :   42d193: pushq  0x918(%rsp)
+    0.00 :   42d19a: pushq  0x918(%rsp)
+    0.00 :   42d1a1: pushq  0x918(%rsp)
+    0.00 :   42d1a8: pushq  0x918(%rsp)
+    0.00 :   42d1af: pushq  0x918(%rsp)
+    0.00 :   42d1b6: pushq  0x918(%rsp)
+    0.00 :   42d1bd: pushq  0x918(%rsp)
+    0.00 :   42d1c4: pushq  0x918(%rsp)
+    0.00 :   42d1cb: pushq  0x918(%rsp)
+    0.00 :   42d1d2: pushq  0x918(%rsp)
+    0.00 :   42d1d9: callq  418dd0 <y_local_cell>
+    0.00 :   42d1de: add    $0x90,%rsp
+    0.00 :   42d1e5: cmpq   $0x0,0x128(%rbp)
+    0.00 :   42d1ed: mov    %rax,0x18(%rbx)
+    0.00 :   42d1f1: mov    %rax,%rdx
+    0.00 :   42d1f4: je     42cc78 <execute.constprop.0+0xa8>
+    0.00 :   42d1fa: mov    0x118(%rbp),%rax
+    0.00 :   42d201: mov    %rbp,%rdi
+    0.00 :   42d204: lea    0x38(%rax),%rsi
+    0.00 :   42d208: callq  40b7f0 <y_push>
+    0.00 :   42d20d: jmpq   42cc78 <execute.constprop.0+0xa8>
+    0.00 :   42d212: xor    %ebx,%ebx
+    0.00 :   42d214: cmpq   $0x0,0x48(%rsi)
+    0.00 :   42d219: lea    0x50(%rsp),%r14
+    0.00 :   42d21e: jne    42d236 <execute.constprop.0+0x666>
+    0.00 :   42d220: jmpq   42cc78 <execute.constprop.0+0xa8>
+    0.00 :   42d225: nopl   (%rax)
+    0.00 :   42d228: add    $0x1,%rbx
+    0.00 :   42d22c: cmp    0x48(%rbp),%rbx
+    0.00 :   42d230: jae    42cc78 <execute.constprop.0+0xa8>
+    0.00 :   42d236: mov    0x40(%rbp),%rax
+    0.00 :   42d23a: mov    (%rax,%rbx,8),%rax
+    0.00 :   42d23e: mov    0x8(%rax),%rdx
+    0.00 :   42d242: cmp    0x158(%r13),%rdx
+    0.00 :   42d249: jne    42d228 <execute.constprop.0+0x658>
+    0.00 :   42d24b: cmpb   $0x0,0x1c(%rax)
+    0.00 :   42d24f: jne    42d228 <execute.constprop.0+0x658>
+    0.00 :   42d251: mov    0x118(%rbp),%r12
+    0.00 :   42d258: movb   $0x1,0x1c(%rax)
+    0.00 :   42d25c: mov    %rbp,%rsi
+    0.00 :   42d25f: mov    %r14,%rdi
+    0.00 :   42d262: mov    %rdx,0x118(%rbp)
+    0.00 :   42d269: mov    0x10(%rax),%rdx
+    0.00 :   42d26d: callq  427320 <y_exec>
+    0.00 :   42d272: mov    %r12,0x118(%rbp)
+    0.00 :   42d279: jmp    42d228 <execute.constprop.0+0x658>
+    0.00 :   42d27b: mov    0x50(%r13),%rax
+    0.00 :   42d27f: cmpb   $0x3d,(%rax)
+    0.00 :   42d282: jne    42dbe0 <execute.constprop.0+0x1010>
+    0.00 :   42d288: cmpb   $0x0,0x1(%rax)
+    0.00 :   42d28c: jne    42dbe0 <execute.constprop.0+0x1010>
+    0.00 :   42d292: mov    0xb0(%r13),%rax
+    0.00 :   42d299: mov    %rax,0x20(%rsp)
+    0.00 :   42d29e: cmp    $0x1,%rax
+    0.00 :   42d2a2: je     42e662 <execute.constprop.0+0x1a92>
+    0.00 :   42d2a8: mov    0x20(%rsp),%rax
+    0.00 :   42d2ad: cmp    $0x8,%rax
+    0.00 :   42d2b1: ja     42e608 <execute.constprop.0+0x1a38>
+    0.00 :   42d2b7: lea    0x770(%rsp),%rax
+    0.00 :   42d2bf: cmpq   $0x0,0x20(%rsp)
+    0.00 :   42d2c5: movq   $0x0,0x658(%rsp)
+    0.00 :   42d2d1: lea    0x920(%rsp),%r12
+    0.00 :   42d2d9: mov    %rax,0x650(%rsp)
+    0.00 :   42d2e1: lea    0x800(%rsp),%rax
+    0.00 :   42d2e9: movq   $0x8,0x660(%rsp)
+    0.00 :   42d2f5: movq   $0x8,0x30(%rsp)
+    0.00 :   42d2fe: je     42dfc8 <execute.constprop.0+0x13f8>
+    0.00 :   42d304: lea    0x650(%rsp),%rax
+    0.00 :   42d30c: xor    %ebx,%ebx
+    0.00 :   42d30e: mov    %rax,0x18(%rsp)
+    0.00 :   42d313: jmp    42d342 <execute.constprop.0+0x772>
+    0.00 :   42d315: nopl   (%rax)
+    0.00 :   42d318: cmpb   $0x0,0x1(%rax)
+    0.00 :   42d31c: jne    42d35c <execute.constprop.0+0x78c>
+    0.00 :   42d31e: mov    0x18(%rsp),%rsi
+    0.00 :   42d323: xor    %edx,%edx
+    0.00 :   42d325: mov    %rbp,%rdi
+    0.00 :   42d328: callq  40b7f0 <y_push>
+    0.00 :   42d32d: add    $0x1,%rbx
+    0.00 :   42d331: add    $0x60,%r12
+    0.00 :   42d335: cmp    0xb0(%r13),%rbx
+    0.00 :   42d33c: jae    42dfb4 <execute.constprop.0+0x13e4>
+    0.00 :   42d342: mov    0xa8(%r13),%rax
+    0.00 :   42d349: mov    (%rax,%rbx,8),%rsi
+    0.00 :   42d34d: cmpl   $0x3,0x18(%rsi)
+    0.00 :   42d351: jne    42d35c <execute.constprop.0+0x78c>
+    0.00 :   42d353: mov    0x48(%rsi),%rax
+    0.00 :   42d357: cmpb   $0x5f,(%rax)
+    0.00 :   42d35a: je     42d318 <execute.constprop.0+0x748>
+    0.00 :   42d35c: mov    %r12,%rdx
+    0.00 :   42d35f: mov    %rbp,%rdi
+    0.00 :   42d362: callq  417930 <y_saved_location>
+    0.00 :   42d367: nopw   0x0(%rax,%rax,1)
+    0.00 :   42d370: mov    %rax,%r15
+    0.00 :   42d373: mov    0x8(%rax),%rax
+    0.00 :   42d377: test   %rax,%rax
+    0.00 :   42d37a: jne    42d370 <execute.constprop.0+0x7a0>
+    0.00 :   42d37c: xor    %r14d,%r14d
+    0.00 :   42d37f: cmpq   $0x0,0x658(%rsp)
+    0.00 :   42d388: je     42d3c8 <execute.constprop.0+0x7f8>
+    0.00 :   42d38a: nopw   0x0(%rax,%rax,1)
+    0.00 :   42d390: testb  $0x80,0x668(%rbp)
+    0.00 :   42d397: je     42d3ba <execute.constprop.0+0x7ea>
+    0.00 :   42d399: mov    0x650(%rsp),%rax
+    0.00 :   42d3a1: mov    (%rax,%r14,8),%rdi
+    0.00 :   42d3a5: test   %rdi,%rdi
+    0.00 :   42d3a8: je     42d3ba <execute.constprop.0+0x7ea>
+    0.00 :   42d3aa: mov    %r15,%rsi
+    0.00 :   42d3ad: callq  424170 <same_location>
+    0.00 :   42d3b2: test   %al,%al
+    0.00 :   42d3b4: jne    42f1a4 <execute.constprop.0+0x25d4>
+    0.00 :   42d3ba: add    $0x1,%r14
+    0.00 :   42d3be: cmp    0x658(%rsp),%r14
+    0.00 :   42d3c6: jb     42d390 <execute.constprop.0+0x7c0>
+    0.00 :   42d3c8: mov    0x18(%rsp),%rsi
+    0.00 :   42d3cd: mov    %r15,%rdx
+    0.00 :   42d3d0: mov    %rbp,%rdi
+    0.00 :   42d3d3: callq  40b7f0 <y_push>
+    0.00 :   42d3d8: jmpq   42d32d <execute.constprop.0+0x75d>
+    0.00 :   42d3dd: mov    0x60(%r13),%rsi
+    0.00 :   42d3e1: mov    %rbp,%rdi
+    0.00 :   42d3e4: callq  42cb80 <condition>
+    0.00 :   42d3e9: mov    0x80(%r13),%rdx
+    0.00 :   42d3f0: mov    0x28(%rsp),%rdi
+    0.00 :   42d3f5: mov    %rbp,%rsi
+    0.00 :   42d3f8: test   %al,%al
+    0.00 :   42d3fa: cmovne 0x78(%r13),%rdx
+    0.00 :   42d3ff: callq  427320 <y_exec>
+    0.00 :   42d404: jmpq   42cca2 <execute.constprop.0+0xd2>
+    0.00 :   42d409: mov    0x60(%r13),%rdx
+    0.00 :   42d40d: lea    0x920(%rsp),%rdi
+    0.00 :   42d415: callq  42c0b0 <y_eval>
+    0.00 :   42d41a: mov    0x78(%r13),%rbx
+    0.00 :   42d41e: mov    0x920(%rsp),%rax
+    0.00 :   42d426: mov    0x990(%rsp),%r15
+    0.00 :   42d42e: cmpl   $0xe,0x18(%rbx)
+    0.00 :   42d432: mov    %rax,0x30(%rsp)
+    0.00 :   42d437: je     42eae3 <execute.constprop.0+0x1f13>
+    0.00 :   42d43d: mov    0x60(%rbx),%rsi
+    0.00 :   42d441: cmpl   $0x3,0x18(%rsi)
+    0.00 :   42d445: jne    42d45f <execute.constprop.0+0x88f>
+    0.00 :   42d447: mov    0x48(%rsi),%rax
+    0.00 :   42d44b: cmpb   $0x5f,(%rax)
+    0.00 :   42d44e: jne    42d45f <execute.constprop.0+0x88f>
+    0.00 :   42d450: movq   $0x0,0x40(%rsp)
+    0.00 :   42d459: cmpb   $0x0,0x1(%rax)
+    0.00 :   42d45d: je     42d46c <execute.constprop.0+0x89c>
+    0.00 :   42d45f: mov    %rbp,%rdi
+    0.00 :   42d462: callq  42cb00 <y_locate>
+    0.00 :   42d467: mov    %rax,0x40(%rsp)
+    0.00 :   42d46c: movq   $0x0,0x800(%rsp)
+    0.00 :   42d478: xor    %r12d,%r12d
+    0.00 :   42d47b: mov    %r13,0x48(%rsp)
+    0.00 :   42d480: jmpq   42d65b <execute.constprop.0+0xa8b>
+    0.00 :   42d485: nopl   (%rax)
+    0.00 :   42d488: mov    0x18(%r15),%rsi
+    0.00 :   42d48c: mov    (%rsi),%rbx
+    0.00 :   42d48f: cmp    %rbx,%r12
+    0.00 :   42d492: jae    42cc78 <execute.constprop.0+0xa8>
+    0.00 :   42d498: mov    0x20(%r15),%rcx
+    0.00 :   42d49c: lea    0x1(%r12),%r14
+    0.00 :   42d4a1: mov    %r14,0x38(%rsp)
+    0.00 :   42d4a6: cmp    $0x1,%rcx
+    0.00 :   42d4aa: jne    42da20 <execute.constprop.0+0xe50>
+    0.00 :   42d4b0: mov    %r12,%rdx
+    0.00 :   42d4b3: lea    0xc20(%rsp),%rdi
+    0.00 :   42d4bb: mov    %r15,%rsi
+    0.00 :   42d4be: mov    %r14,%r12
+    0.00 :   42d4c1: callq  417d90 <y_item_value>
+    0.00 :   42d4c6: mov    0x40(%rsp),%rbx
+    0.00 :   42d4cb: test   %rbx,%rbx
+    0.00 :   42d4ce: je     42d626 <execute.constprop.0+0xa56>
+    0.00 :   42d4d4: lea    0x410(%rsp),%rdi
+    0.00 :   42d4dc: mov    %rbx,%rsi
+    0.00 :   42d4df: callq  4179a0 <y_cell_value>
+    0.00 :   42d4e4: mov    (%rsp),%r13
+    0.00 :   42d4e8: mov    0x8(%rsp),%r14
+    0.00 :   42d4ed: mov    %rbp,%rsi
+    0.00 :   42d4f0: lea    0x380(%rsp),%rdi
+    0.00 :   42d4f8: pushq  0xca8(%rsp)
+    0.00 :   42d4ff: pushq  0xca8(%rsp)
+    0.00 :   42d506: mov    %r13,%rcx
+    0.00 :   42d509: mov    %r14,%r8
+    0.00 :   42d50c: pushq  0xca8(%rsp)
+    0.00 :   42d513: pushq  0xca8(%rsp)
+    0.00 :   42d51a: pushq  0xca8(%rsp)
+    0.00 :   42d521: pushq  0xca8(%rsp)
+    0.00 :   42d528: pushq  0xca8(%rsp)
+    0.00 :   42d52f: pushq  0xca8(%rsp)
+    0.00 :   42d536: pushq  0xca8(%rsp)
+    0.00 :   42d53d: pushq  0xca8(%rsp)
+    0.00 :   42d544: pushq  0xca8(%rsp)
+    0.00 :   42d54b: pushq  0xca8(%rsp)
+    0.00 :   42d552: pushq  0xca8(%rsp)
+    0.00 :   42d559: pushq  0xca8(%rsp)
+    0.00 :   42d560: pushq  0xca8(%rsp)
+    0.00 :   42d567: pushq  0xca8(%rsp)
+    0.00 :   42d56e: pushq  0xca8(%rsp)
+    0.00 :   42d575: pushq  0xca8(%rsp)
+    0.00 :   42d57c: mov    0x4a0(%rsp),%rdx
+    0.00 :   42d584: callq  41a230 <y_convert>
+    0.00 :   42d589: mov    %r13,%rdx
+    0.00 :   42d58c: mov    %r14,%rcx
+    0.00 :   42d58f: mov    %rbx,%rsi
+    0.00 :   42d592: add    $0x90,%rsp
+    0.00 :   42d599: mov    %rbp,%rdi
+    0.00 :   42d59c: pushq  0x408(%rsp)
+    0.00 :   42d5a3: pushq  0x408(%rsp)
+    0.00 :   42d5aa: pushq  0x408(%rsp)
+    0.00 :   42d5b1: pushq  0x408(%rsp)
+    0.00 :   42d5b8: pushq  0x408(%rsp)
+    0.00 :   42d5bf: pushq  0x408(%rsp)
+    0.00 :   42d5c6: pushq  0x408(%rsp)
+    0.00 :   42d5cd: pushq  0x408(%rsp)
+    0.00 :   42d5d4: pushq  0x408(%rsp)
+    0.00 :   42d5db: pushq  0x408(%rsp)
+    0.00 :   42d5e2: pushq  0x408(%rsp)
+    0.00 :   42d5e9: pushq  0x408(%rsp)
+    0.00 :   42d5f0: pushq  0x408(%rsp)
+    0.00 :   42d5f7: pushq  0x408(%rsp)
+    0.00 :   42d5fe: pushq  0x408(%rsp)
+    0.00 :   42d605: pushq  0x408(%rsp)
+    0.00 :   42d60c: pushq  0x408(%rsp)
+    0.00 :   42d613: pushq  0x408(%rsp)
+    0.00 :   42d61a: callq  419c80 <y_write>
+    0.00 :   42d61f: add    $0x90,%rsp
+    0.00 :   42d626: mov    0x48(%rsp),%rax
+    0.00 :   42d62b: lea    0x890(%rsp),%rdi
+    0.00 :   42d633: mov    %rbp,%rsi
+    0.00 :   42d636: mov    0x80(%rax),%rdx
+    0.00 :   42d63d: callq  427320 <y_exec>
+    0.00 :   42d642: mov    0x890(%rsp),%eax
+    0.00 :   42d649: cmp    $0x1,%eax
+    0.00 :   42d64c: je     42e5d9 <execute.constprop.0+0x1a09>
+    0.00 :   42d652: cmp    $0x2,%eax
+    0.00 :   42d655: je     42cc78 <execute.constprop.0+0xa8>
+    0.00 :   42d65b: mov    0x30(%rsp),%rax
+    0.00 :   42d660: cmpl   $0x5,(%rax)
+    0.00 :   42d663: jne    42d488 <execute.constprop.0+0x8b8>
+    0.00 :   42d669: mov    0x800(%rsp),%rax
+    0.00 :   42d671: cmp    %rax,0x988(%rsp)
+    0.00 :   42d679: jbe    42cc78 <execute.constprop.0+0xa8>
+    0.00 :   42d67f: lea    0x1010e(%rip),%rsi        # 43d794 <__dso_handle+0x78c>
+    0.00 :   42d686: mov    %rbp,%rdi
+    0.00 :   42d689: callq  4186d0 <y_type>
+    0.00 :   42d68e: lea    0xc20(%rsp),%rdi
+    0.00 :   42d696: mov    %rbp,%rsi
+    0.00 :   42d699: mov    %rax,%rdx
+    0.00 :   42d69c: callq  41b2d0 <y_default>
+    0.00 :   42d6a1: mov    (%rsp),%r8
+    0.00 :   42d6a5: mov    %rbp,%rdi
+    0.00 :   42d6a8: mov    0x8(%rsp),%r9
+    0.00 :   42d6ad: mov    0x980(%rsp),%rsi
+    0.00 :   42d6b5: mov    0x988(%rsp),%rdx
+    0.00 :   42d6bd: lea    0x800(%rsp),%rcx
+    0.00 :   42d6c5: callq  40ba00 <y_decode>
+    0.00 :   42d6ca: mov    %eax,0xc7c(%rsp)
+    0.00 :   42d6d1: jmpq   42d4c6 <execute.constprop.0+0x8f6>
+    0.65 :   42d6d6: cmpq   $0x0,0x98(%r13)
+    0.13 :   42d6de: je     42cc78 <execute.constprop.0+0xa8>
+    0.00 :   42d6e4: xor    %ebx,%ebx
+    0.00 :   42d6e6: lea    0xc20(%rsp),%r12
+    0.00 :   42d6ee: jmp    42d701 <execute.constprop.0+0xb31>
+    3.77 :   42d6f0: add    $0x1,%rbx
+    0.00 :   42d6f4: cmp    0x98(%r13),%rbx
+    0.00 :   42d6fb: jae    42cc78 <execute.constprop.0+0xa8>
+    0.65 :   42d701: mov    0x90(%r13),%rax
+    0.52 :   42d708: mov    %rbp,%rsi
+    2.21 :   42d70b: mov    %r12,%rdi
+    0.52 :   42d70e: mov    (%rax,%rbx,8),%rdx
+    1.30 :   42d712: callq  427320 <y_exec>
+    0.65 :   42d717: mov    0xc20(%rsp),%esi
+    5.46 :   42d71e: test   %esi,%esi
+    0.00 :   42d720: je     42d6f0 <execute.constprop.0+0xb20>
+    0.00 :   42d722: mov    0x28(%rsp),%rcx
+    0.00 :   42d727: mov    0xc40(%rsp),%rax
+    0.00 :   42d72f: movdqa 0xc20(%rsp),%xmm6
+    0.00 :   42d738: movdqa 0xc30(%rsp),%xmm7
+    0.00 :   42d741: mov    %rax,0x20(%rcx)
+    0.00 :   42d745: movups %xmm6,(%rcx)
+    0.00 :   42d748: movups %xmm7,0x10(%rcx)
+    0.00 :   42d74c: jmpq   42cca2 <execute.constprop.0+0xd2>
+    0.00 :   42d751: mov    0x60(%r13),%rdx
+    0.00 :   42d755: lea    0xc20(%rsp),%rdi
+    0.00 :   42d75d: xor    %r12d,%r12d
+    0.00 :   42d760: callq  42c0b0 <y_eval>
+    0.00 :   42d765: cmpq   $0x0,0xf8(%r13)
+    0.00 :   42d76d: je     42da03 <execute.constprop.0+0xe33>
+    0.00 :   42d773: lea    0x2f0(%rsp),%rax
+    0.00 :   42d77b: mov    %r13,0x40(%rsp)
+    0.00 :   42d780: movq   $0x0,0x38(%rsp)
+    0.00 :   42d789: movq   $0x0,0x30(%rsp)
+    0.00 :   42d792: mov    %rax,0x20(%rsp)
+    0.00 :   42d797: nopw   0x0(%rax,%rax,1)
+    0.00 :   42d7a0: mov    0x40(%rsp),%rax
+    0.00 :   42d7a5: mov    0x30(%rsp),%rcx
+    0.00 :   42d7aa: mov    0xf0(%rax),%rax
+    0.00 :   42d7b1: mov    (%rax,%rcx,8),%rbx
+    0.00 :   42d7b5: mov    0x38(%rsp),%rax
+    0.00 :   42d7ba: cmpb   $0x0,0x164(%rbx)
+    0.00 :   42d7c1: cmovne %rbx,%rax
+    0.00 :   42d7c5: cmpq   $0x0,0xe0(%rbx)
+    0.00 :   42d7cd: mov    %rax,0x38(%rsp)
+    0.00 :   42d7d2: je     42d9dd <execute.constprop.0+0xe0d>
+    0.00 :   42d7d8: mov    (%rsp),%rax
+    0.00 :   42d7dc: xor    %r15d,%r15d
+    0.00 :   42d7df: mov    0xc20(%rsp),%r14
+    0.00 :   42d7e7: lea    0x260(%rsp),%r13
+    0.00 :   42d7ef: mov    %rax,0x18(%rsp)
+    0.00 :   42d7f4: mov    %r15,%rax
+    0.00 :   42d7f7: mov    %r12,%r15
+    0.00 :   42d7fa: mov    %rax,%r12
+    0.00 :   42d7fd: nopl   (%rax)
+    0.00 :   42d800: mov    0xd8(%rbx),%rax
+    0.00 :   42d807: mov    0x20(%rsp),%rdi
+    0.00 :   42d80c: mov    %rbp,%rsi
+    0.00 :   42d80f: mov    (%rax,%r12,8),%rdx
+    0.00 :   42d813: callq  42c0b0 <y_eval>
+    0.00 :   42d818: mov    0x8(%rsp),%r8
+    0.00 :   42d81d: mov    %r14,%rdx
+    0.00 :   42d820: mov    %rbp,%rsi
+    0.00 :   42d823: pushq  0x378(%rsp)
+    0.00 :   42d82a: mov    %r13,%rdi
+    0.00 :   42d82d: pushq  0x378(%rsp)
+    0.00 :   42d834: pushq  0x378(%rsp)
+    0.00 :   42d83b: pushq  0x378(%rsp)
+    0.00 :   42d842: pushq  0x378(%rsp)
+    0.00 :   42d849: pushq  0x378(%rsp)
+    0.00 :   42d850: pushq  0x378(%rsp)
+    0.00 :   42d857: pushq  0x378(%rsp)
+    0.00 :   42d85e: pushq  0x378(%rsp)
+    0.00 :   42d865: pushq  0x378(%rsp)
+    0.00 :   42d86c: pushq  0x378(%rsp)
+    0.00 :   42d873: pushq  0x378(%rsp)
+    0.00 :   42d87a: pushq  0x378(%rsp)
+    0.00 :   42d881: pushq  0x378(%rsp)
+    0.00 :   42d888: pushq  0x378(%rsp)
+    0.00 :   42d88f: pushq  0x378(%rsp)
+    0.00 :   42d896: pushq  0x378(%rsp)
+    0.00 :   42d89d: pushq  0x378(%rsp)
+    0.00 :   42d8a4: mov    0xa8(%rsp),%rcx
+    0.00 :   42d8ac: callq  41a230 <y_convert>
+    0.00 :   42d8b1: add    $0x90,%rsp
+    0.00 :   42d8b8: mov    %rbp,%rdi
+    0.00 :   42d8bb: pushq  0x2e8(%rsp)
+    0.00 :   42d8c2: pushq  0x2e8(%rsp)
+    0.00 :   42d8c9: pushq  0x2e8(%rsp)
+    0.00 :   42d8d0: pushq  0x2e8(%rsp)
+    0.00 :   42d8d7: pushq  0x2e8(%rsp)
+    0.00 :   42d8de: pushq  0x2e8(%rsp)
+    0.00 :   42d8e5: pushq  0x2e8(%rsp)
+    0.00 :   42d8ec: pushq  0x2e8(%rsp)
+    0.00 :   42d8f3: pushq  0x2e8(%rsp)
+    0.00 :   42d8fa: pushq  0x2e8(%rsp)
+    0.00 :   42d901: pushq  0x2e8(%rsp)
+    0.00 :   42d908: pushq  0x2e8(%rsp)
+    0.00 :   42d90f: pushq  0x2e8(%rsp)
+    0.00 :   42d916: pushq  0x2e8(%rsp)
+    0.00 :   42d91d: pushq  0x2e8(%rsp)
+    0.00 :   42d924: pushq  0x2e8(%rsp)
+    0.00 :   42d92b: pushq  0x2e8(%rsp)
+    0.00 :   42d932: pushq  0x2e8(%rsp)
+    0.00 :   42d939: pushq  0xd38(%rsp)
+    0.00 :   42d940: pushq  0xd38(%rsp)
+    0.00 :   42d947: pushq  0xd38(%rsp)
+    0.00 :   42d94e: pushq  0xd38(%rsp)
+    0.00 :   42d955: pushq  0xd38(%rsp)
+    0.00 :   42d95c: pushq  0xd38(%rsp)
+    0.00 :   42d963: pushq  0xd38(%rsp)
+    0.00 :   42d96a: pushq  0xd38(%rsp)
+    0.00 :   42d971: pushq  0xd38(%rsp)
+    0.00 :   42d978: pushq  0xd38(%rsp)
+    0.00 :   42d97f: pushq  0xd38(%rsp)
+    0.00 :   42d986: pushq  0xd38(%rsp)
+    0.00 :   42d98d: pushq  0xd38(%rsp)
+    0.00 :   42d994: pushq  0xd38(%rsp)
+    0.00 :   42d99b: pushq  0xd38(%rsp)
+    0.00 :   42d9a2: pushq  0xd38(%rsp)
+    0.00 :   42d9a9: pushq  0xd38(%rsp)
+    0.00 :   42d9b0: pushq  0xd38(%rsp)
+    0.00 :   42d9b7: callq  41c200 <y_equal>
+    0.00 :   42d9bc: add    $0x120,%rsp
+    0.00 :   42d9c3: test   %al,%al
+    0.00 :   42d9c5: cmovne %rbx,%r15
+    0.00 :   42d9c9: add    $0x1,%r12
+    0.00 :   42d9cd: cmp    0xe0(%rbx),%r12
+    0.00 :   42d9d4: jb     42d800 <execute.constprop.0+0xc30>
+    0.00 :   42d9da: mov    %r15,%r12
+    0.00 :   42d9dd: mov    0x40(%rsp),%rcx
+    0.00 :   42d9e2: addq   $0x1,0x30(%rsp)
+    0.00 :   42d9e8: mov    0x30(%rsp),%rax
+    0.00 :   42d9ed: cmp    0xf8(%rcx),%rax
+    0.00 :   42d9f4: jb     42d7a0 <execute.constprop.0+0xbd0>
+    0.00 :   42d9fa: test   %r12,%r12
+    0.00 :   42d9fd: cmove  0x38(%rsp),%r12
+    0.00 :   42da03: mov    0x28(%rsp),%rdi
+    0.00 :   42da08: mov    %r12,%rdx
+    0.00 :   42da0b: mov    %rbp,%rsi
+    0.00 :   42da0e: callq  427320 <y_exec>
+    0.00 :   42da13: jmpq   42cca2 <execute.constprop.0+0xd2>
+    0.00 :   42da18: nopl   0x0(%rax,%rax,1)
+    0.00 :   42da20: mov    0x8(%r15),%r13
+    0.00 :   42da24: xor    %edx,%edx
+    0.00 :   42da26: sub    $0x1,%rcx
+    0.00 :   42da2a: mov    %rbp,%rdi
+    0.00 :   42da2d: mov    %r13,%rax
+    0.00 :   42da30: div    %rbx
+    0.00 :   42da33: lea    0x8(%rsi),%rdx
+    0.00 :   42da37: mov    %rax,0x18(%rsp)
+    0.00 :   42da3c: mov    0x30(%rsp),%rax
+    0.00 :   42da41: mov    0x18(%rax),%rsi
+    0.00 :   42da45: callq  418730 <y_array_type>
+    0.00 :   42da4a: lea    0xc20(%rsp),%rdi
+    0.00 :   42da52: mov    %rbp,%rsi
+    0.00 :   42da55: mov    %rax,%rdx
+    0.00 :   42da58: callq  41b2d0 <y_default>
+    0.00 :   42da5d: cmp    %rbx,%r13
+    0.00 :   42da60: jb     42dbd6 <execute.constprop.0+0x1006>
+    0.00 :   42da66: imul   0x18(%rsp),%r12
+    0.00 :   42da6c: mov    0xc90(%rsp),%r14
+    0.00 :   42da74: xor    %ebx,%ebx
+    0.00 :   42da76: lea    0x530(%rsp),%r13
+    0.00 :   42da7e: mov    %r12,0x20(%rsp)
+    0.00 :   42da83: lea    0x4a0(%rsp),%r12
+    0.00 :   42da8b: nopl   0x0(%rax,%rax,1)
+    0.00 :   42da90: mov    0x20(%rsp),%rax
+    0.00 :   42da95: mov    %r15,%rsi
+    0.00 :   42da98: mov    %r13,%rdi
+    0.00 :   42da9b: lea    (%rax,%rbx,1),%rdx
+    0.00 :   42da9f: callq  417d90 <y_item_value>
+    0.00 :   42daa4: pushq  0x5b8(%rsp)
+    0.00 :   42daab: mov    %rbp,%rsi
+    0.00 :   42daae: mov    %r12,%rdi
+    0.00 :   42dab1: pushq  0x5b8(%rsp)
+    0.00 :   42dab8: pushq  0x5b8(%rsp)
+    0.00 :   42dabf: pushq  0x5b8(%rsp)
+    0.00 :   42dac6: pushq  0x5b8(%rsp)
+    0.00 :   42dacd: pushq  0x5b8(%rsp)
+    0.00 :   42dad4: pushq  0x5b8(%rsp)
+    0.00 :   42dadb: pushq  0x5b8(%rsp)
+    0.00 :   42dae2: pushq  0x5b8(%rsp)
+    0.00 :   42dae9: pushq  0x5b8(%rsp)
+    0.00 :   42daf0: pushq  0x5b8(%rsp)
+    0.00 :   42daf7: pushq  0x5b8(%rsp)
+    0.00 :   42dafe: pushq  0x5b8(%rsp)
+    0.00 :   42db05: pushq  0x5b8(%rsp)
+    0.00 :   42db0c: pushq  0x5b8(%rsp)
+    0.00 :   42db13: pushq  0x5b8(%rsp)
+    0.00 :   42db1a: pushq  0x5b8(%rsp)
+    0.00 :   42db21: pushq  0x5b8(%rsp)
+    0.00 :   42db28: callq  419490 <y_copy>
+    0.00 :   42db2d: mov    %rbx,%rdx
+    0.00 :   42db30: mov    %r14,%rsi
+    0.00 :   42db33: mov    %rbp,%rdi
+    0.00 :   42db36: add    $0x90,%rsp
+    0.00 :   42db3d: add    $0x1,%rbx
+    0.00 :   42db41: pushq  0x528(%rsp)
+    0.00 :   42db48: pushq  0x528(%rsp)
+    0.00 :   42db4f: pushq  0x528(%rsp)
+    0.00 :   42db56: pushq  0x528(%rsp)
+    0.00 :   42db5d: pushq  0x528(%rsp)
+    0.00 :   42db64: pushq  0x528(%rsp)
+    0.00 :   42db6b: pushq  0x528(%rsp)
+    0.00 :   42db72: pushq  0x528(%rsp)
+    0.00 :   42db79: pushq  0x528(%rsp)
+    0.00 :   42db80: pushq  0x528(%rsp)
+    0.00 :   42db87: pushq  0x528(%rsp)
+    0.00 :   42db8e: pushq  0x528(%rsp)
+    0.00 :   42db95: pushq  0x528(%rsp)
+    0.00 :   42db9c: pushq  0x528(%rsp)
+    0.00 :   42dba3: pushq  0x528(%rsp)
+    0.00 :   42dbaa: pushq  0x528(%rsp)
+    0.00 :   42dbb1: pushq  0x528(%rsp)
+    0.00 :   42dbb8: pushq  0x528(%rsp)
+    0.00 :   42dbbf: callq  418010 <y_item_set>
+    0.00 :   42dbc4: add    $0x90,%rsp
+    0.00 :   42dbcb: cmp    %rbx,0x18(%rsp)
+    0.00 :   42dbd0: ja     42da90 <execute.constprop.0+0xec0>
+    0.00 :   42dbd6: mov    0x38(%rsp),%r12
+    0.00 :   42dbdb: jmpq   42d4c6 <execute.constprop.0+0x8f6>
+    0.00 :   42dbe0: mov    0xa8(%r13),%rax
+    0.00 :   42dbe7: lea    0x6e0(%rsp),%rdx
+    0.00 :   42dbef: mov    %rbp,%rdi
+    0.00 :   42dbf2: mov    (%rax),%rbx
+    0.00 :   42dbf5: mov    %rbx,%rsi
+    0.00 :   42dbf8: callq  417930 <y_saved_location>
+    0.00 :   42dbfd: mov    %rax,%r15
+    0.00 :   42dc00: mov    0x108(%rbx),%rax
+    0.00 :   42dc07: test   %rax,%rax
+    0.00 :   42dc0a: je     42dc2c <execute.constprop.0+0x105c>
+    0.00 :   42dc0c: mov    (%rax),%edx
+    0.00 :   42dc0e: cmp    $0x3,%edx
+    0.00 :   42dc11: je     42e718 <execute.constprop.0+0x1b48>
+    0.00 :   42dc17: cmp    $0x1,%edx
+    0.00 :   42dc1a: je     42e712 <execute.constprop.0+0x1b42>
+    0.00 :   42dc20: sub    $0x2,%edx
+    0.00 :   42dc23: cmp    $0x1,%edx
+    0.00 :   42dc26: jbe    42e75f <execute.constprop.0+0x1b8f>
+    0.00 :   42dc2c: mov    (%rsp),%rax
+    0.00 :   42dc30: mov    0x8(%rsp),%rdx
+    0.00 :   42dc35: lea    0x800(%rsp),%rdi
+    0.00 :   42dc3d: mov    %rbp,%rsi
+    0.00 :   42dc40: mov    %rax,%rcx
+    0.00 :   42dc43: mov    %rdx,%r8
+    0.00 :   42dc46: mov    %rdx,%r12
+    0.00 :   42dc49: mov    %r15,%rdx
+    0.00 :   42dc4c: mov    %rax,0x18(%rsp)
+    0.00 :   42dc51: callq  41cf30 <read_cell>
+    0.00 :   42dc56: lea    0x890(%rsp),%rdi
+    0.00 :   42dc5e: mov    %rbp,%rsi
+    0.00 :   42dc61: pushq  0x888(%rsp)
+    0.00 :   42dc68: pushq  0x888(%rsp)
+    0.00 :   42dc6f: pushq  0x888(%rsp)
+    0.00 :   42dc76: pushq  0x888(%rsp)
+    0.00 :   42dc7d: pushq  0x888(%rsp)
+    0.00 :   42dc84: pushq  0x888(%rsp)
+    0.00 :   42dc8b: pushq  0x888(%rsp)
+    0.00 :   42dc92: pushq  0x888(%rsp)
+    0.00 :   42dc99: pushq  0x888(%rsp)
+    0.00 :   42dca0: pushq  0x888(%rsp)
+    0.00 :   42dca7: pushq  0x888(%rsp)
+    0.00 :   42dcae: pushq  0x888(%rsp)
+    0.00 :   42dcb5: pushq  0x888(%rsp)
+    0.00 :   42dcbc: pushq  0x888(%rsp)
+    0.00 :   42dcc3: pushq  0x888(%rsp)
+    0.00 :   42dcca: pushq  0x888(%rsp)
+    0.00 :   42dcd1: pushq  0x888(%rsp)
+    0.00 :   42dcd8: pushq  0x888(%rsp)
+    0.00 :   42dcdf: callq  419490 <y_copy>
+    0.00 :   42dce4: mov    0xc0(%r13),%rax
+    0.00 :   42dceb: lea    0x9b0(%rsp),%rdi
+    0.00 :   42dcf3: mov    %rbp,%rsi
+    0.00 :   42dcf6: add    $0x90,%rsp
+    0.00 :   42dcfd: mov    (%rax),%rdx
+    0.00 :   42dd00: callq  42c0b0 <y_eval>
+    0.00 :   42dd05: mov    0x50(%r13),%r14
+    0.00 :   42dd09: mov    %r14,%rdi
+    0.00 :   42dd0c: callq  4031f0 <strlen@plt>
+    0.00 :   42dd11: lea    0x650(%rsp),%r11
+    0.00 :   42dd19: mov    %r14,%rsi
+    0.00 :   42dd1c: movl   $0x0,0x650(%rsp)
+    0.00 :   42dd27: mov    %r11,%rdi
+    0.00 :   42dd2a: lea    -0x1(%rax),%rdx
+    0.00 :   42dd2e: callq  403490 <memcpy@plt>
+    0.00 :   42dd33: mov    0x110(%r13),%rcx
+    0.00 :   42dd3a: lea    0xc20(%rsp),%rdi
+    0.00 :   42dd42: mov    %rbp,%rsi
+    0.00 :   42dd45: mov    %rax,%rdx
+    0.00 :   42dd48: test   %rcx,%rcx
+    0.00 :   42dd4b: cmove  0x890(%rsp),%rcx
+    0.00 :   42dd54: pushq  0x9a8(%rsp)
+    0.00 :   42dd5b: pushq  0x9a8(%rsp)
+    0.00 :   42dd62: pushq  0x9a8(%rsp)
+    0.00 :   42dd69: pushq  0x9a8(%rsp)
+    0.00 :   42dd70: pushq  0x9a8(%rsp)
+    0.00 :   42dd77: pushq  0x9a8(%rsp)
+    0.00 :   42dd7e: pushq  0x9a8(%rsp)
+    0.00 :   42dd85: pushq  0x9a8(%rsp)
+    0.00 :   42dd8c: pushq  0x9a8(%rsp)
+    0.00 :   42dd93: pushq  0x9a8(%rsp)
+    0.00 :   42dd9a: pushq  0x9a8(%rsp)
+    0.00 :   42dda1: pushq  0x9a8(%rsp)
+    0.00 :   42dda8: pushq  0x9a8(%rsp)
+    0.00 :   42ddaf: pushq  0x9a8(%rsp)
+    0.00 :   42ddb6: pushq  0x9a8(%rsp)
+    0.00 :   42ddbd: pushq  0x9a8(%rsp)
+    0.00 :   42ddc4: pushq  0x9a8(%rsp)
+    0.00 :   42ddcb: pushq  0x9a8(%rsp)
+    0.00 :   42ddd2: pushq  0x9a8(%rsp)
+    0.00 :   42ddd9: pushq  0x9a8(%rsp)
+    0.00 :   42dde0: pushq  0x9a8(%rsp)
+    0.00 :   42dde7: pushq  0x9a8(%rsp)
+    0.00 :   42ddee: pushq  0x9a8(%rsp)
+    0.00 :   42ddf5: pushq  0x9a8(%rsp)
+    0.00 :   42ddfc: pushq  0x9a8(%rsp)
+    0.00 :   42de03: pushq  0x9a8(%rsp)
+    0.00 :   42de0a: pushq  0x9a8(%rsp)
+    0.00 :   42de11: pushq  0x9a8(%rsp)
+    0.00 :   42de18: pushq  0x9a8(%rsp)
+    0.00 :   42de1f: pushq  0x9a8(%rsp)
+    0.00 :   42de26: pushq  0x9a8(%rsp)
+    0.00 :   42de2d: pushq  0x9a8(%rsp)
+    0.00 :   42de34: pushq  0x9a8(%rsp)
+    0.00 :   42de3b: pushq  0x9a8(%rsp)
+    0.00 :   42de42: pushq  0x9a8(%rsp)
+    0.00 :   42de49: pushq  0x9a8(%rsp)
+    0.00 :   42de50: mov    0x120(%rsp),%r13
+    0.00 :   42de58: mov    0x128(%rsp),%r14
+    0.00 :   42de60: mov    %r13,%r8
+    0.00 :   42de63: mov    %r14,%r9
+    0.00 :   42de66: callq  424640 <arithmetic>
+    0.00 :   42de6b: lea    0x890(%rsp),%rdi
+    0.00 :   42de73: mov    %r12,%r8
+    0.00 :   42de76: mov    %rbp,%rsi
+    0.00 :   42de79: add    $0x120,%rsp
+    0.00 :   42de80: mov    0x108(%rbx),%rdx
+    0.00 :   42de87: pushq  0xca8(%rsp)
+    0.00 :   42de8e: pushq  0xca8(%rsp)
+    0.00 :   42de95: pushq  0xca8(%rsp)
+    0.00 :   42de9c: pushq  0xca8(%rsp)
+    0.00 :   42dea3: pushq  0xca8(%rsp)
+    0.00 :   42deaa: pushq  0xca8(%rsp)
+    0.00 :   42deb1: pushq  0xca8(%rsp)
+    0.00 :   42deb8: pushq  0xca8(%rsp)
+    0.00 :   42debf: pushq  0xca8(%rsp)
+    0.00 :   42dec6: pushq  0xca8(%rsp)
+    0.00 :   42decd: pushq  0xca8(%rsp)
+    0.00 :   42ded4: pushq  0xca8(%rsp)
+    0.00 :   42dedb: pushq  0xca8(%rsp)
+    0.00 :   42dee2: pushq  0xca8(%rsp)
+    0.00 :   42dee9: pushq  0xca8(%rsp)
+    0.00 :   42def0: pushq  0xca8(%rsp)
+    0.00 :   42def7: pushq  0xca8(%rsp)
+    0.00 :   42defe: pushq  0xca8(%rsp)
+    0.00 :   42df05: mov    0xa8(%rsp),%rcx
+    0.00 :   42df0d: callq  41a230 <y_convert>
+    0.00 :   42df12: mov    %r13,%rdx
+    0.00 :   42df15: mov    %r14,%rcx
+    0.00 :   42df18: mov    %r15,%rsi
+    0.00 :   42df1b: add    $0x90,%rsp
+    0.00 :   42df22: mov    %rbp,%rdi
+    0.00 :   42df25: pushq  0x7f8(%rsp)
+    0.00 :   42df2c: pushq  0x7f8(%rsp)
+    0.00 :   42df33: pushq  0x7f8(%rsp)
+    0.00 :   42df3a: pushq  0x7f8(%rsp)
+    0.00 :   42df41: pushq  0x7f8(%rsp)
+    0.00 :   42df48: pushq  0x7f8(%rsp)
+    0.00 :   42df4f: pushq  0x7f8(%rsp)
+    0.00 :   42df56: pushq  0x7f8(%rsp)
+    0.00 :   42df5d: pushq  0x7f8(%rsp)
+    0.00 :   42df64: pushq  0x7f8(%rsp)
+    0.00 :   42df6b: pushq  0x7f8(%rsp)
+    0.00 :   42df72: pushq  0x7f8(%rsp)
+    0.00 :   42df79: pushq  0x7f8(%rsp)
+    0.00 :   42df80: pushq  0x7f8(%rsp)
+    0.00 :   42df87: pushq  0x7f8(%rsp)
+    0.00 :   42df8e: pushq  0x7f8(%rsp)
+    0.00 :   42df95: pushq  0x7f8(%rsp)
+    0.00 :   42df9c: pushq  0x7f8(%rsp)
+    0.00 :   42dfa3: callq  419c80 <y_write>
+    0.00 :   42dfa8: add    $0x90,%rsp
+    0.00 :   42dfaf: jmpq   42cc78 <execute.constprop.0+0xa8>
+    0.00 :   42dfb4: xor    %edx,%edx
+    0.00 :   42dfb6: lea    0x800(%rsp),%rax
+    0.00 :   42dfbe: cmpq   $0x9,0x20(%rsp)
+    0.00 :   42dfc4: cmovae %rdx,%rax
+    0.00 :   42dfc8: mov    %rax,0x6e0(%rsp)
+    0.00 :   42dfd0: mov    0x30(%rsp),%rax
+    0.00 :   42dfd5: movq   $0x0,0x6e8(%rsp)
+    0.00 :   42dfe1: mov    %rax,0x6f0(%rsp)
+    0.00 :   42dfe9: mov    0xc8(%r13),%rax
+    0.00 :   42dff0: cmp    $0x1,%rax
+    0.00 :   42dff4: je     42e91f <execute.constprop.0+0x1d4f>
+    0.00 :   42dffa: test   %rax,%rax
+    0.00 :   42dffd: je     42e1f9 <execute.constprop.0+0x1629>
+    0.00 :   42e003: lea    0x5c0(%rsp),%rax
+    0.00 :   42e00b: xor    %ebx,%ebx
+    0.00 :   42e00d: lea    0x6e0(%rsp),%r14
+    0.00 :   42e015: mov    %rax,0x18(%rsp)
+    0.00 :   42e01a: lea    0xc20(%rsp),%rax
+    0.00 :   42e022: lea    0x80(%rsp),%r12
+    0.00 :   42e02a: mov    %rax,0x30(%rsp)
+    0.00 :   42e02f: jmp    42e069 <execute.constprop.0+0x1499>
+    0.00 :   42e031: nopl   0x0(%rax)
+    0.00 :   42e038: lea    0xb8(%rbp),%rsi
+    0.00 :   42e03f: mov    %r15,%rdx
+    0.00 :   42e042: mov    %rbp,%rdi
+    0.00 :   42e045: callq  40b7f0 <y_push>
+    0.00 :   42e04a: mov    %r15,%rdx
+    0.00 :   42e04d: mov    %r14,%rsi
+    0.00 :   42e050: mov    %rbp,%rdi
+    0.00 :   42e053: add    $0x1,%rbx
+    0.00 :   42e057: callq  40b7f0 <y_push>
+    0.00 :   42e05c: cmp    0xc8(%r13),%rbx
+    0.00 :   42e063: jae    42e1f1 <execute.constprop.0+0x1621>
+    0.00 :   42e069: cmpq   $0x8,0x20(%rsp)
+    0.00 :   42e06f: ja     42e1d4 <execute.constprop.0+0x1604>
+    0.00 :   42e075: mov    0x6e8(%rsp),%rax
+    0.00 :   42e07d: lea    (%rax,%rax,8),%r8
+    0.00 :   42e081: mov    0x30(%rsp),%rax
+    0.00 :   42e086: shl    $0x4,%r8
+    0.00 :   42e08a: lea    (%rax,%r8,1),%r15
+    0.00 :   42e08e: mov    0xc0(%r13),%rax
+    0.00 :   42e095: mov    0x18(%rsp),%rdi
+    0.00 :   42e09a: mov    %rbp,%rsi
+    0.00 :   42e09d: mov    (%rax,%rbx,8),%rdx
+    0.00 :   42e0a1: callq  42c0b0 <y_eval>
+    0.00 :   42e0a6: pushq  0x648(%rsp)
+    0.00 :   42e0ad: mov    %rbp,%rsi
+    0.00 :   42e0b0: mov    %r12,%rdi
+    0.00 :   42e0b3: pushq  0x648(%rsp)
+    0.00 :   42e0ba: pushq  0x648(%rsp)
+    0.00 :   42e0c1: pushq  0x648(%rsp)
+    0.00 :   42e0c8: pushq  0x648(%rsp)
+    0.00 :   42e0cf: pushq  0x648(%rsp)
+    0.00 :   42e0d6: pushq  0x648(%rsp)
+    0.00 :   42e0dd: pushq  0x648(%rsp)
+    0.00 :   42e0e4: pushq  0x648(%rsp)
+    0.00 :   42e0eb: pushq  0x648(%rsp)
+    0.00 :   42e0f2: pushq  0x648(%rsp)
+    0.00 :   42e0f9: pushq  0x648(%rsp)
+    0.00 :   42e100: pushq  0x648(%rsp)
+    0.00 :   42e107: pushq  0x648(%rsp)
+    0.00 :   42e10e: pushq  0x648(%rsp)
+    0.00 :   42e115: pushq  0x648(%rsp)
+    0.00 :   42e11c: pushq  0x648(%rsp)
+    0.00 :   42e123: pushq  0x648(%rsp)
+    0.00 :   42e12a: callq  419490 <y_copy>
+    0.00 :   42e12f: movdqu 0x110(%rsp),%xmm5
+    0.00 :   42e138: movups %xmm5,(%r15)
+    0.00 :   42e13c: movdqu 0x120(%rsp),%xmm6
+    0.00 :   42e145: movups %xmm6,0x10(%r15)
+    0.00 :   42e14a: movdqu 0x130(%rsp),%xmm7
+    0.00 :   42e153: movups %xmm7,0x20(%r15)
+    0.00 :   42e158: movdqu 0x140(%rsp),%xmm1
+    0.00 :   42e161: movups %xmm1,0x30(%r15)
+    0.00 :   42e166: movdqu 0x150(%rsp),%xmm5
+    0.00 :   42e16f: movups %xmm5,0x40(%r15)
+    0.00 :   42e174: movdqu 0x160(%rsp),%xmm6
+    0.00 :   42e17d: movups %xmm6,0x50(%r15)
+    0.00 :   42e182: movdqu 0x170(%rsp),%xmm7
+    0.00 :   42e18b: movups %xmm7,0x60(%r15)
+    0.00 :   42e190: movdqu 0x180(%rsp),%xmm1
+    0.00 :   42e199: movups %xmm1,0x70(%r15)
+    0.00 :   42e19e: movdqu 0x190(%rsp),%xmm3
+    0.00 :   42e1a7: add    $0x90,%rsp
+    0.00 :   42e1ae: cmpq   $0x0,0x70(%r15)
+    0.00 :   42e1b3: movups %xmm3,0x80(%r15)
+    0.00 :   42e1bb: jne    42e038 <execute.constprop.0+0x1468>
+    0.00 :   42e1c1: cmpq   $0x0,0x80(%r15)
+    0.00 :   42e1c9: jne    42e038 <execute.constprop.0+0x1468>
+    0.00 :   42e1cf: jmpq   42e04a <execute.constprop.0+0x147a>
+    0.00 :   42e1d4: mov    $0x90,%esi
+    0.00 :   42e1d9: mov    %rbp,%rdi
+    0.00 :   42e1dc: callq  40b770 <y_alloc>
+    0.00 :   42e1e1: mov    %rax,%r15
+    0.00 :   42e1e4: jmpq   42e08e <execute.constprop.0+0x14be>
+    0.00 :   42e1e9: mov    0x20(%rsp),%r13
+    0.00 :   42e1ee: mov    %r15,%rbp
+    0.00 :   42e1f1: mov    0x6e8(%rsp),%rax
+    0.00 :   42e1f9: cmp    %rax,0xb0(%r13)
+    0.00 :   42e200: jne    42f296 <execute.constprop.0+0x26c6>
+    0.00 :   42e206: xor    %r12d,%r12d
+    0.00 :   42e209: lea    0x80(%rsp),%rbx
+    0.00 :   42e211: mov    %r13,%r15
+    0.00 :   42e214: cmpq   $0x0,0x658(%rsp)
+    0.00 :   42e21d: je     42cc78 <execute.constprop.0+0xa8>
+    0.00 :   42e223: nopl   0x0(%rax,%rax,1)
+    0.00 :   42e228: mov    0x650(%rsp),%rax
+    0.00 :   42e230: mov    (%rax,%r12,8),%rdx
+    0.00 :   42e234: test   %rdx,%rdx
+    0.00 :   42e237: je     42e367 <execute.constprop.0+0x1797>
+    0.00 :   42e23d: mov    (%rsp),%rsi
+    0.00 :   42e241: mov    0x8(%rsp),%rdi
+    0.00 :   42e246: mov    %rsi,0x18(%rsp)
+    0.00 :   42e24b: mov    %rsi,%rcx
+    0.00 :   42e24e: mov    %rdi,%r8
+    0.00 :   42e251: mov    %rdi,%r13
+    0.00 :   42e254: mov    %rbp,%rsi
+    0.00 :   42e257: mov    %rbx,%rdi
+    0.00 :   42e25a: callq  41cf30 <read_cell>
+    0.00 :   42e25f: mov    %r13,%r8
+    0.00 :   42e262: mov    %rbp,%rsi
+    0.00 :   42e265: mov    %rbx,%rdi
+    0.00 :   42e268: mov    0x6e0(%rsp),%rax
+    0.00 :   42e270: mov    (%rax,%r12,8),%r14
+    0.00 :   42e274: mov    0xa8(%r15),%rax
+    0.00 :   42e27b: mov    (%rax,%r12,8),%rax
+    0.00 :   42e27f: mov    0x108(%rax),%rdx
+    0.00 :   42e286: pushq  0x88(%r14)
+    0.00 :   42e28d: pushq  0x80(%r14)
+    0.00 :   42e294: pushq  0x78(%r14)
+    0.00 :   42e298: pushq  0x70(%r14)
+    0.00 :   42e29c: pushq  0x68(%r14)
+    0.00 :   42e2a0: pushq  0x60(%r14)
+    0.00 :   42e2a4: pushq  0x58(%r14)
+    0.00 :   42e2a8: pushq  0x50(%r14)
+    0.00 :   42e2ac: pushq  0x48(%r14)
+    0.00 :   42e2b0: pushq  0x40(%r14)
+    0.00 :   42e2b4: pushq  0x38(%r14)
+    0.00 :   42e2b8: pushq  0x30(%r14)
+    0.00 :   42e2bc: pushq  0x28(%r14)
+    0.00 :   42e2c0: pushq  0x20(%r14)
+    0.00 :   42e2c4: pushq  0x18(%r14)
+    0.00 :   42e2c8: pushq  0x10(%r14)
+    0.00 :   42e2cc: pushq  0x8(%r14)
+    0.00 :   42e2d0: pushq  (%r14)
+    0.00 :   42e2d3: mov    0xa8(%rsp),%rcx
+    0.00 :   42e2db: callq  41a230 <y_convert>
+    0.00 :   42e2e0: movdqu 0x110(%rsp),%xmm6
+    0.00 :   42e2e9: movups %xmm6,(%r14)
+    0.00 :   42e2ed: movdqu 0x120(%rsp),%xmm7
+    0.00 :   42e2f6: movups %xmm7,0x10(%r14)
+    0.00 :   42e2fb: movdqu 0x130(%rsp),%xmm1
+    0.00 :   42e304: movups %xmm1,0x20(%r14)
+    0.00 :   42e309: movdqu 0x140(%rsp),%xmm6
+    0.00 :   42e312: movups %xmm6,0x30(%r14)
+    0.00 :   42e317: movdqu 0x150(%rsp),%xmm7
+    0.00 :   42e320: movups %xmm7,0x40(%r14)
+    0.00 :   42e325: movdqu 0x160(%rsp),%xmm1
+    0.00 :   42e32e: movups %xmm1,0x50(%r14)
+    0.00 :   42e333: movdqu 0x170(%rsp),%xmm4
+    0.00 :   42e33c: movups %xmm4,0x60(%r14)
+    0.00 :   42e341: movdqu 0x180(%rsp),%xmm3
+    0.00 :   42e34a: movups %xmm3,0x70(%r14)
+    0.00 :   42e34f: movdqu 0x190(%rsp),%xmm5
+    0.00 :   42e358: add    $0x90,%rsp
+    0.00 :   42e35f: movups %xmm5,0x80(%r14)
+    0.00 :   42e367: mov    0x658(%rsp),%rax
+    0.00 :   42e36f: add    $0x1,%r12
+    0.00 :   42e373: cmp    %rax,%r12
+    0.00 :   42e376: jb     42e228 <execute.constprop.0+0x1658>
+    0.00 :   42e37c: test   %rax,%rax
+    0.00 :   42e37f: je     42cc78 <execute.constprop.0+0xa8>
+    0.00 :   42e385: mov    (%rsp),%r12
+    0.00 :   42e389: mov    0x8(%rsp),%r13
+    0.00 :   42e38e: xor    %ebx,%ebx
+    0.00 :   42e390: mov    0x650(%rsp),%rax
+    0.00 :   42e398: mov    (%rax,%rbx,8),%rsi
+    0.00 :   42e39c: test   %rsi,%rsi
+    0.00 :   42e39f: je     42e3fd <execute.constprop.0+0x182d>
+    0.00 :   42e3a1: mov    0x6e0(%rsp),%rax
+    0.00 :   42e3a9: mov    %r12,%rdx
+    0.00 :   42e3ac: mov    %r13,%rcx
+    0.00 :   42e3af: mov    %rbp,%rdi
+    0.00 :   42e3b2: mov    (%rax,%rbx,8),%rax
+    0.00 :   42e3b6: pushq  0x88(%rax)
+    0.00 :   42e3bc: pushq  0x80(%rax)
+    0.00 :   42e3c2: pushq  0x78(%rax)
+    0.00 :   42e3c5: pushq  0x70(%rax)
+    0.00 :   42e3c8: pushq  0x68(%rax)
+    0.00 :   42e3cb: pushq  0x60(%rax)
+    0.00 :   42e3ce: pushq  0x58(%rax)
+    0.00 :   42e3d1: pushq  0x50(%rax)
+    0.00 :   42e3d4: pushq  0x48(%rax)
+    0.00 :   42e3d7: pushq  0x40(%rax)
+    0.00 :   42e3da: pushq  0x38(%rax)
+    0.00 :   42e3dd: pushq  0x30(%rax)
+    0.00 :   42e3e0: pushq  0x28(%rax)
+    0.00 :   42e3e3: pushq  0x20(%rax)
+    0.00 :   42e3e6: pushq  0x18(%rax)
+    0.00 :   42e3e9: pushq  0x10(%rax)
+    0.00 :   42e3ec: pushq  0x8(%rax)
+    0.00 :   42e3ef: pushq  (%rax)
+    0.00 :   42e3f1: callq  419c80 <y_write>
+    0.00 :   42e3f6: add    $0x90,%rsp
+    0.00 :   42e3fd: add    $0x1,%rbx
+    0.00 :   42e401: cmp    0x658(%rsp),%rbx
+    0.00 :   42e409: jb     42e390 <execute.constprop.0+0x17c0>
+    0.00 :   42e40b: jmpq   42cc78 <execute.constprop.0+0xa8>
+    0.00 :   42e410: cmpl   $0x20,0x10(%r12)
+    0.00 :   42e416: jg     42cfb6 <execute.constprop.0+0x3e6>
+    0.00 :   42e41c: mov    0x60(%r13),%r8
+    0.00 :   42e420: test   %r8,%r8
+    0.00 :   42e423: je     42e832 <execute.constprop.0+0x1c62>
+    0.00 :   42e429: cmpb   $0x2,0x123(%r8)
+    5.20 :   42e431: jne    42cfc3 <execute.constprop.0+0x3f3>
+    1.82 :   42e437: xor    %edx,%edx
+    0.00 :   42e439: mov    %r8,%rsi
+    0.26 :   42e43c: mov    %rbp,%rdi
+    0.78 :   42e43f: callq  421f30 <number_eval>
+    0.00 :   42e444: mov    0x60(%r13),%rax
+    0.00 :   42e448: movq   %xmm0,%r14
+    1.69 :   42e44d: test   %rax,%rax
+    0.00 :   42e450: je     42e481 <execute.constprop.0+0x18b1>
+    0.13 :   42e452: mov    0x108(%rax),%rsi
+    0.13 :   42e459: mov    0x108(%r13),%rdx
+    0.00 :   42e460: cmp    %rdx,%rsi
+    0.00 :   42e463: je     42e481 <execute.constprop.0+0x18b1>
+    0.00 :   42e465: mov    (%rsp),%r9
+    0.00 :   42e469: mov    0x8(%rsp),%r10
+    0.00 :   42e46e: mov    %rbp,%rdi
+    0.00 :   42e471: mov    %r9,%rcx
+    0.00 :   42e474: mov    %r10,%r8
+    0.00 :   42e477: callq  41d2b0 <number_convert>
+    0.00 :   42e47c: movq   %xmm0,%r14
+    1.30 :   42e481: mov    %r13,%rsi
+    0.39 :   42e484: mov    %rbp,%rdi
+    0.00 :   42e487: callq  41ceb0 <binding>
+    0.00 :   42e48c: mov    0x18(%rax),%r8
+    8.06 :   42e490: mov    %rax,%rbx
+    0.91 :   42e493: test   %r8,%r8
+    0.00 :   42e496: je     42e4a9 <execute.constprop.0+0x18d9>
+    0.52 :   42e498: cmpb   $0x0,(%r8)
+    7.15 :   42e49c: je     42e4a9 <execute.constprop.0+0x18d9>
+    1.56 :   42e49e: cmpq   $0x0,0x8(%r8)
+    0.39 :   42e4a3: je     42e586 <execute.constprop.0+0x19b6>
+    0.00 :   42e4a9: mov    0x108(%r13),%rdx
+    0.00 :   42e4b0: lea    0xc20(%rsp),%rdi
+    0.00 :   42e4b8: mov    %rbp,%rsi
+    0.00 :   42e4bb: movzbl 0x160(%r13),%r12d
+    0.00 :   42e4c3: callq  41b2d0 <y_default>
+    0.00 :   42e4c8: mov    %r12d,%edx
+    0.00 :   42e4cb: mov    %rbx,%rsi
+    0.00 :   42e4ce: mov    %rbp,%rdi
+    0.00 :   42e4d1: pushq  0xca8(%rsp)
+    0.00 :   42e4d8: pushq  0xca8(%rsp)
+    0.00 :   42e4df: pushq  0xca8(%rsp)
+    0.00 :   42e4e6: pushq  0xca8(%rsp)
+    0.00 :   42e4ed: pushq  0xca8(%rsp)
+    0.00 :   42e4f4: pushq  0xca8(%rsp)
+    0.00 :   42e4fb: pushq  0xca8(%rsp)
+    0.00 :   42e502: pushq  0xca8(%rsp)
+    0.00 :   42e509: pushq  0xca8(%rsp)
+    0.00 :   42e510: pushq  0xca8(%rsp)
+    0.00 :   42e517: pushq  0xca8(%rsp)
+    0.00 :   42e51e: pushq  0xca8(%rsp)
+    0.00 :   42e525: pushq  0xca8(%rsp)
+    0.00 :   42e52c: pushq  0xca8(%rsp)
+    0.00 :   42e533: pushq  0xca8(%rsp)
+    0.00 :   42e53a: pushq  0xca8(%rsp)
+    0.00 :   42e541: pushq  0xca8(%rsp)
+    0.00 :   42e548: pushq  0xca8(%rsp)
+    0.00 :   42e54f: callq  418dd0 <y_local_cell>
+    0.00 :   42e554: add    $0x90,%rsp
+    0.00 :   42e55b: cmpq   $0x0,0x128(%rbp)
+    0.00 :   42e563: mov    %rax,0x18(%rbx)
+    0.00 :   42e567: mov    %rax,%r8
+    0.00 :   42e56a: je     42e586 <execute.constprop.0+0x19b6>
+    0.00 :   42e56c: mov    0x118(%rbp),%rax
+    0.00 :   42e573: mov    %r8,%rdx
+    0.00 :   42e576: mov    %rbp,%rdi
+    0.00 :   42e579: lea    0x38(%rax),%rsi
+    0.00 :   42e57d: callq  40b7f0 <y_push>
+    0.00 :   42e582: mov    0x18(%rbx),%r8
+    1.04 :   42e586: mov    0x18(%r8),%rcx
+    0.13 :   42e58a: cmpl   $0x2,(%rcx)
+    6.50 :   42e58d: je     42e83e <execute.constprop.0+0x1c6e>
+    0.00 :   42e593: movq   %r14,%xmm4
+    0.00 :   42e598: mov    %r8,%rdi
+    0.00 :   42e59b: cvttsd2si %xmm4,%rsi
+    0.00 :   42e5a0: callq  41e7b0 <y_cell_scalar>
+    0.00 :   42e5a5: jmpq   42cc78 <execute.constprop.0+0xa8>
+    0.00 :   42e5aa: mov    0x28(%rsp),%rcx
+    0.00 :   42e5af: mov    0xc40(%rsp),%rax
+    0.00 :   42e5b7: movdqa 0xc20(%rsp),%xmm3
+    0.00 :   42e5c0: movdqa 0xc30(%rsp),%xmm1
+    0.00 :   42e5c9: mov    %rax,0x20(%rcx)
+    0.00 :   42e5cd: movups %xmm3,(%rcx)
+    0.00 :   42e5d0: movups %xmm1,0x10(%rcx)
+    0.00 :   42e5d4: jmpq   42cca2 <execute.constprop.0+0xd2>
+    0.00 :   42e5d9: mov    0x28(%rsp),%rcx
+    0.00 :   42e5de: mov    0x8b0(%rsp),%rax
+    0.00 :   42e5e6: movdqa 0x890(%rsp),%xmm2
+    0.00 :   42e5ef: movdqa 0x8a0(%rsp),%xmm5
+    0.00 :   42e5f8: mov    %rax,0x20(%rcx)
+    0.00 :   42e5fc: movups %xmm2,(%rcx)
+    0.00 :   42e5ff: movups %xmm5,0x10(%rcx)
+    0.00 :   42e603: jmpq   42cca2 <execute.constprop.0+0xd2>
+    0.00 :   42e608: lea    (%rax,%rax,2),%rsi
+    0.00 :   42e60c: mov    %rbp,%rdi
+    0.00 :   42e60f: shl    $0x5,%rsi
+    0.00 :   42e613: callq  40b770 <y_alloc>
+    0.00 :   42e618: movq   $0x0,0x650(%rsp)
+    0.00 :   42e624: movq   $0x0,0x658(%rsp)
+    0.00 :   42e630: mov    %rax,%r12
+    0.00 :   42e633: mov    0xb0(%r13),%rax
+    0.00 :   42e63a: movq   $0x0,0x660(%rsp)
+    0.00 :   42e646: mov    %rax,0x30(%rsp)
+    0.00 :   42e64b: test   %rax,%rax
+    0.00 :   42e64e: je     42f19d <execute.constprop.0+0x25cd>
+    0.00 :   42e654: movq   $0x0,0x30(%rsp)
+    0.00 :   42e65d: jmpq   42d304 <execute.constprop.0+0x734>
+    0.00 :   42e662: cmpq   $0x1,0xc8(%r13)
+    0.00 :   42e66a: je     42eb11 <execute.constprop.0+0x1f41>
+    0.00 :   42e670: lea    0x770(%rsp),%rax
+    0.00 :   42e678: movq   $0x0,0x658(%rsp)
+    0.00 :   42e684: lea    0x920(%rsp),%r12
+    0.00 :   42e68c: mov    %rax,0x650(%rsp)
+    0.00 :   42e694: movq   $0x8,0x660(%rsp)
+    0.00 :   42e6a0: movq   $0x8,0x30(%rsp)
+    0.00 :   42e6a9: jmpq   42d304 <execute.constprop.0+0x734>
+    0.00 :   42e6ae: lea    0xc20(%rsp),%rdi
+    0.00 :   42e6b6: mov    %r12,%rdx
+    0.00 :   42e6b9: mov    %rbp,%rsi
+    0.00 :   42e6bc: callq  41b2d0 <y_default>
+    0.00 :   42e6c1: jmpq   42d07d <execute.constprop.0+0x4ad>
+    0.00 :   42e6c6: mov    0x78(%r13),%rdx
+    0.00 :   42e6ca: lea    0x50(%rsp),%rdi
+    0.00 :   42e6cf: callq  427320 <y_exec>
+    0.13 :   42e6d4: jmpq   42ce88 <execute.constprop.0+0x2b8>
+    0.00 :   42e6d9: mov    0xc0(%r13),%rax
+    0.00 :   42e6e0: mov    %rbp,%rdi
+    0.00 :   42e6e3: mov    (%rax),%rsi
+    0.00 :   42e6e6: callq  42cb00 <y_locate>
+    0.00 :   42e6eb: mov    0x28(%rsp),%rcx
+    0.00 :   42e6f0: movdqa 0x110(%rsp),%xmm3
+    0.00 :   42e6f9: movdqa 0x120(%rsp),%xmm4
+    0.00 :   42e702: mov    %rax,0x20(%rcx)
+    0.00 :   42e706: movups %xmm3,(%rcx)
+    0.00 :   42e709: movups %xmm4,0x10(%rcx)
+    0.00 :   42e70d: jmpq   42cca2 <execute.constprop.0+0xd2>
+    0.00 :   42e712: cmpl   $0x20,0x10(%rax)
+    0.00 :   42e716: jg     42e755 <execute.constprop.0+0x1b85>
+    0.00 :   42e718: mov    0xc0(%r13),%rax
+    0.00 :   42e71f: mov    %rbp,%rdi
+    0.00 :   42e722: mov    (%rax),%rsi
+    0.00 :   42e725: callq  423c60 <scalar_tree>
+    0.00 :   42e72a: test   %al,%al
+    0.00 :   42e72c: jne    42ef39 <execute.constprop.0+0x2369>
+    0.00 :   42e732: mov    0x108(%rbx),%rax
+    0.00 :   42e739: test   %rax,%rax
+    0.00 :   42e73c: je     42dc2c <execute.constprop.0+0x105c>
+    0.00 :   42e742: mov    (%rax),%edx
+    0.00 :   42e744: lea    -0x2(%rdx),%ecx
+    0.00 :   42e747: cmp    $0x1,%ecx
+    0.00 :   42e74a: jbe    42e75f <execute.constprop.0+0x1b8f>
+    0.00 :   42e74c: cmp    $0x1,%edx
+    0.00 :   42e74f: jne    42dc2c <execute.constprop.0+0x105c>
+    0.00 :   42e755: cmpl   $0x20,0x10(%rax)
+    0.00 :   42e759: jg     42dc2c <execute.constprop.0+0x105c>
+    0.00 :   42e75f: mov    0xc0(%r13),%rax
+    0.00 :   42e766: mov    (%rax),%rax
+    0.00 :   42e769: cmpb   $0x2,0x123(%rax)
+    0.00 :   42e770: jne    42dc2c <execute.constprop.0+0x105c>
+    0.00 :   42e776: mov    (%rsp),%rdx
+    0.00 :   42e77a: mov    0x8(%rsp),%rcx
+    0.00 :   42e77f: mov    %r15,%rsi
+    0.00 :   42e782: mov    %rbp,%rdi
+    0.00 :   42e785: callq  420580 <number_get>
+    0.00 :   42e78a: cmpb   $0x0,0x121(%r13)
+    0.00 :   42e792: movsd  %xmm0,0x18(%rsp)
+    0.00 :   42e798: je     42f23e <execute.constprop.0+0x266e>
+    0.00 :   42e79e: mov    0xc0(%r13),%rax
+    0.00 :   42e7a5: xor    %edx,%edx
+    0.00 :   42e7a7: mov    %rbp,%rdi
+    0.00 :   42e7aa: mov    (%rax),%rsi
+    0.00 :   42e7ad: callq  421f30 <number_eval>
+    0.00 :   42e7b2: mov    0x110(%r13),%r9
+    0.00 :   42e7b9: movapd %xmm0,%xmm1
+    0.00 :   42e7bd: test   %r9,%r9
+    0.00 :   42e7c0: je     42f232 <execute.constprop.0+0x2662>
+    0.00 :   42e7c6: mov    (%rsp),%rax
+    0.00 :   42e7ca: mov    0x8(%rsp),%rdx
+    0.00 :   42e7cf: mov    %rbp,%rdi
+    0.00 :   42e7d2: mov    %r9,0x20(%rsp)
+    0.00 :   42e7d7: movzbl 0x121(%r13),%esi
+    0.00 :   42e7df: movsd  0x18(%rsp),%xmm0
+    0.00 :   42e7e5: mov    %rax,%rcx
+    0.00 :   42e7e8: mov    %rdx,(%rsp)
+    0.00 :   42e7ec: mov    %rdx,%r8
+    0.00 :   42e7ef: mov    %r9,%rdx
+    0.00 :   42e7f2: mov    %rax,%r14
+    0.00 :   42e7f5: callq  41c8f0 <number_op>
+    0.00 :   42e7fa: mov    (%rsp),%r8
+    0.00 :   42e7fe: mov    %r14,%rcx
+    0.00 :   42e801: mov    %rbp,%rdi
+    0.00 :   42e804: mov    0x108(%rbx),%r12
+    0.00 :   42e80b: mov    0x20(%rsp),%rsi
+    0.00 :   42e810: mov    %r12,%rdx
+    0.00 :   42e813: callq  41d2b0 <number_convert>
+    0.00 :   42e818: mov    (%rsp),%r8
+    0.00 :   42e81c: mov    %r14,%rcx
+    0.00 :   42e81f: mov    %r12,%rdx
+    0.00 :   42e822: mov    %r15,%rsi
+    0.00 :   42e825: mov    %rbp,%rdi
+    0.00 :   42e828: callq  420270 <number_store>
+    0.00 :   42e82d: jmpq   42cc78 <execute.constprop.0+0xa8>
+    0.00 :   42e832: mov    0x1354f(%rip),%r14        # 441d88 <levels.0+0x1c88>
+    0.00 :   42e839: jmpq   42e481 <execute.constprop.0+0x18b1>
+    2.08 :   42e83e: mov    0x48(%r8),%rsi
+    1.04 :   42e842: test   %rsi,%rsi
+    0.00 :   42e845: je     42ed95 <execute.constprop.0+0x21c5>
+    0.00 :   42e84b: mov    0x58(%rsi),%r9
+    0.00 :   42e84f: test   %r9,%r9
+    0.00 :   42e852: je     42ef2c <execute.constprop.0+0x235c>
+    0.00 :   42e858: mov    0x58(%r9),%r10
+    0.00 :   42e85c: test   %r10,%r10
+    0.00 :   42e85f: je     42f194 <execute.constprop.0+0x25c4>
+    0.00 :   42e865: mov    0x58(%r10),%r11
+    0.00 :   42e869: test   %r11,%r11
+    0.00 :   42e86c: je     42f18b <execute.constprop.0+0x25bb>
+    0.00 :   42e872: mov    0x58(%r11),%rbp
+    0.00 :   42e876: test   %rbp,%rbp
+    0.00 :   42e879: je     42f303 <execute.constprop.0+0x2733>
+    0.00 :   42e87f: mov    0x58(%rbp),%r12
+    0.00 :   42e883: test   %r12,%r12
+    0.00 :   42e886: je     42f2fa <execute.constprop.0+0x272a>
+    0.00 :   42e88c: mov    0x58(%r12),%r13
+    0.00 :   42e891: test   %r13,%r13
+    0.00 :   42e894: je     42f2f0 <execute.constprop.0+0x2720>
+    0.00 :   42e89a: mov    0x58(%r13),%rdi
+    0.00 :   42e89e: test   %rdi,%rdi
+    0.00 :   42e8a1: je     42f2e7 <execute.constprop.0+0x2717>
+    0.00 :   42e8a7: callq  41dd70 <y_array_data>
+    0.00 :   42e8ac: mov    0x78(%r13),%rdx
+    0.00 :   42e8b0: imul   0x70(%r13),%rdx
+    0.00 :   42e8b5: add    %rdx,%rax
+    0.00 :   42e8b8: mov    0x78(%r12),%rdx
+    0.00 :   42e8bd: imul   0x70(%r12),%rdx
+    0.00 :   42e8c3: add    %rdx,%rax
+    0.00 :   42e8c6: mov    0x78(%rbp),%rdx
+    0.00 :   42e8ca: imul   0x70(%rbp),%rdx
+    0.00 :   42e8cf: add    %rdx,%rax
+    0.00 :   42e8d2: mov    0x78(%r11),%rdx
+    0.00 :   42e8d6: imul   0x70(%r11),%rdx
+    0.00 :   42e8db: add    %rdx,%rax
+    0.00 :   42e8de: mov    0x78(%r10),%rdx
+    0.00 :   42e8e2: imul   0x70(%r10),%rdx
+    0.00 :   42e8e7: add    %rdx,%rax
+    0.00 :   42e8ea: mov    0x78(%r9),%rdx
+    0.00 :   42e8ee: imul   0x70(%r9),%rdx
+    0.00 :   42e8f3: add    %rdx,%rax
+    0.00 :   42e8f6: mov    0x70(%rsi),%rdx
+    0.00 :   42e8fa: mov    0x78(%rsi),%rbx
+    0.00 :   42e8fe: imul   %rdx,%rbx
+    0.00 :   42e902: add    %rbx,%rax
+    0.00 :   42e905: imul   0x50(%r8),%rdx
+    0.00 :   42e90a: add    %rdx,%rax
+    0.91 :   42e90d: cmpl   $0x20,0x10(%rcx)
+    0.00 :   42e911: je     42ed9e <execute.constprop.0+0x21ce>
+    0.39 :   42e917: mov    %r14,(%rax)
+    0.91 :   42e91a: jmpq   42cc78 <execute.constprop.0+0xa8>
+    0.00 :   42e91f: mov    0xc0(%r13),%rax
+    0.00 :   42e926: lea    0x890(%rsp),%rdi
+    0.00 :   42e92e: mov    %rbp,%rsi
+    0.00 :   42e931: mov    (%rax),%rdx
+    0.00 :   42e934: callq  42c0b0 <y_eval>
+    0.00 :   42e939: cmpq   $0x1,0xb0(%r13)
+    0.00 :   42e941: jbe    42edb4 <execute.constprop.0+0x21e4>
+    0.00 :   42e947: xor    %ebx,%ebx
+    0.00 :   42e949: lea    0xc20(%rsp),%rax
+    0.00 :   42e951: cmpq   $0x0,0x168(%rbp)
+    0.00 :   42e959: mov    %rax,0x18(%rsp)
+    0.00 :   42e95e: lea    0x6e0(%rsp),%r14
+    0.00 :   42e966: lea    0x80(%rsp),%r12
+    0.00 :   42e96e: je     42e1f1 <execute.constprop.0+0x1621>
+    0.00 :   42e974: mov    %rbp,%r15
+    0.00 :   42e977: mov    0x20(%rsp),%rbp
+    0.00 :   42e97c: mov    %r13,0x20(%rsp)
+    0.00 :   42e981: jmp    42e9b4 <execute.constprop.0+0x1de4>
+    0.00 :   42e983: lea    0xb8(%r15),%rsi
+    0.00 :   42e98a: mov    %r13,%rdx
+    0.00 :   42e98d: mov    %r15,%rdi
+    0.00 :   42e990: callq  40b7f0 <y_push>
+    0.00 :   42e995: mov    %r13,%rdx
+    0.00 :   42e998: mov    %r14,%rsi
+    0.00 :   42e99b: mov    %r15,%rdi
+    0.00 :   42e99e: add    $0x1,%rbx
+    0.00 :   42e9a2: callq  40b7f0 <y_push>
+    0.00 :   42e9a7: cmp    0x168(%r15),%rbx
+    0.00 :   42e9ae: jae    42e1e9 <execute.constprop.0+0x1619>
+    0.00 :   42e9b4: cmp    $0x8,%rbp
+    0.00 :   42e9b8: ja     42eace <execute.constprop.0+0x1efe>
+    0.00 :   42e9be: mov    0x6e8(%rsp),%rax
+    0.00 :   42e9c6: mov    0x18(%rsp),%rcx
+    0.00 :   42e9cb: lea    (%rax,%rax,8),%rax
+    0.00 :   42e9cf: shl    $0x4,%rax
+    0.00 :   42e9d3: lea    (%rcx,%rax,1),%r13
+    0.00 :   42e9d7: mov    0x160(%r15),%rax
+    0.00 :   42e9de: mov    %r15,%rsi
+    0.00 :   42e9e1: mov    %r12,%rdi
+    0.00 :   42e9e4: mov    (%rax,%rbx,8),%rax
+    0.00 :   42e9e8: pushq  0x88(%rax)
+    0.00 :   42e9ee: pushq  0x80(%rax)
+    0.00 :   42e9f4: pushq  0x78(%rax)
+    0.00 :   42e9f7: pushq  0x70(%rax)
+    0.00 :   42e9fa: pushq  0x68(%rax)
+    0.00 :   42e9fd: pushq  0x60(%rax)
+    0.00 :   42ea00: pushq  0x58(%rax)
+    0.00 :   42ea03: pushq  0x50(%rax)
+    0.00 :   42ea06: pushq  0x48(%rax)
+    0.00 :   42ea09: pushq  0x40(%rax)
+    0.00 :   42ea0c: pushq  0x38(%rax)
+    0.00 :   42ea0f: pushq  0x30(%rax)
+    0.00 :   42ea12: pushq  0x28(%rax)
+    0.00 :   42ea15: pushq  0x20(%rax)
+    0.00 :   42ea18: pushq  0x18(%rax)
+    0.00 :   42ea1b: pushq  0x10(%rax)
+    0.00 :   42ea1e: pushq  0x8(%rax)
+    0.00 :   42ea21: pushq  (%rax)
+    0.00 :   42ea23: callq  419490 <y_copy>
+    0.00 :   42ea28: movdqu 0x110(%rsp),%xmm3
+    0.00 :   42ea31: movups %xmm3,0x0(%r13)
+    0.00 :   42ea36: movdqu 0x120(%rsp),%xmm2
+    0.00 :   42ea3f: movups %xmm2,0x10(%r13)
+    0.00 :   42ea44: movdqu 0x130(%rsp),%xmm6
+    0.00 :   42ea4d: movups %xmm6,0x20(%r13)
+    0.00 :   42ea52: movdqu 0x140(%rsp),%xmm7
+    0.00 :   42ea5b: movups %xmm7,0x30(%r13)
+    0.00 :   42ea60: movdqu 0x150(%rsp),%xmm3
+    0.00 :   42ea69: movups %xmm3,0x40(%r13)
+    0.00 :   42ea6e: movdqu 0x160(%rsp),%xmm1
+    0.00 :   42ea77: movups %xmm1,0x50(%r13)
+    0.00 :   42ea7c: movdqu 0x170(%rsp),%xmm2
+    0.00 :   42ea85: movups %xmm2,0x60(%r13)
+    0.00 :   42ea8a: movdqu 0x180(%rsp),%xmm5
+    0.00 :   42ea93: movups %xmm5,0x70(%r13)
+    0.00 :   42ea98: movdqu 0x190(%rsp),%xmm4
+    0.00 :   42eaa1: add    $0x90,%rsp
+    0.00 :   42eaa8: cmpq   $0x0,0x70(%r13)
+    0.00 :   42eaad: movups %xmm4,0x80(%r13)
+    0.00 :   42eab5: jne    42e983 <execute.constprop.0+0x1db3>
+    0.00 :   42eabb: cmpq   $0x0,0x80(%r13)
+    0.00 :   42eac3: jne    42e983 <execute.constprop.0+0x1db3>
+    0.00 :   42eac9: jmpq   42e995 <execute.constprop.0+0x1dc5>
+    0.00 :   42eace: mov    $0x90,%esi
+    0.00 :   42ead3: mov    %r15,%rdi
+    0.00 :   42ead6: callq  40b770 <y_alloc>
+    0.00 :   42eadb: mov    %rax,%r13
+    0.00 :   42eade: jmpq   42e9d7 <execute.constprop.0+0x1e07>
+    0.00 :   42eae3: lea    0x50(%rsp),%rdi
+    0.00 :   42eae8: mov    %rbx,%rdx
+    0.00 :   42eaeb: mov    %rbp,%rsi
+    0.00 :   42eaee: callq  427320 <y_exec>
+    0.00 :   42eaf3: mov    0x48(%rbx),%rsi
+    0.00 :   42eaf7: mov    0x118(%rbp),%rdi
+    0.00 :   42eafe: callq  4185b0 <y_find>
+    0.00 :   42eb03: mov    0x18(%rax),%rax
+    0.00 :   42eb07: mov    %rax,0x40(%rsp)
+    0.00 :   42eb0c: jmpq   42d46c <execute.constprop.0+0x89c>
+    0.00 :   42eb11: mov    0xa8(%r13),%rax
+    0.00 :   42eb18: mov    (%rax),%rbx
+    0.00 :   42eb1b: cmpl   $0x3,0x18(%rbx)
+    0.00 :   42eb1f: je     42f118 <execute.constprop.0+0x2548>
+    0.00 :   42eb25: lea    0x920(%rsp),%rdx
+    0.00 :   42eb2d: mov    %rbx,%rsi
+    0.00 :   42eb30: mov    %rbp,%rdi
+    0.00 :   42eb33: callq  417930 <y_saved_location>
+    0.00 :   42eb38: mov    %rax,%r14
+    0.00 :   42eb3b: mov    0x108(%rbx),%rax
+    0.00 :   42eb42: test   %rax,%rax
+    0.00 :   42eb45: je     42f17c <execute.constprop.0+0x25ac>
+    0.00 :   42eb4b: mov    (%rax),%edx
+    0.00 :   42eb4d: cmp    $0x3,%edx
+    0.00 :   42eb50: je     42f05b <execute.constprop.0+0x248b>
+    0.00 :   42eb56: cmp    $0x1,%edx
+    0.00 :   42eb59: je     42f27d <execute.constprop.0+0x26ad>
+    0.00 :   42eb5f: mov    0xc0(%r13),%rax
+    0.00 :   42eb66: sub    $0x2,%edx
+    0.00 :   42eb69: mov    (%rax),%r12
+    0.00 :   42eb6c: cmp    $0x1,%edx
+    0.00 :   42eb6f: jbe    42f0ac <execute.constprop.0+0x24dc>
+    0.00 :   42eb75: lea    0x6e0(%rsp),%rdi
+    0.00 :   42eb7d: mov    %r12,%rdx
+    0.00 :   42eb80: mov    %rbp,%rsi
+    0.00 :   42eb83: callq  42c0b0 <y_eval>
+    0.00 :   42eb88: lea    0xc20(%rsp),%rdi
+    0.00 :   42eb90: mov    %rbp,%rsi
+    0.00 :   42eb93: pushq  0x768(%rsp)
+    0.00 :   42eb9a: pushq  0x768(%rsp)
+    0.00 :   42eba1: pushq  0x768(%rsp)
+    0.00 :   42eba8: pushq  0x768(%rsp)
+    0.00 :   42ebaf: pushq  0x768(%rsp)
+    0.00 :   42ebb6: pushq  0x768(%rsp)
+    0.00 :   42ebbd: pushq  0x768(%rsp)
+    0.00 :   42ebc4: pushq  0x768(%rsp)
+    0.00 :   42ebcb: pushq  0x768(%rsp)
+    0.00 :   42ebd2: pushq  0x768(%rsp)
+    0.00 :   42ebd9: pushq  0x768(%rsp)
+    0.00 :   42ebe0: pushq  0x768(%rsp)
+    0.00 :   42ebe7: pushq  0x768(%rsp)
+    0.00 :   42ebee: pushq  0x768(%rsp)
+    0.00 :   42ebf5: pushq  0x768(%rsp)
+    0.00 :   42ebfc: pushq  0x768(%rsp)
+    0.00 :   42ec03: pushq  0x768(%rsp)
+    0.00 :   42ec0a: pushq  0x768(%rsp)
+    0.00 :   42ec11: callq  419490 <y_copy>
+    0.00 :   42ec16: add    $0x90,%rsp
+    0.00 :   42ec1d: test   %r14,%r14
+    0.00 :   42ec20: je     42cc78 <execute.constprop.0+0xa8>
+    0.00 :   42ec26: mov    (%rsp),%rax
+    0.00 :   42ec2a: mov    0x8(%rsp),%rdx
+    0.00 :   42ec2f: lea    0x80(%rsp),%rdi
+    0.00 :   42ec37: mov    %rbp,%rsi
+    0.00 :   42ec3a: mov    %rax,%rcx
+    0.00 :   42ec3d: mov    %rdx,%r8
+    0.00 :   42ec40: mov    %rdx,%r12
+    0.00 :   42ec43: mov    %r14,%rdx
+    0.00 :   42ec46: mov    %rax,%r13
+    0.00 :   42ec49: callq  41cf30 <read_cell>
+    0.00 :   42ec4e: mov    %r13,%rcx
+    0.00 :   42ec51: mov    %r12,%r8
+    0.00 :   42ec54: mov    %rbp,%rsi
+    0.00 :   42ec57: lea    0x650(%rsp),%rdi
+    0.00 :   42ec5f: mov    0x108(%rbx),%rdx
+    0.00 :   42ec66: pushq  0xca8(%rsp)
+    0.00 :   42ec6d: pushq  0xca8(%rsp)
+    0.00 :   42ec74: pushq  0xca8(%rsp)
+    0.00 :   42ec7b: pushq  0xca8(%rsp)
+    0.00 :   42ec82: pushq  0xca8(%rsp)
+    0.00 :   42ec89: pushq  0xca8(%rsp)
+    0.00 :   42ec90: pushq  0xca8(%rsp)
+    0.00 :   42ec97: pushq  0xca8(%rsp)
+    0.00 :   42ec9e: pushq  0xca8(%rsp)
+    0.00 :   42eca5: pushq  0xca8(%rsp)
+    0.00 :   42ecac: pushq  0xca8(%rsp)
+    0.00 :   42ecb3: pushq  0xca8(%rsp)
+    0.00 :   42ecba: pushq  0xca8(%rsp)
+    0.00 :   42ecc1: pushq  0xca8(%rsp)
+    0.00 :   42ecc8: pushq  0xca8(%rsp)
+    0.00 :   42eccf: pushq  0xca8(%rsp)
+    0.00 :   42ecd6: pushq  0xca8(%rsp)
+    0.00 :   42ecdd: pushq  0xca8(%rsp)
+    0.00 :   42ece4: callq  41a230 <y_convert>
+    0.00 :   42ece9: add    $0x90,%rsp
+    0.00 :   42ecf0: mov    %r14,%rsi
+    0.00 :   42ecf3: mov    %rbp,%rdi
+    0.00 :   42ecf6: pushq  0x6d8(%rsp)
+    0.00 :   42ecfd: pushq  0x6d8(%rsp)
+    0.00 :   42ed04: pushq  0x6d8(%rsp)
+    0.00 :   42ed0b: pushq  0x6d8(%rsp)
+    0.00 :   42ed12: pushq  0x6d8(%rsp)
+    0.00 :   42ed19: pushq  0x6d8(%rsp)
+    0.00 :   42ed20: pushq  0x6d8(%rsp)
+    0.00 :   42ed27: pushq  0x6d8(%rsp)
+    0.00 :   42ed2e: pushq  0x6d8(%rsp)
+    0.00 :   42ed35: pushq  0x6d8(%rsp)
+    0.00 :   42ed3c: pushq  0x6d8(%rsp)
+    0.00 :   42ed43: pushq  0x6d8(%rsp)
+    0.00 :   42ed4a: pushq  0x6d8(%rsp)
+    0.00 :   42ed51: pushq  0x6d8(%rsp)
+    0.00 :   42ed58: pushq  0x6d8(%rsp)
+    0.00 :   42ed5f: pushq  0x6d8(%rsp)
+    0.00 :   42ed66: pushq  0x6d8(%rsp)
+    0.00 :   42ed6d: pushq  0x6d8(%rsp)
+    0.00 :   42ed74: mov    0x90(%rsp),%rdx
+    0.00 :   42ed7c: mov    0x98(%rsp),%rcx
+    0.00 :   42ed84: callq  419c80 <y_write>
+    0.00 :   42ed89: add    $0x90,%rsp
+    0.00 :   42ed90: jmpq   42cc78 <execute.constprop.0+0xa8>
+    1.17 :   42ed95: mov    0x20(%r8),%rax
+    0.00 :   42ed99: jmpq   42e90d <execute.constprop.0+0x1d3d>
+    0.00 :   42ed9e: movq   %r14,%xmm6
+    0.00 :   42eda3: pxor   %xmm0,%xmm0
+    0.00 :   42eda7: cvtsd2ss %xmm6,%xmm0
+    0.00 :   42edab: movss  %xmm0,(%rax)
+    0.00 :   42edaf: jmpq   42cc78 <execute.constprop.0+0xa8>
+    0.00 :   42edb4: cmpq   $0x8,0x20(%rsp)
+    0.00 :   42edba: ja     42f1de <execute.constprop.0+0x260e>
+    0.00 :   42edc0: mov    0x6e8(%rsp),%rax
+    0.00 :   42edc8: lea    (%rax,%rax,8),%rax
+    0.00 :   42edcc: shl    $0x4,%rax
+    0.00 :   42edd0: lea    0xc20(%rsp,%rax,1),%r12
+    0.00 :   42edd8: lea    0x80(%rsp),%rdi
+    0.00 :   42ede0: pushq  0x918(%rsp)
+    0.00 :   42ede7: mov    %rbp,%rsi
+    0.00 :   42edea: pushq  0x918(%rsp)
+    0.00 :   42edf1: pushq  0x918(%rsp)
+    0.00 :   42edf8: pushq  0x918(%rsp)
+    0.00 :   42edff: pushq  0x918(%rsp)
+    0.00 :   42ee06: pushq  0x918(%rsp)
+    0.00 :   42ee0d: pushq  0x918(%rsp)
+    0.00 :   42ee14: pushq  0x918(%rsp)
+    0.00 :   42ee1b: pushq  0x918(%rsp)
+    0.00 :   42ee22: pushq  0x918(%rsp)
+    0.00 :   42ee29: pushq  0x918(%rsp)
+    0.00 :   42ee30: pushq  0x918(%rsp)
+    0.00 :   42ee37: pushq  0x918(%rsp)
+    0.00 :   42ee3e: pushq  0x918(%rsp)
+    0.00 :   42ee45: pushq  0x918(%rsp)
+    0.00 :   42ee4c: pushq  0x918(%rsp)
+    0.00 :   42ee53: pushq  0x918(%rsp)
+    0.00 :   42ee5a: pushq  0x918(%rsp)
+    0.00 :   42ee61: callq  419490 <y_copy>
+    0.00 :   42ee66: movdqu 0x110(%rsp),%xmm7
+    0.00 :   42ee6f: movups %xmm7,(%r12)
+    0.00 :   42ee74: movdqu 0x120(%rsp),%xmm2
+    0.00 :   42ee7d: movups %xmm2,0x10(%r12)
+    0.00 :   42ee83: movdqu 0x130(%rsp),%xmm3
+    0.00 :   42ee8c: movups %xmm3,0x20(%r12)
+    0.00 :   42ee92: movdqu 0x140(%rsp),%xmm4
+    0.00 :   42ee9b: movups %xmm4,0x30(%r12)
+    0.00 :   42eea1: movdqu 0x150(%rsp),%xmm5
+    0.00 :   42eeaa: movups %xmm5,0x40(%r12)
+    0.00 :   42eeb0: movdqu 0x160(%rsp),%xmm6
+    0.00 :   42eeb9: movups %xmm6,0x50(%r12)
+    0.00 :   42eebf: movdqu 0x170(%rsp),%xmm7
+    0.00 :   42eec8: movups %xmm7,0x60(%r12)
+    0.00 :   42eece: movdqu 0x180(%rsp),%xmm1
+    0.00 :   42eed7: movups %xmm1,0x70(%r12)
+    0.00 :   42eedd: movdqu 0x190(%rsp),%xmm2
+    0.00 :   42eee6: add    $0x90,%rsp
+    0.00 :   42eeed: cmpq   $0x0,0x70(%r12)
+    0.00 :   42eef3: movups %xmm2,0x80(%r12)
+    0.00 :   42eefc: je     42efb5 <execute.constprop.0+0x23e5>
+    0.00 :   42ef02: lea    0xb8(%rbp),%rsi
+    0.00 :   42ef09: mov    %r12,%rdx
+    0.00 :   42ef0c: mov    %rbp,%rdi
+    0.00 :   42ef0f: callq  40b7f0 <y_push>
+    0.00 :   42ef14: lea    0x6e0(%rsp),%rsi
+    0.00 :   42ef1c: mov    %r12,%rdx
+    0.00 :   42ef1f: mov    %rbp,%rdi
+    0.00 :   42ef22: callq  40b7f0 <y_push>
+    0.00 :   42ef27: jmpq   42e1f1 <execute.constprop.0+0x1621>
+    0.00 :   42ef2c: mov    0x68(%rsi),%rax
+    0.00 :   42ef30: mov    0x70(%rsi),%rdx
+    0.00 :   42ef34: jmpq   42e905 <execute.constprop.0+0x1d35>
+    0.00 :   42ef39: mov    (%rsp),%rdx
+    0.00 :   42ef3d: mov    0x8(%rsp),%rcx
+    0.00 :   42ef42: mov    %r15,%rsi
+    0.00 :   42ef45: mov    %rbp,%rdi
+    0.00 :   42ef48: callq  41f5b0 <scalar_read>
+    0.00 :   42ef4d: cmpb   $0x0,0x121(%r13)
+    0.00 :   42ef55: mov    %rax,%r12
+    0.00 :   42ef58: je     42f1f3 <execute.constprop.0+0x2623>
+    0.00 :   42ef5e: mov    0xc0(%r13),%rax
+    0.00 :   42ef65: mov    %rbp,%rdi
+    0.00 :   42ef68: mov    (%rax),%rsi
+    0.00 :   42ef6b: callq  41fd10 <scalar_eval>
+    0.00 :   42ef70: mov    0x8(%rsp),%r14
+    0.00 :   42ef75: mov    %r12,%rdx
+    0.00 :   42ef78: mov    %rbp,%rdi
+    0.00 :   42ef7b: movzbl 0x121(%r13),%esi
+    0.00 :   42ef83: mov    (%rsp),%r13
+    0.00 :   42ef87: mov    %rax,%rcx
+    0.00 :   42ef8a: mov    0x108(%rbx),%r8
+    0.00 :   42ef91: push   %r14
+    0.00 :   42ef93: push   %r13
+    0.00 :   42ef95: callq  41c670 <scalar_operation>
+    0.00 :   42ef9a: pop    %rdx
+    0.00 :   42ef9b: mov    %r14,%r8
+    0.00 :   42ef9e: pop    %rcx
+    0.00 :   42ef9f: mov    %rax,%rdx
+    0.00 :   42efa2: mov    %r13,%rcx
+    0.00 :   42efa5: mov    %r15,%rsi
+    0.00 :   42efa8: mov    %rbp,%rdi
+    0.00 :   42efab: callq  41f210 <scalar_store>
+    0.00 :   42efb0: jmpq   42cc78 <execute.constprop.0+0xa8>
+    0.00 :   42efb5: cmpq   $0x0,0x80(%r12)
+    0.00 :   42efbe: jne    42ef02 <execute.constprop.0+0x2332>
+    0.00 :   42efc4: jmpq   42ef14 <execute.constprop.0+0x2344>
+    0.00 :   42efc9: pushq  0xca8(%rsp)
+    0.00 :   42efd0: mov    %rbp,%rdi
+    0.00 :   42efd3: pushq  0xca8(%rsp)
+    0.00 :   42efda: pushq  0xca8(%rsp)
+    0.00 :   42efe1: pushq  0xca8(%rsp)
+    0.00 :   42efe8: pushq  0xca8(%rsp)
+    0.00 :   42efef: pushq  0xca8(%rsp)
+    0.00 :   42eff6: pushq  0xca8(%rsp)
+    0.00 :   42effd: pushq  0xca8(%rsp)
+    0.00 :   42f004: pushq  0xca8(%rsp)
+    0.00 :   42f00b: pushq  0xca8(%rsp)
+    0.00 :   42f012: pushq  0xca8(%rsp)
+    0.00 :   42f019: pushq  0xca8(%rsp)
+    0.00 :   42f020: pushq  0xca8(%rsp)
+    0.00 :   42f027: pushq  0xca8(%rsp)
+    0.00 :   42f02e: pushq  0xca8(%rsp)
+    0.00 :   42f035: pushq  0xca8(%rsp)
+    0.00 :   42f03c: pushq  0xca8(%rsp)
+    0.00 :   42f043: pushq  0xca8(%rsp)
+    0.00 :   42f04a: callq  417b20 <y_cell_set>
+    0.00 :   42f04f: add    $0x90,%rsp
+    0.00 :   42f056: jmpq   42cc78 <execute.constprop.0+0xa8>
+    0.00 :   42f05b: mov    0xc0(%r13),%rax
+    0.00 :   42f062: mov    %rbp,%rdi
+    0.00 :   42f065: mov    (%rax),%rsi
+    0.00 :   42f068: callq  423c60 <scalar_tree>
+    0.00 :   42f06d: test   %al,%al
+    0.00 :   42f06f: jne    42f2b3 <execute.constprop.0+0x26e3>
+    0.00 :   42f075: mov    0xc0(%r13),%rdx
+    0.00 :   42f07c: mov    0x108(%rbx),%rax
+    0.00 :   42f083: mov    (%rdx),%r12
+    0.00 :   42f086: test   %rax,%rax
+    0.00 :   42f089: je     42eb75 <execute.constprop.0+0x1fa5>
+    0.00 :   42f08f: mov    (%rax),%edx
+    0.00 :   42f091: lea    -0x2(%rdx),%ecx
+    0.00 :   42f094: cmp    $0x1,%ecx
+    0.00 :   42f097: jbe    42f0ac <execute.constprop.0+0x24dc>
+    0.00 :   42f099: sub    $0x1,%edx
+    0.00 :   42f09c: jne    42eb75 <execute.constprop.0+0x1fa5>
+    0.00 :   42f0a2: cmpl   $0x20,0x10(%rax)
+    0.00 :   42f0a6: jg     42eb75 <execute.constprop.0+0x1fa5>
+    0.00 :   42f0ac: cmpb   $0x2,0x123(%r12)
+    0.00 :   42f0b5: jne    42eb75 <execute.constprop.0+0x1fa5>
+    0.00 :   42f0bb: mov    %r12,%rsi
+    0.00 :   42f0be: xor    %edx,%edx
+    0.00 :   42f0c0: mov    %rbp,%rdi
+    0.00 :   42f0c3: callq  421f30 <number_eval>
+    0.00 :   42f0c8: mov    0x108(%r12),%rsi
+    0.00 :   42f0d0: mov    0x108(%rbx),%r12
+    0.00 :   42f0d7: cmp    %r12,%rsi
+    0.00 :   42f0da: je     42f0f6 <execute.constprop.0+0x2526>
+    0.00 :   42f0dc: mov    0x8(%rsp),%rdx
+    0.00 :   42f0e1: mov    (%rsp),%rax
+    0.00 :   42f0e5: mov    %rbp,%rdi
+    0.00 :   42f0e8: mov    %rdx,%r8
+    0.00 :   42f0eb: mov    %rax,%rcx
+    0.00 :   42f0ee: mov    %r12,%rdx
+    0.00 :   42f0f1: callq  41d2b0 <number_convert>
+    0.00 :   42f0f6: mov    0x8(%rsp),%rdx
+    0.00 :   42f0fb: mov    (%rsp),%rax
+    0.00 :   42f0ff: mov    %r14,%rsi
+    0.00 :   42f102: mov    %rbp,%rdi
+    0.00 :   42f105: mov    %rdx,%r8
+    0.00 :   42f108: mov    %rax,%rcx
+    0.00 :   42f10b: mov    %r12,%rdx
+    0.00 :   42f10e: callq  420270 <number_store>
+    0.00 :   42f113: jmpq   42cc78 <execute.constprop.0+0xa8>
+    0.00 :   42f118: mov    0x48(%rbx),%rax
+    0.00 :   42f11c: cmpb   $0x5f,(%rax)
+    0.00 :   42f11f: jne    42eb25 <execute.constprop.0+0x1f55>
+    0.00 :   42f125: cmpb   $0x0,0x1(%rax)
+    0.00 :   42f129: jne    42eb25 <execute.constprop.0+0x1f55>
+    0.00 :   42f12f: mov    0xc0(%r13),%rax
+    0.00 :   42f136: lea    0x6e0(%rsp),%r12
+    0.00 :   42f13e: mov    %r12,%rdi
+    0.00 :   42f141: mov    (%rax),%rdx
+    0.00 :   42f144: callq  42c0b0 <y_eval>
+    0.00 :   42f149: lea    0xc20(%rsp),%r8
+    0.00 :   42f151: mov    $0x24,%ecx
+    0.00 :   42f156: mov    %r12,%rsi
+    0.00 :   42f159: sub    $0x90,%rsp
+    0.00 :   42f160: mov    %rsp,%rdi
+    0.00 :   42f163: rep movsl %ds:(%rsi),%es:(%rdi)
+    0.00 :   42f165: mov    %rbp,%rsi
+    0.00 :   42f168: mov    %r8,%rdi
+    0.00 :   42f16b: callq  419490 <y_copy>
+    0.00 :   42f170: add    $0x90,%rsp
+    0.00 :   42f177: jmpq   42cc78 <execute.constprop.0+0xa8>
+    0.00 :   42f17c: mov    0xc0(%r13),%rax
+    0.00 :   42f183: mov    (%rax),%r12
+    0.00 :   42f186: jmpq   42eb75 <execute.constprop.0+0x1fa5>
+    0.00 :   42f18b: mov    0x68(%r10),%rax
+    0.00 :   42f18f: jmpq   42e8ea <execute.constprop.0+0x1d1a>
+    0.00 :   42f194: mov    0x68(%r9),%rax
+    0.00 :   42f198: jmpq   42e8f6 <execute.constprop.0+0x1d26>
+    0.00 :   42f19d: xor    %eax,%eax
+    0.00 :   42f19f: jmpq   42dfc8 <execute.constprop.0+0x13f8>
+    0.00 :   42f1a4: mov    (%rsp),%rax
+    0.00 :   42f1a8: mov    0x8(%rsp),%rdx
+    0.00 :   42f1ad: lea    0x12564(%rip),%rcx        # 441718 <levels.0+0x1618>
+    0.00 :   42f1b4: mov    %rbp,%rdi
+    0.00 :   42f1b7: mov    %rax,%rsi
+    0.00 :   42f1ba: xor    %eax,%eax
+    0.00 :   42f1bc: callq  40b610 <y_fail>
+    0.00 :   42f1c1: mov    (%rsp),%rax
+    0.00 :   42f1c5: mov    0x8(%rsp),%rdx
+    0.00 :   42f1ca: lea    0x1236f(%rip),%rcx        # 441540 <levels.0+0x1440>
+    0.00 :   42f1d1: mov    %rbp,%rdi
+    0.00 :   42f1d4: mov    %rax,%rsi
+    0.00 :   42f1d7: xor    %eax,%eax
+    0.00 :   42f1d9: callq  40b610 <y_fail>
+    0.00 :   42f1de: mov    $0x90,%esi
+    0.00 :   42f1e3: mov    %rbp,%rdi
+    0.00 :   42f1e6: callq  40b770 <y_alloc>
+    0.00 :   42f1eb: mov    %rax,%r12
+    0.00 :   42f1ee: jmpq   42edd8 <execute.constprop.0+0x2208>
+    0.00 :   42f1f3: mov    0x50(%r13),%r14
+    0.00 :   42f1f7: mov    %r14,%rdi
+    0.00 :   42f1fa: callq  4031f0 <strlen@plt>
+    0.00 :   42f1ff: lea    0xc20(%rsp),%rdi
+    0.00 :   42f207: mov    %r14,%rsi
+    0.00 :   42f20a: movl   $0x0,0xc20(%rsp)
+    0.00 :   42f215: lea    -0x1(%rax),%rdx
+    0.00 :   42f219: callq  403490 <memcpy@plt>
+    0.00 :   42f21e: mov    %rax,%rdi
+    0.00 :   42f221: callq  41c610 <scalar_opcode>
+    0.00 :   42f226: mov    %al,0x121(%r13)
+    0.00 :   42f22d: jmpq   42ef5e <execute.constprop.0+0x238e>
+    0.00 :   42f232: mov    0x108(%rbx),%r9
+    0.00 :   42f239: jmpq   42e7c6 <execute.constprop.0+0x1bf6>
+    0.00 :   42f23e: movl   $0x0,0xc20(%rsp)
+    0.00 :   42f249: mov    0x50(%r13),%r12
+    0.00 :   42f24d: mov    %r12,%rdi
+    0.00 :   42f250: callq  4031f0 <strlen@plt>
+    0.00 :   42f255: lea    0xc20(%rsp),%rdi
+    0.00 :   42f25d: mov    %r12,%rsi
+    0.00 :   42f260: lea    -0x1(%rax),%rdx
+    0.00 :   42f264: callq  403490 <memcpy@plt>
+    0.00 :   42f269: mov    %rax,%rdi
+    0.00 :   42f26c: callq  41c610 <scalar_opcode>
+    0.00 :   42f271: mov    %al,0x121(%r13)
+    0.00 :   42f278: jmpq   42e79e <execute.constprop.0+0x1bce>
+    0.00 :   42f27d: cmpl   $0x20,0x10(%rax)
+    0.00 :   42f281: jle    42f05b <execute.constprop.0+0x248b>
+    0.00 :   42f287: mov    0xc0(%r13),%rdx
+    0.00 :   42f28e: mov    (%rdx),%r12
+    0.00 :   42f291: jmpq   42f0a2 <execute.constprop.0+0x24d2>
+    0.00 :   42f296: mov    (%rsp),%rax
+    0.00 :   42f29a: mov    0x8(%rsp),%rdx
+    0.00 :   42f29f: lea    0x11256(%rip),%rcx        # 4404fc <levels.0+0x3fc>
+    0.00 :   42f2a6: mov    %rbp,%rdi
+    0.00 :   42f2a9: mov    %rax,%rsi
+    0.00 :   42f2ac: xor    %eax,%eax
+    0.00 :   42f2ae: callq  40b610 <y_fail>
+    0.00 :   42f2b3: mov    0xc0(%r13),%rax
+    0.00 :   42f2ba: mov    %rbp,%rdi
+    0.00 :   42f2bd: mov    (%rax),%rsi
+    0.00 :   42f2c0: callq  41fd10 <scalar_eval>
+    0.00 :   42f2c5: mov    0x8(%rsp),%rsi
+    0.00 :   42f2ca: mov    (%rsp),%rbx
+    0.00 :   42f2ce: mov    %rbp,%rdi
+    0.00 :   42f2d1: mov    %rax,%rdx
+    0.00 :   42f2d4: mov    %rsi,%r8
+    0.00 :   42f2d7: mov    %rbx,%rcx
+    0.00 :   42f2da: mov    %r14,%rsi
+    0.00 :   42f2dd: callq  41f210 <scalar_store>
+    0.00 :   42f2e2: jmpq   42cc78 <execute.constprop.0+0xa8>
+    0.00 :   42f2e7: mov    0x68(%r13),%rax
+    0.00 :   42f2eb: jmpq   42e8b8 <execute.constprop.0+0x1ce8>
+    0.00 :   42f2f0: mov    0x68(%r12),%rax
+    0.00 :   42f2f5: jmpq   42e8c6 <execute.constprop.0+0x1cf6>
+    0.00 :   42f2fa: mov    0x68(%rbp),%rax
+    0.00 :   42f2fe: jmpq   42e8d2 <execute.constprop.0+0x1d02>
+    0.00 :   42f303: mov    0x68(%r11),%rax
+    0.00 :   42f307: jmpq   42e8de <execute.constprop.0+0x1d0e>

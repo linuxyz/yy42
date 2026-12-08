@@ -1,0 +1,50 @@
+{
+  "windows_interpreter_sha256": "f3efacb9b19e9af41e52fb69695f870d6cfe372c50295370105e86329f543172",
+  "windows_compiler_sha256": "5fdc741a43c6bf401d4b59d30761db5e588dfcabd42290775a6063e4e8cbcc7f",
+  "linux_interpreter_sha256": "cf3ea9f06b68ebc08c53b57d4ae5233a5d9d981c9260e643551dbb778efe8624",
+  "source_archive_sha256": "18ebac0bd9ed1aeb340e8a01ffc9aa1f5b52d08e1f2355487a122e37d6cc5aa9",
+  "verified_source_archive_matches_current_g0": true,
+  "verified_benchmark_sources": true,
+  "linux_nbody_checks": 45,
+  "linux_fannkuch_checks": 24,
+  "linux_native_checks": 6,
+  "private_aot_abi": 7,
+  "reports": [
+    {
+      "file": "build/reports/numeric-regions-tests.json",
+      "sha256": "c37aaa2157d7c423f29b2cba4ea42d54658540e17879d7e91a13510bea7c12f8",
+      "total": 269,
+      "passed": 269
+    },
+    {
+      "file": "build/reports/numeric-regions-corners.json",
+      "sha256": "db52e1fb4947f2ffa36394d51cabddbd9e381af9bd865d3098dc28f94a3fb5fe",
+      "total": 591,
+      "passed": 591
+    },
+    {
+      "file": "build/reports/numeric-regions-native.json",
+      "sha256": "bd9d06c95d707567e1e3e76720f46714017e0407d1953cd0960cba9220f74945",
+      "total": 27,
+      "passed": 27,
+      "skipped": 4
+    },
+    {
+      "file": "build/reports/numeric-regions-modules.json",
+      "sha256": "532947a0b5b909a9bf3e3e7870c27d5fd07bc7ab2cca79a587188cedb32c87b1",
+      "passed": 47
+    },
+    {
+      "file": "build/reports/y1-g0-repl.json",
+      "sha256": "11430345abf51532281f78caea6fc7232b6a255acacf19d3f00f68b177a5975c",
+      "total": 66,
+      "passed": 66
+    },
+    {
+      "file": "build/reports/vm-integers.json",
+      "sha256": "51d70102524dcd6a7292e571435d306cb2656aeb64ac65783ab7d1733c00aa44",
+      "valid_checks": 9969,
+      "rejection_cases": 17
+    }
+  ]
+}

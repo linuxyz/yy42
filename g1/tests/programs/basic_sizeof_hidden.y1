@@ -1,0 +1,3 @@
+// test: {"phase":"compile"}
+out("must not execute\n");
+const u64 bytes=sizeof(str);

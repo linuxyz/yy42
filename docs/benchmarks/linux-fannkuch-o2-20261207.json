@@ -1,0 +1,1307 @@
+{
+  "host": "c48vkwuuasc1b",
+  "platform": "Linux-5.14.0-611.30.1.el9_7.x86_64-x86_64-with-glibc2.34",
+  "cpu": "Intel(R) Xeon(R) Gold 6148 CPU @ 2.40GHz",
+  "affinity_cpu": 0,
+  "sdk": "/data/codex/yy42/build/o2-packed-20261207/sdk",
+  "node": "/data/codex/yy42/build/fannkuch/node",
+  "python": "/usr/bin/python3.9",
+  "repeats": 5,
+  "warmups": 1,
+  "node_version": "v26.14.0",
+  "python_version": "Python 3.9.25",
+  "g0_version": "y1-g0 0.3.0 (C11 Y0/Y1 interpreter)",
+  "g0c_version": "y1-g0c 0.3.0 (C11 native compiler; AOT ABI 3)",
+  "source_sha256": {
+    "y1": "a80e9fa22b03cfe1acab85f6f3370d24ac0b2421d19df9d829003bc6d1efa41f",
+    "js": "e9a0e495fcf52db65f016c568b132647531db18c49b2e3d384f2b20022f1c0d7",
+    "py": "2d2b1fadeb7d953e1889c615166f64304b9b59b3135ec91c4957e37ccc77f308"
+  },
+  "sdk_sha256": {
+    "y1-g0": "0775d2d3e9d7b72d040c7e929a4a7b881f74ebbe30259dec764d39ba68ebabd2",
+    "y1-g0c": "f6cce27befc7cb904c3079a8f52d20b6f61796fe2b121a9ce4fbe89088be9451",
+    "liby1_native.a": "cc323f614d32d320f2cc88561c9bcb30470cce949d299ea592df71ebd9d86474",
+    "liby1_runtime.a": "52a2dc10baf411e0c482fa73322466a03a4bc57942b6fe735255a9ff4f59c8fd"
+  },
+  "runner_sha256": "6730658cadb6344d66dc3511bf6b176ba6e75825d783b95f86cffeab27e74d6b",
+  "load_before": [
+    1.6,
+    2.66,
+    2.0
+  ],
+  "measurements": [
+    {
+      "command": [
+        "/usr/bin/python3.9",
+        "-OO",
+        "/tmp/yy42-o2-comparison-y0yipgmm/examples/benchmarks/fannkuch-redux-optimized.py",
+        "9",
+        "1"
+      ],
+      "exit": 0,
+      "timeout": false,
+      "wall_seconds": 1.0731179921422154,
+      "cpu_seconds": 1.053768,
+      "peak_rss_kib": 10532,
+      "stdout": "8629\nPfannkuchen(9) = 30\n",
+      "stderr": "",
+      "n": 9,
+      "implementation": "python",
+      "iteration": -1,
+      "warmup": true,
+      "correct": true
+    },
+    {
+      "command": [
+        "/data/codex/yy42/build/o2-packed-20261207/sdk/y1-g0",
+        "/tmp/yy42-o2-comparison-y0yipgmm/examples/benchmarks/fannkuch-redux-optimized.y1",
+        "9",
+        "1"
+      ],
+      "exit": 0,
+      "timeout": false,
+      "wall_seconds": 1.013522518100217,
+      "cpu_seconds": 0.9993359999999999,
+      "peak_rss_kib": 10548,
+      "stdout": "8629\nPfannkuchen(9) = 30\n",
+      "stderr": "",
+      "n": 9,
+      "implementation": "g0",
+      "iteration": -1,
+      "warmup": true,
+      "correct": true
+    },
+    {
+      "command": [
+        "/tmp/yy42-native-comparison-2yt7q_xz/fannkuch-O2",
+        "9",
+        "1"
+      ],
+      "exit": 0,
+      "timeout": false,
+      "wall_seconds": 0.08174365782178938,
+      "cpu_seconds": 0.07392699999999999,
+      "peak_rss_kib": 10556,
+      "stdout": "8629\nPfannkuchen(9) = 30\n",
+      "stderr": "",
+      "n": 9,
+      "implementation": "native-O2",
+      "iteration": -1,
+      "warmup": true,
+      "correct": true
+    },
+    {
+      "command": [
+        "/tmp/yy42-native-comparison-2yt7q_xz/fannkuch-Ox",
+        "9",
+        "1"
+      ],
+      "exit": 0,
+      "timeout": false,
+      "wall_seconds": 0.05049497401341796,
+      "cpu_seconds": 0.042060999999999994,
+      "peak_rss_kib": 10568,
+      "stdout": "8629\nPfannkuchen(9) = 30\n",
+      "stderr": "",
+      "n": 9,
+      "implementation": "native-Ox",
+      "iteration": -1,
+      "warmup": true,
+      "correct": true
+    },
+    {
+      "command": [
+        "/data/codex/yy42/build/fannkuch/node",
+        "/tmp/yy42-o2-comparison-y0yipgmm/examples/benchmarks/fannkuch-redux-optimized.js",
+        "9",
+        "1"
+      ],
+      "exit": 0,
+      "timeout": false,
+      "wall_seconds": 0.10121410107240081,
+      "cpu_seconds": 0.077362,
+      "peak_rss_kib": 55644,
+      "stdout": "8629\nPfannkuchen(9) = 30\n",
+      "stderr": "",
+      "n": 9,
+      "implementation": "node",
+      "iteration": -1,
+      "warmup": true,
+      "correct": true
+    },
+    {
+      "command": [
+        "/data/codex/yy42/build/o2-packed-20261207/sdk/y1-g0",
+        "/tmp/yy42-o2-comparison-y0yipgmm/examples/benchmarks/fannkuch-redux-optimized.y1",
+        "9",
+        "1"
+      ],
+      "exit": 0,
+      "timeout": false,
+      "wall_seconds": 1.0054028870072216,
+      "cpu_seconds": 0.9968859999999999,
+      "peak_rss_kib": 10704,
+      "stdout": "8629\nPfannkuchen(9) = 30\n",
+      "stderr": "",
+      "n": 9,
+      "implementation": "g0",
+      "iteration": 0,
+      "warmup": false,
+      "correct": true
+    },
+    {
+      "command": [
+        "/tmp/yy42-native-comparison-2yt7q_xz/fannkuch-O2",
+        "9",
+        "1"
+      ],
+      "exit": 0,
+      "timeout": false,
+      "wall_seconds": 0.0778123780619353,
+      "cpu_seconds": 0.073084,
+      "peak_rss_kib": 10576,
+      "stdout": "8629\nPfannkuchen(9) = 30\n",
+      "stderr": "",
+      "n": 9,
+      "implementation": "native-O2",
+      "iteration": 0,
+      "warmup": false,
+      "correct": true
+    },
+    {
+      "command": [
+        "/tmp/yy42-native-comparison-2yt7q_xz/fannkuch-Ox",
+        "9",
+        "1"
+      ],
+      "exit": 0,
+      "timeout": false,
+      "wall_seconds": 0.04532845807261765,
+      "cpu_seconds": 0.041915,
+      "peak_rss_kib": 10580,
+      "stdout": "8629\nPfannkuchen(9) = 30\n",
+      "stderr": "",
+      "n": 9,
+      "implementation": "native-Ox",
+      "iteration": 0,
+      "warmup": false,
+      "correct": true
+    },
+    {
+      "command": [
+        "/data/codex/yy42/build/fannkuch/node",
+        "/tmp/yy42-o2-comparison-y0yipgmm/examples/benchmarks/fannkuch-redux-optimized.js",
+        "9",
+        "1"
+      ],
+      "exit": 0,
+      "timeout": false,
+      "wall_seconds": 0.07740232720971107,
+      "cpu_seconds": 0.072995,
+      "peak_rss_kib": 55392,
+      "stdout": "8629\nPfannkuchen(9) = 30\n",
+      "stderr": "",
+      "n": 9,
+      "implementation": "node",
+      "iteration": 0,
+      "warmup": false,
+      "correct": true
+    },
+    {
+      "command": [
+        "/usr/bin/python3.9",
+        "-OO",
+        "/tmp/yy42-o2-comparison-y0yipgmm/examples/benchmarks/fannkuch-redux-optimized.py",
+        "9",
+        "1"
+      ],
+      "exit": 0,
+      "timeout": false,
+      "wall_seconds": 1.0672319598961622,
+      "cpu_seconds": 1.055903,
+      "peak_rss_kib": 10588,
+      "stdout": "8629\nPfannkuchen(9) = 30\n",
+      "stderr": "",
+      "n": 9,
+      "implementation": "python",
+      "iteration": 0,
+      "warmup": false,
+      "correct": true
+    },
+    {
+      "command": [
+        "/tmp/yy42-native-comparison-2yt7q_xz/fannkuch-O2",
+        "9",
+        "1"
+      ],
+      "exit": 0,
+      "timeout": false,
+      "wall_seconds": 0.07745215902104974,
+      "cpu_seconds": 0.074225,
+      "peak_rss_kib": 10588,
+      "stdout": "8629\nPfannkuchen(9) = 30\n",
+      "stderr": "",
+      "n": 9,
+      "implementation": "native-O2",
+      "iteration": 1,
+      "warmup": false,
+      "correct": true
+    },
+    {
+      "command": [
+        "/tmp/yy42-native-comparison-2yt7q_xz/fannkuch-Ox",
+        "9",
+        "1"
+      ],
+      "exit": 0,
+      "timeout": false,
+      "wall_seconds": 0.045292572816833854,
+      "cpu_seconds": 0.042206999999999995,
+      "peak_rss_kib": 10596,
+      "stdout": "8629\nPfannkuchen(9) = 30\n",
+      "stderr": "",
+      "n": 9,
+      "implementation": "native-Ox",
+      "iteration": 1,
+      "warmup": false,
+      "correct": true
+    },
+    {
+      "command": [
+        "/data/codex/yy42/build/fannkuch/node",
+        "/tmp/yy42-o2-comparison-y0yipgmm/examples/benchmarks/fannkuch-redux-optimized.js",
+        "9",
+        "1"
+      ],
+      "exit": 0,
+      "timeout": false,
+      "wall_seconds": 0.10067209089174867,
+      "cpu_seconds": 0.096338,
+      "peak_rss_kib": 55132,
+      "stdout": "8629\nPfannkuchen(9) = 30\n",
+      "stderr": "",
+      "n": 9,
+      "implementation": "node",
+      "iteration": 1,
+      "warmup": false,
+      "correct": true
+    },
+    {
+      "command": [
+        "/usr/bin/python3.9",
+        "-OO",
+        "/tmp/yy42-o2-comparison-y0yipgmm/examples/benchmarks/fannkuch-redux-optimized.py",
+        "9",
+        "1"
+      ],
+      "exit": 0,
+      "timeout": false,
+      "wall_seconds": 1.0806681199464947,
+      "cpu_seconds": 1.065255,
+      "peak_rss_kib": 10600,
+      "stdout": "8629\nPfannkuchen(9) = 30\n",
+      "stderr": "",
+      "n": 9,
+      "implementation": "python",
+      "iteration": 1,
+      "warmup": false,
+      "correct": true
+    },
+    {
+      "command": [
+        "/data/codex/yy42/build/o2-packed-20261207/sdk/y1-g0",
+        "/tmp/yy42-o2-comparison-y0yipgmm/examples/benchmarks/fannkuch-redux-optimized.y1",
+        "9",
+        "1"
+      ],
+      "exit": 0,
+      "timeout": false,
+      "wall_seconds": 0.9853522190824151,
+      "cpu_seconds": 0.980134,
+      "peak_rss_kib": 10600,
+      "stdout": "8629\nPfannkuchen(9) = 30\n",
+      "stderr": "",
+      "n": 9,
+      "implementation": "g0",
+      "iteration": 1,
+      "warmup": false,
+      "correct": true
+    },
+    {
+      "command": [
+        "/tmp/yy42-native-comparison-2yt7q_xz/fannkuch-Ox",
+        "9",
+        "1"
+      ],
+      "exit": 0,
+      "timeout": false,
+      "wall_seconds": 0.04292103694751859,
+      "cpu_seconds": 0.041474,
+      "peak_rss_kib": 10616,
+      "stdout": "8629\nPfannkuchen(9) = 30\n",
+      "stderr": "",
+      "n": 9,
+      "implementation": "native-Ox",
+      "iteration": 2,
+      "warmup": false,
+      "correct": true
+    },
+    {
+      "command": [
+        "/data/codex/yy42/build/fannkuch/node",
+        "/tmp/yy42-o2-comparison-y0yipgmm/examples/benchmarks/fannkuch-redux-optimized.js",
+        "9",
+        "1"
+      ],
+      "exit": 0,
+      "timeout": false,
+      "wall_seconds": 0.08984425198286772,
+      "cpu_seconds": 0.084647,
+      "peak_rss_kib": 55380,
+      "stdout": "8629\nPfannkuchen(9) = 30\n",
+      "stderr": "",
+      "n": 9,
+      "implementation": "node",
+      "iteration": 2,
+      "warmup": false,
+      "correct": true
+    },
+    {
+      "command": [
+        "/usr/bin/python3.9",
+        "-OO",
+        "/tmp/yy42-o2-comparison-y0yipgmm/examples/benchmarks/fannkuch-redux-optimized.py",
+        "9",
+        "1"
+      ],
+      "exit": 0,
+      "timeout": false,
+      "wall_seconds": 1.0614306719508022,
+      "cpu_seconds": 1.042787,
+      "peak_rss_kib": 10624,
+      "stdout": "8629\nPfannkuchen(9) = 30\n",
+      "stderr": "",
+      "n": 9,
+      "implementation": "python",
+      "iteration": 2,
+      "warmup": false,
+      "correct": true
+    },
+    {
+      "command": [
+        "/data/codex/yy42/build/o2-packed-20261207/sdk/y1-g0",
+        "/tmp/yy42-o2-comparison-y0yipgmm/examples/benchmarks/fannkuch-redux-optimized.y1",
+        "9",
+        "1"
+      ],
+      "exit": 0,
+      "timeout": false,
+      "wall_seconds": 1.0056220819242299,
+      "cpu_seconds": 0.999863,
+      "peak_rss_kib": 10628,
+      "stdout": "8629\nPfannkuchen(9) = 30\n",
+      "stderr": "",
+      "n": 9,
+      "implementation": "g0",
+      "iteration": 2,
+      "warmup": false,
+      "correct": true
+    },
+    {
+      "command": [
+        "/tmp/yy42-native-comparison-2yt7q_xz/fannkuch-O2",
+        "9",
+        "1"
+      ],
+      "exit": 0,
+      "timeout": false,
+      "wall_seconds": 0.07538084802217782,
+      "cpu_seconds": 0.073987,
+      "peak_rss_kib": 10716,
+      "stdout": "8629\nPfannkuchen(9) = 30\n",
+      "stderr": "",
+      "n": 9,
+      "implementation": "native-O2",
+      "iteration": 2,
+      "warmup": false,
+      "correct": true
+    },
+    {
+      "command": [
+        "/data/codex/yy42/build/fannkuch/node",
+        "/tmp/yy42-o2-comparison-y0yipgmm/examples/benchmarks/fannkuch-redux-optimized.js",
+        "9",
+        "1"
+      ],
+      "exit": 0,
+      "timeout": false,
+      "wall_seconds": 0.08272078610025346,
+      "cpu_seconds": 0.080645,
+      "peak_rss_kib": 55132,
+      "stdout": "8629\nPfannkuchen(9) = 30\n",
+      "stderr": "",
+      "n": 9,
+      "implementation": "node",
+      "iteration": 3,
+      "warmup": false,
+      "correct": true
+    },
+    {
+      "command": [
+        "/usr/bin/python3.9",
+        "-OO",
+        "/tmp/yy42-o2-comparison-y0yipgmm/examples/benchmarks/fannkuch-redux-optimized.py",
+        "9",
+        "1"
+      ],
+      "exit": 0,
+      "timeout": false,
+      "wall_seconds": 1.0794191239401698,
+      "cpu_seconds": 1.068405,
+      "peak_rss_kib": 10648,
+      "stdout": "8629\nPfannkuchen(9) = 30\n",
+      "stderr": "",
+      "n": 9,
+      "implementation": "python",
+      "iteration": 3,
+      "warmup": false,
+      "correct": true
+    },
+    {
+      "command": [
+        "/data/codex/yy42/build/o2-packed-20261207/sdk/y1-g0",
+        "/tmp/yy42-o2-comparison-y0yipgmm/examples/benchmarks/fannkuch-redux-optimized.y1",
+        "9",
+        "1"
+      ],
+      "exit": 0,
+      "timeout": false,
+      "wall_seconds": 0.9917990530375391,
+      "cpu_seconds": 0.9825659999999999,
+      "peak_rss_kib": 10648,
+      "stdout": "8629\nPfannkuchen(9) = 30\n",
+      "stderr": "",
+      "n": 9,
+      "implementation": "g0",
+      "iteration": 3,
+      "warmup": false,
+      "correct": true
+    },
+    {
+      "command": [
+        "/tmp/yy42-native-comparison-2yt7q_xz/fannkuch-O2",
+        "9",
+        "1"
+      ],
+      "exit": 0,
+      "timeout": false,
+      "wall_seconds": 0.07563852379098535,
+      "cpu_seconds": 0.07408200000000001,
+      "peak_rss_kib": 10648,
+      "stdout": "8629\nPfannkuchen(9) = 30\n",
+      "stderr": "",
+      "n": 9,
+      "implementation": "native-O2",
+      "iteration": 3,
+      "warmup": false,
+      "correct": true
+    },
+    {
+      "command": [
+        "/tmp/yy42-native-comparison-2yt7q_xz/fannkuch-Ox",
+        "9",
+        "1"
+      ],
+      "exit": 0,
+      "timeout": false,
+      "wall_seconds": 0.04298172309063375,
+      "cpu_seconds": 0.041661,
+      "peak_rss_kib": 10648,
+      "stdout": "8629\nPfannkuchen(9) = 30\n",
+      "stderr": "",
+      "n": 9,
+      "implementation": "native-Ox",
+      "iteration": 3,
+      "warmup": false,
+      "correct": true
+    },
+    {
+      "command": [
+        "/usr/bin/python3.9",
+        "-OO",
+        "/tmp/yy42-o2-comparison-y0yipgmm/examples/benchmarks/fannkuch-redux-optimized.py",
+        "9",
+        "1"
+      ],
+      "exit": 0,
+      "timeout": false,
+      "wall_seconds": 1.0669723029714078,
+      "cpu_seconds": 1.05994,
+      "peak_rss_kib": 10648,
+      "stdout": "8629\nPfannkuchen(9) = 30\n",
+      "stderr": "",
+      "n": 9,
+      "implementation": "python",
+      "iteration": 4,
+      "warmup": false,
+      "correct": true
+    },
+    {
+      "command": [
+        "/data/codex/yy42/build/o2-packed-20261207/sdk/y1-g0",
+        "/tmp/yy42-o2-comparison-y0yipgmm/examples/benchmarks/fannkuch-redux-optimized.y1",
+        "9",
+        "1"
+      ],
+      "exit": 0,
+      "timeout": false,
+      "wall_seconds": 1.0453210959676653,
+      "cpu_seconds": 1.0368870000000001,
+      "peak_rss_kib": 10648,
+      "stdout": "8629\nPfannkuchen(9) = 30\n",
+      "stderr": "",
+      "n": 9,
+      "implementation": "g0",
+      "iteration": 4,
+      "warmup": false,
+      "correct": true
+    },
+    {
+      "command": [
+        "/tmp/yy42-native-comparison-2yt7q_xz/fannkuch-O2",
+        "9",
+        "1"
+      ],
+      "exit": 0,
+      "timeout": false,
+      "wall_seconds": 0.08484712988138199,
+      "cpu_seconds": 0.08288699999999999,
+      "peak_rss_kib": 10648,
+      "stdout": "8629\nPfannkuchen(9) = 30\n",
+      "stderr": "",
+      "n": 9,
+      "implementation": "native-O2",
+      "iteration": 4,
+      "warmup": false,
+      "correct": true
+    },
+    {
+      "command": [
+        "/tmp/yy42-native-comparison-2yt7q_xz/fannkuch-Ox",
+        "9",
+        "1"
+      ],
+      "exit": 0,
+      "timeout": false,
+      "wall_seconds": 0.043467551935464144,
+      "cpu_seconds": 0.041999999999999996,
+      "peak_rss_kib": 10652,
+      "stdout": "8629\nPfannkuchen(9) = 30\n",
+      "stderr": "",
+      "n": 9,
+      "implementation": "native-Ox",
+      "iteration": 4,
+      "warmup": false,
+      "correct": true
+    },
+    {
+      "command": [
+        "/data/codex/yy42/build/fannkuch/node",
+        "/tmp/yy42-o2-comparison-y0yipgmm/examples/benchmarks/fannkuch-redux-optimized.js",
+        "9",
+        "1"
+      ],
+      "exit": 0,
+      "timeout": false,
+      "wall_seconds": 0.07741363113746047,
+      "cpu_seconds": 0.075699,
+      "peak_rss_kib": 55380,
+      "stdout": "8629\nPfannkuchen(9) = 30\n",
+      "stderr": "",
+      "n": 9,
+      "implementation": "node",
+      "iteration": 4,
+      "warmup": false,
+      "correct": true
+    },
+    {
+      "command": [
+        "/usr/bin/python3.9",
+        "-OO",
+        "/tmp/yy42-o2-comparison-y0yipgmm/examples/benchmarks/fannkuch-redux-optimized.py",
+        "10",
+        "1"
+      ],
+      "exit": 0,
+      "timeout": false,
+      "wall_seconds": 12.702490615891293,
+      "cpu_seconds": 12.602509,
+      "peak_rss_kib": 10664,
+      "stdout": "73196\nPfannkuchen(10) = 38\n",
+      "stderr": "",
+      "n": 10,
+      "implementation": "python",
+      "iteration": -1,
+      "warmup": true,
+      "correct": true
+    },
+    {
+      "command": [
+        "/data/codex/yy42/build/o2-packed-20261207/sdk/y1-g0",
+        "/tmp/yy42-o2-comparison-y0yipgmm/examples/benchmarks/fannkuch-redux-optimized.y1",
+        "10",
+        "1"
+      ],
+      "exit": 0,
+      "timeout": false,
+      "wall_seconds": 11.84476001909934,
+      "cpu_seconds": 11.785801,
+      "peak_rss_kib": 10668,
+      "stdout": "73196\nPfannkuchen(10) = 38\n",
+      "stderr": "",
+      "n": 10,
+      "implementation": "g0",
+      "iteration": -1,
+      "warmup": true,
+      "correct": true
+    },
+    {
+      "command": [
+        "/tmp/yy42-native-comparison-2yt7q_xz/fannkuch-O2",
+        "10",
+        "1"
+      ],
+      "exit": 0,
+      "timeout": false,
+      "wall_seconds": 0.8518795319832861,
+      "cpu_seconds": 0.840533,
+      "peak_rss_kib": 10672,
+      "stdout": "73196\nPfannkuchen(10) = 38\n",
+      "stderr": "",
+      "n": 10,
+      "implementation": "native-O2",
+      "iteration": -1,
+      "warmup": true,
+      "correct": true
+    },
+    {
+      "command": [
+        "/tmp/yy42-native-comparison-2yt7q_xz/fannkuch-Ox",
+        "10",
+        "1"
+      ],
+      "exit": 0,
+      "timeout": false,
+      "wall_seconds": 0.4505539268720895,
+      "cpu_seconds": 0.44438999999999995,
+      "peak_rss_kib": 10672,
+      "stdout": "73196\nPfannkuchen(10) = 38\n",
+      "stderr": "",
+      "n": 10,
+      "implementation": "native-Ox",
+      "iteration": -1,
+      "warmup": true,
+      "correct": true
+    },
+    {
+      "command": [
+        "/data/codex/yy42/build/fannkuch/node",
+        "/tmp/yy42-o2-comparison-y0yipgmm/examples/benchmarks/fannkuch-redux-optimized.js",
+        "10",
+        "1"
+      ],
+      "exit": 0,
+      "timeout": false,
+      "wall_seconds": 0.32946297503076494,
+      "cpu_seconds": 0.326304,
+      "peak_rss_kib": 55132,
+      "stdout": "73196\nPfannkuchen(10) = 38\n",
+      "stderr": "",
+      "n": 10,
+      "implementation": "node",
+      "iteration": -1,
+      "warmup": true,
+      "correct": true
+    },
+    {
+      "command": [
+        "/data/codex/yy42/build/o2-packed-20261207/sdk/y1-g0",
+        "/tmp/yy42-o2-comparison-y0yipgmm/examples/benchmarks/fannkuch-redux-optimized.y1",
+        "10",
+        "1"
+      ],
+      "exit": 0,
+      "timeout": false,
+      "wall_seconds": 12.024360375013202,
+      "cpu_seconds": 11.967985,
+      "peak_rss_kib": 10676,
+      "stdout": "73196\nPfannkuchen(10) = 38\n",
+      "stderr": "",
+      "n": 10,
+      "implementation": "g0",
+      "iteration": 0,
+      "warmup": false,
+      "correct": true
+    },
+    {
+      "command": [
+        "/tmp/yy42-native-comparison-2yt7q_xz/fannkuch-O2",
+        "10",
+        "1"
+      ],
+      "exit": 0,
+      "timeout": false,
+      "wall_seconds": 0.8663223390467465,
+      "cpu_seconds": 0.8610220000000001,
+      "peak_rss_kib": 10676,
+      "stdout": "73196\nPfannkuchen(10) = 38\n",
+      "stderr": "",
+      "n": 10,
+      "implementation": "native-O2",
+      "iteration": 0,
+      "warmup": false,
+      "correct": true
+    },
+    {
+      "command": [
+        "/tmp/yy42-native-comparison-2yt7q_xz/fannkuch-Ox",
+        "10",
+        "1"
+      ],
+      "exit": 0,
+      "timeout": false,
+      "wall_seconds": 0.46219513192772865,
+      "cpu_seconds": 0.458655,
+      "peak_rss_kib": 10688,
+      "stdout": "73196\nPfannkuchen(10) = 38\n",
+      "stderr": "",
+      "n": 10,
+      "implementation": "native-Ox",
+      "iteration": 0,
+      "warmup": false,
+      "correct": true
+    },
+    {
+      "command": [
+        "/data/codex/yy42/build/fannkuch/node",
+        "/tmp/yy42-o2-comparison-y0yipgmm/examples/benchmarks/fannkuch-redux-optimized.js",
+        "10",
+        "1"
+      ],
+      "exit": 0,
+      "timeout": false,
+      "wall_seconds": 0.3455542242154479,
+      "cpu_seconds": 0.33924299999999996,
+      "peak_rss_kib": 55132,
+      "stdout": "73196\nPfannkuchen(10) = 38\n",
+      "stderr": "",
+      "n": 10,
+      "implementation": "node",
+      "iteration": 0,
+      "warmup": false,
+      "correct": true
+    },
+    {
+      "command": [
+        "/usr/bin/python3.9",
+        "-OO",
+        "/tmp/yy42-o2-comparison-y0yipgmm/examples/benchmarks/fannkuch-redux-optimized.py",
+        "10",
+        "1"
+      ],
+      "exit": 0,
+      "timeout": false,
+      "wall_seconds": 12.443003215128556,
+      "cpu_seconds": 12.378079999999999,
+      "peak_rss_kib": 10700,
+      "stdout": "73196\nPfannkuchen(10) = 38\n",
+      "stderr": "",
+      "n": 10,
+      "implementation": "python",
+      "iteration": 0,
+      "warmup": false,
+      "correct": true
+    },
+    {
+      "command": [
+        "/tmp/yy42-native-comparison-2yt7q_xz/fannkuch-O2",
+        "10",
+        "1"
+      ],
+      "exit": 0,
+      "timeout": false,
+      "wall_seconds": 0.8587214581202716,
+      "cpu_seconds": 0.854575,
+      "peak_rss_kib": 10708,
+      "stdout": "73196\nPfannkuchen(10) = 38\n",
+      "stderr": "",
+      "n": 10,
+      "implementation": "native-O2",
+      "iteration": 1,
+      "warmup": false,
+      "correct": true
+    },
+    {
+      "command": [
+        "/tmp/yy42-native-comparison-2yt7q_xz/fannkuch-Ox",
+        "10",
+        "1"
+      ],
+      "exit": 0,
+      "timeout": false,
+      "wall_seconds": 0.4616086969617754,
+      "cpu_seconds": 0.458792,
+      "peak_rss_kib": 10708,
+      "stdout": "73196\nPfannkuchen(10) = 38\n",
+      "stderr": "",
+      "n": 10,
+      "implementation": "native-Ox",
+      "iteration": 1,
+      "warmup": false,
+      "correct": true
+    },
+    {
+      "command": [
+        "/data/codex/yy42/build/fannkuch/node",
+        "/tmp/yy42-o2-comparison-y0yipgmm/examples/benchmarks/fannkuch-redux-optimized.js",
+        "10",
+        "1"
+      ],
+      "exit": 0,
+      "timeout": false,
+      "wall_seconds": 0.3280988100450486,
+      "cpu_seconds": 0.325126,
+      "peak_rss_kib": 55008,
+      "stdout": "73196\nPfannkuchen(10) = 38\n",
+      "stderr": "",
+      "n": 10,
+      "implementation": "node",
+      "iteration": 1,
+      "warmup": false,
+      "correct": true
+    },
+    {
+      "command": [
+        "/usr/bin/python3.9",
+        "-OO",
+        "/tmp/yy42-o2-comparison-y0yipgmm/examples/benchmarks/fannkuch-redux-optimized.py",
+        "10",
+        "1"
+      ],
+      "exit": 0,
+      "timeout": false,
+      "wall_seconds": 12.608261781046167,
+      "cpu_seconds": 12.549078999999999,
+      "peak_rss_kib": 10708,
+      "stdout": "73196\nPfannkuchen(10) = 38\n",
+      "stderr": "",
+      "n": 10,
+      "implementation": "python",
+      "iteration": 1,
+      "warmup": false,
+      "correct": true
+    },
+    {
+      "command": [
+        "/data/codex/yy42/build/o2-packed-20261207/sdk/y1-g0",
+        "/tmp/yy42-o2-comparison-y0yipgmm/examples/benchmarks/fannkuch-redux-optimized.y1",
+        "10",
+        "1"
+      ],
+      "exit": 0,
+      "timeout": false,
+      "wall_seconds": 12.314253713004291,
+      "cpu_seconds": 12.24935,
+      "peak_rss_kib": 10708,
+      "stdout": "73196\nPfannkuchen(10) = 38\n",
+      "stderr": "",
+      "n": 10,
+      "implementation": "g0",
+      "iteration": 1,
+      "warmup": false,
+      "correct": true
+    },
+    {
+      "command": [
+        "/tmp/yy42-native-comparison-2yt7q_xz/fannkuch-Ox",
+        "10",
+        "1"
+      ],
+      "exit": 0,
+      "timeout": false,
+      "wall_seconds": 0.4704754729755223,
+      "cpu_seconds": 0.46652899999999997,
+      "peak_rss_kib": 10708,
+      "stdout": "73196\nPfannkuchen(10) = 38\n",
+      "stderr": "",
+      "n": 10,
+      "implementation": "native-Ox",
+      "iteration": 2,
+      "warmup": false,
+      "correct": true
+    },
+    {
+      "command": [
+        "/data/codex/yy42/build/fannkuch/node",
+        "/tmp/yy42-o2-comparison-y0yipgmm/examples/benchmarks/fannkuch-redux-optimized.js",
+        "10",
+        "1"
+      ],
+      "exit": 0,
+      "timeout": false,
+      "wall_seconds": 0.3385524149052799,
+      "cpu_seconds": 0.328547,
+      "peak_rss_kib": 55388,
+      "stdout": "73196\nPfannkuchen(10) = 38\n",
+      "stderr": "",
+      "n": 10,
+      "implementation": "node",
+      "iteration": 2,
+      "warmup": false,
+      "correct": true
+    },
+    {
+      "command": [
+        "/usr/bin/python3.9",
+        "-OO",
+        "/tmp/yy42-o2-comparison-y0yipgmm/examples/benchmarks/fannkuch-redux-optimized.py",
+        "10",
+        "1"
+      ],
+      "exit": 0,
+      "timeout": false,
+      "wall_seconds": 12.893337721005082,
+      "cpu_seconds": 12.720164,
+      "peak_rss_kib": 10716,
+      "stdout": "73196\nPfannkuchen(10) = 38\n",
+      "stderr": "",
+      "n": 10,
+      "implementation": "python",
+      "iteration": 2,
+      "warmup": false,
+      "correct": true
+    },
+    {
+      "command": [
+        "/data/codex/yy42/build/o2-packed-20261207/sdk/y1-g0",
+        "/tmp/yy42-o2-comparison-y0yipgmm/examples/benchmarks/fannkuch-redux-optimized.y1",
+        "10",
+        "1"
+      ],
+      "exit": 0,
+      "timeout": false,
+      "wall_seconds": 12.272932104067877,
+      "cpu_seconds": 12.141758,
+      "peak_rss_kib": 10720,
+      "stdout": "73196\nPfannkuchen(10) = 38\n",
+      "stderr": "",
+      "n": 10,
+      "implementation": "g0",
+      "iteration": 2,
+      "warmup": false,
+      "correct": true
+    },
+    {
+      "command": [
+        "/tmp/yy42-native-comparison-2yt7q_xz/fannkuch-O2",
+        "10",
+        "1"
+      ],
+      "exit": 0,
+      "timeout": false,
+      "wall_seconds": 0.8806315960828215,
+      "cpu_seconds": 0.8703909999999999,
+      "peak_rss_kib": 10720,
+      "stdout": "73196\nPfannkuchen(10) = 38\n",
+      "stderr": "",
+      "n": 10,
+      "implementation": "native-O2",
+      "iteration": 2,
+      "warmup": false,
+      "correct": true
+    },
+    {
+      "command": [
+        "/data/codex/yy42/build/fannkuch/node",
+        "/tmp/yy42-o2-comparison-y0yipgmm/examples/benchmarks/fannkuch-redux-optimized.js",
+        "10",
+        "1"
+      ],
+      "exit": 0,
+      "timeout": false,
+      "wall_seconds": 0.3478930350393057,
+      "cpu_seconds": 0.34271599999999997,
+      "peak_rss_kib": 55512,
+      "stdout": "73196\nPfannkuchen(10) = 38\n",
+      "stderr": "",
+      "n": 10,
+      "implementation": "node",
+      "iteration": 3,
+      "warmup": false,
+      "correct": true
+    },
+    {
+      "command": [
+        "/usr/bin/python3.9",
+        "-OO",
+        "/tmp/yy42-o2-comparison-y0yipgmm/examples/benchmarks/fannkuch-redux-optimized.py",
+        "10",
+        "1"
+      ],
+      "exit": 0,
+      "timeout": false,
+      "wall_seconds": 12.956719464156777,
+      "cpu_seconds": 12.831377,
+      "peak_rss_kib": 10732,
+      "stdout": "73196\nPfannkuchen(10) = 38\n",
+      "stderr": "",
+      "n": 10,
+      "implementation": "python",
+      "iteration": 3,
+      "warmup": false,
+      "correct": true
+    },
+    {
+      "command": [
+        "/data/codex/yy42/build/o2-packed-20261207/sdk/y1-g0",
+        "/tmp/yy42-o2-comparison-y0yipgmm/examples/benchmarks/fannkuch-redux-optimized.y1",
+        "10",
+        "1"
+      ],
+      "exit": 0,
+      "timeout": false,
+      "wall_seconds": 12.335568392882124,
+      "cpu_seconds": 12.239535,
+      "peak_rss_kib": 10864,
+      "stdout": "73196\nPfannkuchen(10) = 38\n",
+      "stderr": "",
+      "n": 10,
+      "implementation": "g0",
+      "iteration": 3,
+      "warmup": false,
+      "correct": true
+    },
+    {
+      "command": [
+        "/tmp/yy42-native-comparison-2yt7q_xz/fannkuch-O2",
+        "10",
+        "1"
+      ],
+      "exit": 0,
+      "timeout": false,
+      "wall_seconds": 0.864764739992097,
+      "cpu_seconds": 0.858397,
+      "peak_rss_kib": 10740,
+      "stdout": "73196\nPfannkuchen(10) = 38\n",
+      "stderr": "",
+      "n": 10,
+      "implementation": "native-O2",
+      "iteration": 3,
+      "warmup": false,
+      "correct": true
+    },
+    {
+      "command": [
+        "/tmp/yy42-native-comparison-2yt7q_xz/fannkuch-Ox",
+        "10",
+        "1"
+      ],
+      "exit": 0,
+      "timeout": false,
+      "wall_seconds": 0.45643039396964014,
+      "cpu_seconds": 0.453391,
+      "peak_rss_kib": 10744,
+      "stdout": "73196\nPfannkuchen(10) = 38\n",
+      "stderr": "",
+      "n": 10,
+      "implementation": "native-Ox",
+      "iteration": 3,
+      "warmup": false,
+      "correct": true
+    },
+    {
+      "command": [
+        "/usr/bin/python3.9",
+        "-OO",
+        "/tmp/yy42-o2-comparison-y0yipgmm/examples/benchmarks/fannkuch-redux-optimized.py",
+        "10",
+        "1"
+      ],
+      "exit": 0,
+      "timeout": false,
+      "wall_seconds": 12.719387571094558,
+      "cpu_seconds": 12.64892,
+      "peak_rss_kib": 10744,
+      "stdout": "73196\nPfannkuchen(10) = 38\n",
+      "stderr": "",
+      "n": 10,
+      "implementation": "python",
+      "iteration": 4,
+      "warmup": false,
+      "correct": true
+    },
+    {
+      "command": [
+        "/data/codex/yy42/build/o2-packed-20261207/sdk/y1-g0",
+        "/tmp/yy42-o2-comparison-y0yipgmm/examples/benchmarks/fannkuch-redux-optimized.y1",
+        "10",
+        "1"
+      ],
+      "exit": 0,
+      "timeout": false,
+      "wall_seconds": 12.194596315035596,
+      "cpu_seconds": 12.135347000000001,
+      "peak_rss_kib": 10748,
+      "stdout": "73196\nPfannkuchen(10) = 38\n",
+      "stderr": "",
+      "n": 10,
+      "implementation": "g0",
+      "iteration": 4,
+      "warmup": false,
+      "correct": true
+    },
+    {
+      "command": [
+        "/tmp/yy42-native-comparison-2yt7q_xz/fannkuch-O2",
+        "10",
+        "1"
+      ],
+      "exit": 0,
+      "timeout": false,
+      "wall_seconds": 0.8756730961613357,
+      "cpu_seconds": 0.859698,
+      "peak_rss_kib": 10748,
+      "stdout": "73196\nPfannkuchen(10) = 38\n",
+      "stderr": "",
+      "n": 10,
+      "implementation": "native-O2",
+      "iteration": 4,
+      "warmup": false,
+      "correct": true
+    },
+    {
+      "command": [
+        "/tmp/yy42-native-comparison-2yt7q_xz/fannkuch-Ox",
+        "10",
+        "1"
+      ],
+      "exit": 0,
+      "timeout": false,
+      "wall_seconds": 0.4611226189881563,
+      "cpu_seconds": 0.457726,
+      "peak_rss_kib": 10752,
+      "stdout": "73196\nPfannkuchen(10) = 38\n",
+      "stderr": "",
+      "n": 10,
+      "implementation": "native-Ox",
+      "iteration": 4,
+      "warmup": false,
+      "correct": true
+    },
+    {
+      "command": [
+        "/data/codex/yy42/build/fannkuch/node",
+        "/tmp/yy42-o2-comparison-y0yipgmm/examples/benchmarks/fannkuch-redux-optimized.js",
+        "10",
+        "1"
+      ],
+      "exit": 0,
+      "timeout": false,
+      "wall_seconds": 0.3443520669825375,
+      "cpu_seconds": 0.33661499999999994,
+      "peak_rss_kib": 55388,
+      "stdout": "73196\nPfannkuchen(10) = 38\n",
+      "stderr": "",
+      "n": 10,
+      "implementation": "node",
+      "iteration": 4,
+      "warmup": false,
+      "correct": true
+    }
+  ],
+  "summary": [
+    {
+      "n": 9,
+      "g0": {
+        "wall_seconds": 1.0054028870072216,
+        "cpu_seconds": 0.9968859999999999,
+        "peak_rss_kib": 10648
+      },
+      "native-O2": {
+        "wall_seconds": 0.07745215902104974,
+        "cpu_seconds": 0.07408200000000001,
+        "peak_rss_kib": 10648
+      },
+      "native-Ox": {
+        "wall_seconds": 0.043467551935464144,
+        "cpu_seconds": 0.041915,
+        "peak_rss_kib": 10616
+      },
+      "node": {
+        "wall_seconds": 0.08272078610025346,
+        "cpu_seconds": 0.080645,
+        "peak_rss_kib": 55380
+      },
+      "python": {
+        "wall_seconds": 1.0672319598961622,
+        "cpu_seconds": 1.05994,
+        "peak_rss_kib": 10624
+      }
+    },
+    {
+      "n": 10,
+      "g0": {
+        "wall_seconds": 12.272932104067877,
+        "cpu_seconds": 12.141758,
+        "peak_rss_kib": 10720
+      },
+      "native-O2": {
+        "wall_seconds": 0.8663223390467465,
+        "cpu_seconds": 0.859698,
+        "peak_rss_kib": 10720
+      },
+      "native-Ox": {
+        "wall_seconds": 0.4616086969617754,
+        "cpu_seconds": 0.458655,
+        "peak_rss_kib": 10708
+      },
+      "node": {
+        "wall_seconds": 0.3443520669825375,
+        "cpu_seconds": 0.33661499999999994,
+        "peak_rss_kib": 55388
+      },
+      "python": {
+        "wall_seconds": 12.719387571094558,
+        "cpu_seconds": 12.64892,
+        "peak_rss_kib": 10716
+      }
+    }
+  ],
+  "methodology": "Node #5 serial kernel, chunks=1; fresh processes pinned to one CPU; rotating order; startup included; Node JIT enabled; Python -OO; native compilation excluded.",
+  "g0_build": {
+    "compiler": "/usr/bin/gcc",
+    "ffi_headers": "bundled",
+    "flags": [
+      "-std=c11",
+      "-pedantic-errors",
+      "-Wall",
+      "-Wextra",
+      "-Wno-parentheses",
+      "-Wno-misleading-indentation",
+      "-I/data/codex/yy42/build/o2-packed-20261207/source/g0/include",
+      "-O2",
+      "-I/data/codex/yy42/build/o2-packed-20261207/source/third_party/libffi",
+      "-D_GNU_SOURCE",
+      "-D_FILE_OFFSET_BITS=64",
+      "-fPIC",
+      "-pthread"
+    ],
+    "platform": "linux",
+    "runtime_linkage": "static"
+  },
+  "load_after": [
+    2.17,
+    2.39,
+    2.01
+  ]
+}

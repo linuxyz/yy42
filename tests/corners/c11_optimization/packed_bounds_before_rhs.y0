@@ -1,0 +1,7 @@
+// test: {"phase":"runtime","error":"array index out of bounds","stdout":""}
+fn fail(){
+    i32[3] values;
+    i32 index=3;
+    while(true){values[index]=1/0;}
+}
+fail();

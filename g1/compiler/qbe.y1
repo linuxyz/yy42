@@ -1,0 +1,788 @@
+// coding: utf-8
+// Native scalar lowering. These classes are compiler metadata, not a guest ABI.
+import ./model as m;
+import ../src/ast;
+import ../src/tokens as tok;
+import ../src/operators as literals;
+import ../src/value as frontend;
+import ../src/semantics;
+import ../src/diagnostics;
+import ./builtins as bi;
+
+class Operand {str type;str value;i32 bytes;bool readonly;Operand[*] items;};
+class Slot {str name;str type;str address;str ready;str unit;str origin;str generation;str offset;bool constant;bool initialized;ast.Node declaration;};
+class Function {m.Unit unit;ast.Node node;str symbol;};
+class Compiler {m.Graph graph;Slot[*] globals;Function[*] functions;bi.Builtin[*] builtins;i32 strings;};
+class Context {
+    Compiler compiler;m.Unit unit;Function function;
+    Slot[*] locals;str code;str prologue;i32 registers;i32 labels;bool terminated;
+    str[*] breaks;str[*] continues;bool[*] break_used;
+    fn(Context,ast.Node)Operand expression;
+    fn(Context,ast.Node,bool)Operand call_expression;
+    fn(Context,ast.Node)str infer;
+    fn(Context,ast.Node) statement;
+};
+fn text(i32 value)str{return sprintf("%d",value);}
+fn fail(Context c,ast.Node n,const str message,const str code=""){
+    diagnostics.fail(c.unit.path,n.line,n.column,"QBE",message,code);
+}
+fn raw(const str type)str {
+    if(type=="str"||type=="i64"||index(type,"[")>=0){return "l";}
+    if(type=="i32"||type=="bool"){return "w";}
+    if(type=="f32"){return "s";}if(type=="f64"){return "d";}return "";
+}
+fn numeric(const str type)bool{return type=="i32"||type=="f32"||type=="f64";}
+fn supported(const str type)bool{
+    i32 bracket=index(type,"[");
+    if(bracket>=0){
+        str base=substr(type,0,bracket);str suffix=substr(type,bracket);
+        return (base=="i32"||base=="bool"||base=="f32"||base=="f64"||base=="str")&&index(substr(suffix,index(suffix,",")+1),",")<0;
+    }
+    return raw(type)!="";
+}
+fn array(const str type)bool{return index(type,"[")>=0;}
+fn element(const str type)str{return substr(type,0,index(type,"["));}
+fn shape(const str type)str{return substr(type,index(type,"[")+1,length(type)-index(type,"[")-2);}
+fn rank(const str type)i32{return index(shape(type),",")>=0?2:1;}
+fn view(const str type)bool{return array(type)&&(shape(type)==""||shape(type)==",");}
+fn size(const str type)i32{return type=="i32"||type=="bool"||type=="f32"?4:8;}
+fn module_builtin(Context c,ast.Node name)str {
+    if(name.kind!="member"||name.left.kind!="name"){return "";}
+    for(ast.Node declaration:c.unit.tree.nodes){if(declaration.kind=="import"&&declaration.text==name.left.text&&declaration.type=="sys/process"){return declaration.type;}}
+    return "";
+}
+fn builtin(Context c,ast.Node n)bi.Builtin {
+    bi.Builtin chosen; i32 best=1000000;str module=module_builtin(c,n.left);
+    for(bi.Builtin candidate:c.compiler.builtins){
+        if(candidate.module!=module||candidate.name!=n.left.text||candidate.parameters.len!=n.args.len){continue;}
+        i32 score;
+        for(i32 i=0;i<n.args.len;i+=1){
+            str source=c.infer(c,n.args[i]);str destination=candidate.parameters[i];
+            if(source==destination){continue;}
+            if(source=="f32"&&destination=="f64"){score+=132;}
+            else if(source=="i32"&&destination=="f64"){score+=364;}
+            else{score+=1000000;}
+        }
+        if(score<best){chosen=candidate;best=score;}
+    }
+    if(chosen==nil){
+        str supplied;str signatures;
+        for(ast.Node argument:n.args){supplied+=(supplied==""?"":", ")+c.infer(c,argument);}
+        for(bi.Builtin match_option:c.compiler.builtins){
+            if(match_option.module==module&&match_option.name==n.left.text){
+                signatures+=(signatures==""?"":" ")+match_option.signature;
+            }
+        }
+        if(signatures==""){fail(c,n,"unknown function '"+n.left.text+"'","E0140");}
+        fail(c,n,"no matching builtin overload for "+n.left.text+"("+supplied+"); candidates: "+signatures,"E0120");
+    }
+    return chosen;
+}
+fn visible(ast.Node declaration,ast.Node at)bool {
+    return declaration.line<at.line||declaration.line==at.line&&declaration.column<=at.column;
+}
+fn signature(ast.Node n)str {
+    str result="fn(";
+    for(ast.Node p:n.params){result+=(p.constant?"const ":"")+p.type+";";}
+    result+=")->(";for(str type:n.returns){result+=type+";";}
+    return result+")"+(n.returns_position?(n.result_readonly?"const&":"&"):"");
+}
+fn line(Context c,const str value){assert(!c.terminated,"compiler emitted after terminator");c.code+="    "+value+"\n";}
+fn fresh(Context c)str {str result="%r"+text(c.registers);c.registers+=1;return result;}
+fn label(Context c)str {str result="@b"+text(c.labels);c.labels+=1;return result;}
+fn begin(Context c,const str name){c.code+=name+"\n";c.terminated=false;}
+fn jump(Context c,const str target){if(!c.terminated){line(c,"jmp "+target);c.terminated=true;}}
+fn instruction(Context c,const str type,const str operation)str {
+    str result=fresh(c);line(c,result+" ="+type+" "+operation);return result;
+}
+fn pool(Context c,const str string)Operand {
+    str symbol="$"+c.unit.prefix+"__str_"+text(c.compiler.strings);c.compiler.strings+=1;
+    u8[*] bytes=u8[*](string);str data="data "+symbol+" = { ";
+    for(i32 i=0;i<bytes.len;i+=1){data+=(i==0?"":", ")+"b "+text(i32(bytes[i]));}
+    if(bytes.len==0){data+="b 0";}c.unit.data+=data+" }\n";
+    c.unit.data+="data "+symbol+"__descriptor = { l "+symbol+", l "+text(bytes.len)+" }\n";
+    return new Operand(type:"str",value:symbol+"__descriptor",bytes:bytes.len);
+}
+fn guard(Context c,const str condition,ast.Node n,const str message){
+    str good=label(c);str bad=label(c);line(c,"jnz "+condition+", "+good+", "+bad);c.terminated=true;
+    begin(c,bad);Operand diagnostic=pool(c,c.unit.path+":"+text(n.line)+":"+text(n.column)+": error: "+message+"\n");
+    line(c,"call $y1_g1_put(l "+diagnostic.value+", w 2)");
+    line(c,"call $y1_g1_abort()");line(c,"hlt");c.terminated=true;begin(c,good);
+}
+fn finite(Context c,Operand value,ast.Node n){
+    str integer=value.type=="f32"?"w":"l";str mask=value.type=="f32"?"2139095040":"9218868437227405312";
+    str bits=instruction(c,integer,"cast "+value.value);str exponent=instruction(c,integer,"and "+bits+", "+mask);
+    str valid=instruction(c,"w","cne"+integer+" "+exponent+", "+mask);guard(c,valid,n,"non-finite arithmetic result");
+}
+fn zero(Context c,Operand value)Operand {
+    if(value.type=="f32"||value.type=="f64"){
+        // Adding +0 preserves finite values and canonicalizes negative zero.
+        value.value=instruction(c,raw(value.type),"add "+value.value+", "+(value.type=="f32"?"s_0":"d_0"));
+    }
+    return value;
+}
+fn convert(Context c,Operand value,const str target,bool explicit,ast.Node n)Operand {
+    if(value.type==target){return value;}
+    if(array(target)&&array(value.type)&&element(target)==element(value.type)&&rank(target)==rank(value.type)){
+        if(!view(target)&&shape(target)!="*"){
+            str dimensions=shape(target);i32 comma=index(dimensions,",");
+            str rows=comma<0?dimensions:substr(dimensions,0,comma);str columns=comma<0?"1":substr(dimensions,comma+1);
+            line(c,"call $y1_g1_array_require(l "+value.value+", l "+rows+", l "+columns+")");
+        }
+        value.type=target;return value;
+    }
+    if(!supported(target)||!supported(value.type)){fail(c,n,"unsupported conversion: "+value.type+" to "+target);}
+    if(target=="bool"){
+        if(!explicit){fail(c,n,"implicit conversion to bool is not allowed");}
+        str immediate=value.type=="f32"?"s_0":value.type=="f64"?"d_0":"0";
+        return new Operand(type:"bool",value:instruction(c,"w","cne"+raw(value.type)+" "+value.value+", "+immediate));
+    }
+    if(value.type=="bool"){
+        if(!explicit||target!="i32"){fail(c,n,"unsupported bool conversion");}
+        return new Operand(type:target,value:value.value);
+    }
+    Operand result=new(type:target);
+    if(target=="i32"&&value.type=="i64"){
+        str lower=instruction(c,"w","csgel "+value.value+", -2147483648");str upper=instruction(c,"w","cslel "+value.value+", 2147483647");
+        guard(c,instruction(c,"w","and "+lower+", "+upper),n,"integer conversion outside target range");result.value=instruction(c,"w","copy "+value.value);
+    }
+    else if(target=="i64"&&value.type=="i32"){result.value=instruction(c,"l","extsw "+value.value);}
+    else if(target=="f64"&&value.type=="f32"){result.value=instruction(c,"d","exts "+value.value);}
+    else if(target=="f32"&&value.type=="f64"){
+        if(!explicit){fail(c,n,"implicit float narrowing");}
+        result.value=instruction(c,"s","truncd "+value.value);finite(c,result,n);
+    }
+    else if(value.type=="i32"&&(target=="f64"||target=="f32")){
+        if(target=="f32"&&!explicit){fail(c,n,"implicit i32 to f32 conversion");}
+        result.value=instruction(c,raw(target),"swtof "+value.value);
+        if(target=="f32"){
+            str widened=instruction(c,"d","exts "+result.value);str original=instruction(c,"d","swtof "+value.value);
+            guard(c,instruction(c,"w","ceqd "+widened+", "+original),n,"inexact integer to float conversion");
+        }
+    }
+    else if(target=="i32"&&(value.type=="f32"||value.type=="f64")){
+        if(!explicit){fail(c,n,"implicit float to integer conversion");}
+        str cast_source=value.type=="f32"?instruction(c,"d","exts "+value.value):value.value;
+        str truncated=instruction(c,"d","call $trunc(d "+cast_source+")");
+        str low=instruction(c,"w","cged "+truncated+", d_-2147483648");
+        str high=instruction(c,"w","cled "+truncated+", d_2147483647");
+        guard(c,instruction(c,"w","and "+low+", "+high),n,"integer conversion outside target range");
+        result.value=instruction(c,"w","dtosi "+truncated);
+    }else{fail(c,n,"unsupported conversion: "+value.type+" to "+target);}
+    return zero(c,result);
+}
+fn temporary(Context c,i32 bytes)str {
+    str result=fresh(c);c.prologue+="    "+result+" =l alloc8 "+text(bytes)+"\n";return result;
+}
+fn array_default(Context c,const str type,ast.Node n)Operand {
+    str dimensions=shape(type);i32 comma=index(dimensions,",");i32 first; i32 second=1;
+    if(view(type)){fail(c,n,"array views require an existing array");}
+    if(dimensions!="*"){
+        if(comma<0){first=i32(int(dimensions));}
+        else{first=i32(int(substr(dimensions,0,comma)));second=i32(int(substr(dimensions,comma+1)));}
+        if(first<=0||second<=0){fail(c,n,"invalid fixed array dimensions");}
+    }
+    return new Operand(type:type,value:instruction(c,"l","call $y1_g1_array_new(l "+text(first)+", l "+text(second)+", l "+text(size(element(type)))+")"));
+}
+fn fill_array(Context c,Operand destination,ast.Node n,i32 cursor) i32 {
+    if(n.kind=="array"){
+        for(ast.Node child:n.args){cursor=fill_array(c,destination,child,cursor);}return cursor;
+    }
+    Operand item=convert(c,c.expression(c,n),element(destination.type),false,n);
+    str data=instruction(c,"l","loadl "+destination.value);str address=instruction(c,"l","add "+data+", "+text(cursor*size(item.type)));
+    line(c,"store"+raw(item.type)+" "+item.value+", "+address);return cursor+1;
+}
+fn array_literal(Context c,const str type,ast.Node n)Operand {
+    str dimensions=shape(type);i32 comma=index(dimensions,",");
+    i32 first=n.args.len;i32 second=1;
+    if(view(type)){
+        if(comma>=0&&first>0){second=n.args[0].args.len;if(second==0){fail(c,n,"empty array initializer row");}}
+    }else if(dimensions!="*"){
+        first=i32(int(comma<0?dimensions:substr(dimensions,0,comma)));
+        if(comma>=0){second=i32(int(substr(dimensions,comma+1)));}
+    }
+    if(n.args.len!=first){fail(c,n,"array initializer shape mismatch");}
+    if(comma>=0){for(ast.Node row:n.args){if(row.kind!="array"||row.args.len!=second){fail(c,n,"array initializer row shape mismatch");}}}
+    else{for(ast.Node leaf:n.args){if(leaf.kind=="array"){fail(c,n,"unexpected nested array initializer");}}}
+    Operand result=new(type:type,value:instruction(c,"l","call $y1_g1_array_new(l "+text(first)+", l "+text(second)+", l "+text(size(element(type)))+")"));
+    i32 filled=fill_array(c,result,n,0);
+    if(filled!=first*second){fail(c,n,"array initializer size mismatch");}return result;
+}
+fn array_field(Context c,const str descriptor,i32 offset)str {
+    str address=offset==0?descriptor:instruction(c,"l","add "+descriptor+", "+text(offset));
+    return instruction(c,"l","loadl "+address);
+}
+fn array_generation(Context c,const str descriptor,ast.Node n)str {
+    str owner=array_field(c,descriptor,32);str captured=array_field(c,descriptor,40);str current=array_field(c,owner,40);
+    guard(c,instruction(c,"w","ceql "+captured+", "+current),n,"array view invalidated");return captured;
+}
+fn normalized_index(Context c,Operand index,const str length,ast.Node n)str {
+    str wide=instruction(c,"l","extsw "+index.value);str negative=instruction(c,"w","csltl "+wide+", 0");
+    str adjustment=instruction(c,"l","extuw "+negative);adjustment=instruction(c,"l","mul "+adjustment+", "+length);
+    str normalized=instruction(c,"l","add "+wide+", "+adjustment);
+    // Dimensions are nonnegative and bounded by the array allocation contract;
+    // an unsigned upper comparison also rejects every negative normalized index.
+    guard(c,instruction(c,"w","cultl "+normalized+", "+length),n,"array index out of bounds");return normalized;
+}
+fn indexed(Context c,ast.Node n)Slot {
+    Operand base=c.expression(c,n.left);
+    if(!array(base.type)||n.args.len!=rank(base.type)){fail(c,n,"array index rank mismatch");}
+    Operand first=c.expression(c,n.args[0]);if(first.type!="i32"){fail(c,n,"array index requires i32");}
+    str second="0";
+    if(n.args.len==2){Operand column=c.expression(c,n.args[1]);if(column.type!="i32"){fail(c,n,"array index requires i32");}second=column.value;}
+    str epoch=array_generation(c,base.value,n);
+    str rows=array_field(c,base.value,16);str columns=array_field(c,base.value,24);
+    str row=normalized_index(c,first,rows,n);str normalized_column="0";
+    if(n.args.len==2){normalized_column=normalized_index(c,new Operand(type:"i32",value:second),columns,n);}
+    str offset=instruction(c,"l","mul "+row+", "+columns);offset=instruction(c,"l","add "+offset+", "+normalized_column);
+    offset=instruction(c,"l","mul "+offset+", "+text(size(element(base.type))));str data=array_field(c,base.value,0);
+    str address=instruction(c,"l","add "+data+", "+offset);
+    return new Slot(type:element(base.type),address:address,origin:base.value,generation:epoch,offset:offset,constant:base.readonly,initialized:true,declaration:n);
+}
+fn common(Context c,Operand a,Operand b,ast.Node n)str {
+    if(a.type==b.type){return a.type;}
+    if(!numeric(a.type)||!numeric(b.type)){fail(c,n,"no common numeric type");}
+    return "f64";
+}
+fn checked_integer(Context c,const str value,ast.Node n)Operand {
+    str low=instruction(c,"w","csgel "+value+", -2147483648");str high=instruction(c,"w","cslel "+value+", 2147483647");
+    guard(c,instruction(c,"w","and "+low+", "+high),n,"integer overflow");
+    return new Operand(type:"i32",value:instruction(c,"w","copy "+value));
+}
+fn binary(Context c,const str op,Operand left,Operand right,ast.Node n)Operand {
+    if(op=="+"&&left.type=="str"&&right.type=="str"){
+        return new Operand(type:"str",value:instruction(c,"l","call $y1_g1_concat(l "+left.value+", l "+right.value+")"));
+    }
+    if(left.type=="i64"||right.type=="i64"||array(left.type)||array(right.type)||left.type=="str"||right.type=="str"){fail(c,n,"unsupported binary operand type");}
+    str type=common(c,left,right,n);left=convert(c,left,type,false,n);right=convert(c,right,type,false,n);
+    bool comparison=op=="=="||op=="!="||op=="<"||op=="<="||op==">"||op==">=";
+    if(comparison){
+        if(type=="bool"&&op!="=="&&op!="!="){fail(c,n,"ordered bool comparison");}
+        str comparison_code=op=="=="?"ceq":op=="!="?"cne":op=="<"?"clt":op=="<="?"cle":op==">"?"cgt":"cge";
+        if(type=="i32"&&op!="=="&&op!="!="){comparison_code="cs"+substr(comparison_code,1);}
+        return new Operand(type:"bool",value:instruction(c,"w",comparison_code+raw(type)+" "+left.value+", "+right.value));
+    }
+    if(!numeric(type)){fail(c,n,"arithmetic requires numeric operands");}
+    if(type=="f32"||type=="f64"){
+        if(op!="+"&&op!="-"&&op!="*"&&op!="/"){fail(c,n,"invalid float operation");}
+        if(op=="/"){guard(c,instruction(c,"w","cne"+raw(type)+" "+right.value+", "+(type=="f32"?"s_0":"d_0")),n,"division by zero");}
+        str float_code=op=="+"?"add":op=="-"?"sub":op=="*"?"mul":"div";
+        Operand result=new(type:type,value:instruction(c,raw(type),float_code+" "+left.value+", "+right.value));finite(c,result,n);return zero(c,result);
+    }
+    if(op=="&"||op=="|"||op=="^"){
+        return new Operand(type:type,value:instruction(c,"w",(op=="&"?"and":op=="|"?"or":"xor")+" "+left.value+", "+right.value));
+    }
+    str a=instruction(c,"l","extsw "+left.value);str b=instruction(c,"l","extsw "+right.value);
+    if(op=="<<"||op==">>"){
+        str low=instruction(c,"w","csgel "+b+", 0");str high=instruction(c,"w","csltl "+b+", 32");
+        guard(c,instruction(c,"w","and "+low+", "+high),n,"invalid shift count");
+        if(op=="<<"){guard(c,instruction(c,"w","csgel "+a+", 0"),n,"left shift requires nonnegative value");}
+        return checked_integer(c,instruction(c,"l",(op=="<<"?"shl":"sar")+" "+a+", "+b),n);
+    }
+    if(op=="/"||op=="%"){guard(c,instruction(c,"w","cnel "+b+", 0"),n,"division by zero");}
+    if(op!="+"&&op!="-"&&op!="*"&&op!="/"&&op!="%"){fail(c,n,"unsupported integer operation: "+op);}
+    str integer_code=op=="+"?"add":op=="-"?"sub":op=="*"?"mul":op=="/"?"div":"rem";
+    return checked_integer(c,instruction(c,"l",integer_code+" "+a+", "+b),n);
+}
+fn find_unit(Context c,ast.Node name)m.Unit {
+    if(name.kind=="name"){return c.unit;}
+    if(name.kind!="member"||name.left.kind!="name"){fail(c,name,"unsupported qualified name");}
+    for(i32 i=0;i<c.unit.imports.len;i+=1){if(c.unit.imports[i]==name.left.text){
+        for(ast.Node declaration:c.unit.tree.nodes){if(declaration.kind=="import"&&declaration.text==name.left.text){
+            if(!visible(declaration,c.function==nil?name:c.function.node)){fail(c,name,"import used before declaration");}
+        }}
+        if(substr(name.text,0,1)=="_"){fail(c,name,"private module symbol");}
+        return c.compiler.graph.units[c.unit.dependencies[i]];
+    }}
+    fail(c,name,"unknown module: "+name.left.text);return nil;
+}
+fn slot(Context c,ast.Node name)Slot {
+    if(name.kind=="index"){return indexed(c,name);}
+    if(name.kind=="call"){
+        Operand location=c.call_expression(c,name,true);
+        return new Slot(type:location.type,address:location.value,constant:location.readonly,initialized:true,declaration:name);
+    }
+    if(name.kind=="name"){
+        for(Slot local:c.locals){if(local.name==name.text){
+            if(!local.initialized){fail(c,name,"uninitialized or forward local: "+name.text);}return local;
+        }}
+    }
+    m.Unit unit=find_unit(c,name);
+    for(Slot global:c.compiler.globals){if(global.unit==unit.path&&global.name==name.text){
+        if(unit.path==c.unit.path&&!visible(global.declaration,c.function==nil?name:c.function.node)){fail(c,name,"global used before declaration: "+name.text);}
+        return global;
+    }}
+    fail(c,name,"unknown variable: "+name.text);return nil;
+}
+fn read(Context c,Slot location,ast.Node n)Operand {
+    if(location.unit!=""){
+        str valid=instruction(c,"w","loadw "+location.ready);guard(c,valid,n,"module variable is not initialized");
+    }
+    return new Operand(type:location.type,value:instruction(c,raw(location.type),"load"+raw(location.type)+" "+location.address),readonly:location.constant);
+}
+fn store(Context c,Slot location,Operand value,ast.Node n){
+    value=convert(c,value,location.type,false,n);
+    str address=location.address;
+    if(location.origin!=""){
+        str current=array_generation(c,location.origin,n);
+        guard(c,instruction(c,"w","ceql "+current+", "+location.generation),n,"array position invalidated");
+        // Growth can move the buffer while the saved logical element stays alive.
+        address=instruction(c,"l","add "+array_field(c,location.origin,0)+", "+location.offset);
+    }
+    if(array(location.type)){
+        if(location.initialized){
+            str destination=instruction(c,"l","loadl "+location.address);
+            str mode=view(location.type)?"2":shape(location.type)=="*"?"0":"1";
+            line(c,"call $y1_g1_array_assign(l "+destination+", l "+value.value+", l "+text(size(element(value.type)))+", w "+mode+")");
+        }else{
+            str copy=instruction(c,"l","call $y1_g1_array_clone(l "+value.value+", l "+text(size(element(value.type)))+")");line(c,"storel "+copy+", "+location.address);
+        }
+    }else{line(c,"store"+raw(location.type)+" "+value.value+", "+address);}
+    if(location.unit!=""){line(c,"storew 1, "+location.ready);}location.initialized=true;
+}
+fn literal(Context c,ast.Node n)Operand {
+    if(n.token_kind==tok.STRING){return pool(c,n.text);}
+    if(n.text=="true"||n.text=="false"){return new Operand(type:"bool",value:n.text=="true"?"1":"0");}
+    if(n.token_kind!=tok.NUMBER){fail(c,n,"unsupported literal");}
+    frontend.Value value=literals.literal_number(n.text);
+    if(!supported(value.type)){fail(c,n,"unsupported scalar type: "+value.type);}
+    str immediate=value.type=="i32"||value.type=="i64"?frontend.integer_text(value.integer):
+        (value.type=="f32"?"s_":"d_")+sprintf("%.17g",value.real);
+    return new Operand(type:value.type,value:immediate);
+}
+fn target(Context c,ast.Node name,ast.Node checked=nil)Function {
+    if(module_builtin(c,name)!=""){return nil;}
+    if(name.kind=="name"){for(Slot local:c.locals){if(local.name==name.text){fail(c,name,"function values are not supported yet");}}}
+    m.Unit unit=find_unit(c,name);
+    Function result;
+    for(Function function:c.compiler.functions){if(function.unit.path==unit.path&&function.node.text==name.text){
+        if(checked!=nil&&checked!=function.node){continue;}
+        bool is_current=c.function!=nil&&c.function.symbol==function.symbol;
+        if(unit.path==c.unit.path&&!is_current&&!visible(function.node,c.function==nil?name:c.function.node)){fail(c,name,"function used before definition");}
+        if(result!=nil){fail(c,name,"overloaded call requires statically resolved arguments");}
+        result=function;
+    }}
+    return result;
+}
+fn stable_expression(Context c,ast.Node n)bool {
+    if(n==nil){return true;}
+    if(n.kind=="call"){
+        if(n.left.kind=="member"&&n.left.text=="append"){return false;}
+        if(!(n.left.kind=="name"&&supported(n.left.text))){
+            if(target(c,n.left,n.call_target)!=nil){return false;}
+            bi.Builtin spec=builtin(c,n);if((spec.effects&4)!=0){return false;}
+        }
+    }
+    if(!stable_expression(c,n.left)||!stable_expression(c,n.right)||!stable_expression(c,n.condition)){return false;}
+    for(ast.Node argument:n.args){if(!stable_expression(c,argument)){return false;}}
+    return true;
+}
+fn infer(Context c,ast.Node n)str {
+    if(n.kind=="literal"){
+        if(n.token_kind==tok.STRING){return "str";}
+        if(n.text=="true"||n.text=="false"){return "bool";}
+        if(n.token_kind!=tok.NUMBER){fail(c,n,"unsupported literal");}
+        return literals.literal_number(n.text).type;
+    }
+    if(n.kind=="index"){return element(c.infer(c,n.left));}
+    if(n.kind=="member"&&n.text=="len"){return "i32";}
+    if(n.kind=="name"||n.kind=="member"){return slot(c,n).type;}
+    if(n.kind=="unary"){return n.text=="!"?"bool":c.infer(c,n.left);}
+    if(n.kind=="binary"){
+        str a=c.infer(c,n.left);str b=c.infer(c,n.right);
+        if(n.text=="=="||n.text=="!="||n.text=="<"||n.text=="<="||n.text==">"||n.text==">="||n.text=="&&"||n.text=="||"){return "bool";}
+        return common(c,new Operand(type:a),new Operand(type:b),n);
+    }
+    if(n.kind=="conditional"){return common(c,new Operand(type:c.infer(c,n.left)),new Operand(type:c.infer(c,n.right)),n);}
+    if(n.kind=="call"){
+        if(n.left.kind=="name"&&supported(n.left.text)){return n.left.text;}
+        Function function=target(c,n.left,n.call_target);
+        if(function!=nil){return function.node.returns.len==0?"":function.node.returns.len>1?"@results":function.node.returns[0];}
+        if(n.left.kind=="name"||module_builtin(c,n.left)!=""){
+            bi.Builtin contract=builtin(c,n);
+            if(contract.results.len>1){fail(c,n,"multiple builtin results are not supported yet: "+contract.id);}
+            return contract.results.len==0?"":contract.results[0];
+        }
+        fail(c,n,"unknown function: "+n.left.text);
+    }
+    fail(c,n,"unsupported expression: "+n.kind);return "";
+}
+fn call(Context c,ast.Node n,bool as_position=false)Operand {
+    str name=n.left.text;
+    if(as_position){
+        Function place_function=target(c,n.left,n.call_target);
+        if(place_function==nil||!place_function.node.returns_position){fail(c,n,"assignment requires a position-returning function");}
+    }
+    if(n.left.kind=="member"&&name=="append"){
+        Operand receiver=c.expression(c,n.left.left);
+        if(!array(receiver.type)||shape(receiver.type)!="*"||receiver.readonly||n.args.len!=1){fail(c,n,"append requires a writable dynamic array and one value");}
+        Operand appended=convert(c,c.expression(c,n.args[0]),element(receiver.type),false,n);
+        str cell=instruction(c,"l","call $y1_g1_array_push(l "+receiver.value+", l "+text(size(appended.type))+")");
+        line(c,"store"+raw(appended.type)+" "+appended.value+", "+cell);return new Operand();
+    }
+    if(n.left.kind=="name"&&supported(name)){
+        if(n.args.len!=1){fail(c,n,"cast requires one argument");}
+        return convert(c,c.expression(c,n.args[0]),name,true,n);
+    }
+    Function function=target(c,n.left,n.call_target);
+    if(function!=nil){
+        if(n.args.len!=function.node.params.len){fail(c,n,"function argument count mismatch");}
+        str arguments;str result_buffer;
+        if(function.node.returns.len>1){result_buffer=temporary(c,function.node.returns.len*8);arguments="l "+result_buffer;}
+        for(i32 i=0;i<n.args.len;i+=1){
+            ast.Node parameter=function.node.params[i];
+            Operand actual=n.args[i].kind=="array"&&array(parameter.type)?array_literal(c,parameter.type,n.args[i]):c.expression(c,n.args[i]);
+            if(array(parameter.type)&&semantics.argument_rank(actual.type,parameter.type,actual.readonly,!parameter.constant)>=1000000){
+                fail(c,n.args[i],"array argument is incompatible with parameter shape or readonly constraint");
+            }
+            Operand argument=convert(c,actual,parameter.type,false,n.args[i]);
+            arguments+=(arguments==""?"":", ")+raw(argument.type)+" "+argument.value;
+        }
+        str operation="call $"+function.symbol+"("+arguments+")";
+        if(function.node.returns_position){
+            str address=instruction(c,"l",operation);
+            str position_type=function.node.returns[0];
+            str payload=as_position?address:instruction(c,raw(position_type),"load"+raw(position_type)+" "+address);
+            return new Operand(type:position_type,value:payload,readonly:function.node.result_readonly);
+        }
+        if(function.node.returns.len==0){line(c,operation);return new Operand();}
+        if(function.node.returns.len>1){
+            line(c,operation);Operand aggregate=new(type:"@results");
+            for(i32 result_index=0;result_index<function.node.returns.len;result_index+=1){
+                str item_type=function.node.returns[result_index];str result_address=instruction(c,"l","add "+result_buffer+", "+text(result_index*8));
+                aggregate.items.append(new Operand(type:item_type,value:instruction(c,raw(item_type),"load"+raw(item_type)+" "+result_address)));
+            }return aggregate;
+        }
+        str type=function.node.returns[0];return new Operand(type:type,value:instruction(c,raw(type),operation));
+    }
+    if(n.left.kind!="name"&&module_builtin(c,n.left)==""){fail(c,n,"unknown module function: "+name);}
+    bi.Builtin contract=builtin(c,n);str adapter=contract.adapter;
+    if(adapter=="OUTPUT"||adapter=="OUTPUT_I"){
+        Operand value=c.expression(c,n.args[0]);
+        str output_context=instruction(c,"l","loadl $y1_g1_context");
+        str output_arguments="l "+output_context+", ";
+        if(adapter=="OUTPUT"){
+            output_arguments+=":y1_string "+value.value;
+        }else{output_arguments+="w "+value.value;}
+        str output_status=instruction(c,"w","call $"+contract.symbol+"("+output_arguments+")");
+        line(c,"call $y1_g1_check(w "+output_status+")");return new Operand();
+    }
+    if(adapter=="ARGS"){
+        return new Operand(type:"str[*]",value:instruction(c,"l","call $y1_g1_process_args()"));
+    }
+    if(adapter=="PINT"){
+        Operand input=c.expression(c,n.args[0]);str parse_context=instruction(c,"l","loadl $y1_g1_context");
+        str parse_status=instruction(c,"w","call $"+contract.symbol+"(l "+parse_context+", :y1_string "+input.value+", l %runtime_result)");
+        line(c,"call $y1_g1_check(w "+parse_status+")");return new Operand(type:"i64",value:instruction(c,"l","loadl %runtime_result"));
+    }
+    if(adapter=="FMT_F"){
+        Operand format=c.expression(c,n.args[0]);Operand formatted=convert(c,c.expression(c,n.args[1]),"f64",false,n);
+        str format_context=instruction(c,"l","loadl $y1_g1_context");str descriptor=instruction(c,"l","call $y1_g1_alloc(l 16)");
+        str format_status=instruction(c,"w","call $"+contract.symbol+"(l "+format_context+", :y1_string "+format.value+", d "+formatted.value+", l "+descriptor+")");
+        line(c,"call $y1_g1_check(w "+format_status+")");return new Operand(type:"str",value:descriptor);
+    }
+    if(adapter=="ASSERT0"||adapter=="ASSERT1"){
+        Operand test=c.expression(c,n.args[0]);if(test.type!="bool"){fail(c,n,"assert requires bool");}
+        str message="assertion failed";
+        if(n.args.len==2){
+            if(n.args[1].kind!="literal"||n.args[1].token_kind!=tok.STRING){fail(c,n,"assert message must currently be a string literal");}
+            message=n.args[1].text;
+        }
+        guard(c,test.value,n,message);return new Operand();
+    }
+    bool math=adapter=="MATH1"||adapter=="MATH2"||adapter=="FABS"||adapter=="IABS";
+    if(!math){fail(c,n,"unsupported builtin ABI adapter: "+contract.id+" / "+adapter);}
+    Operand first=c.expression(c,n.args[0]);
+    if(adapter=="IABS"){
+        if(first.type!="i32"){fail(c,n,"unsupported integer abs width: "+first.type);}
+        guard(c,instruction(c,"w","cnew "+first.value+", -2147483648"),n,"integer overflow");
+        str sign=instruction(c,"w","sar "+first.value+", 31");str flipped=instruction(c,"w","xor "+first.value+", "+sign);
+        return new Operand(type:"i32",value:instruction(c,"w","sub "+flipped+", "+sign));
+    }
+    str result_type=contract.results[0];
+    first=convert(c,first,"f64",false,n);str math_context=instruction(c,"l","loadl $y1_g1_context");
+    str math_arguments="l "+math_context+", d "+first.value;
+    if(adapter=="MATH2"){
+        Operand second=convert(c,c.expression(c,n.args[1]),"f64",false,n);math_arguments+=", d "+second.value;
+    }
+    str math_status=instruction(c,"w","call $"+contract.symbol+"("+math_arguments+", l %runtime_result)");
+    line(c,"call $y1_g1_check(w "+math_status+")");
+    Operand result=new(type:"f64",value:instruction(c,"d","loadd %runtime_result"));
+    return convert(c,result,result_type,true,n);
+}
+fn condition(Context c,ast.Node n)Operand {
+    Operand result=c.expression(c,n);if(result.type!="bool"){fail(c,n,"condition requires bool");}return result;
+}
+fn expression(Context c,ast.Node n)Operand {
+    if(n.kind=="literal"){
+        return literal(c,n);
+    }
+    if(n.kind=="member"&&n.text=="len"){
+        Operand container=c.expression(c,n.left);
+        if(!array(container.type)||rank(container.type)!=1){fail(c,n,"len currently requires a one-dimensional array");}
+        array_generation(c,container.value,n);str length_address=instruction(c,"l","add "+container.value+", 16");
+        return new Operand(type:"i32",value:instruction(c,"w","loadw "+length_address));
+    }
+    if(n.kind=="name"||n.kind=="member"||n.kind=="index"){return read(c,slot(c,n),n);}
+    if(n.kind=="call"){return call(c,n);}
+    if(n.kind=="unary"){
+        Operand value=c.expression(c,n.left);
+        if(n.text=="!"&&value.type=="bool"){return new Operand(type:"bool",value:instruction(c,"w","ceqw "+value.value+", 0"));}
+        if(n.text=="+"&&numeric(value.type)){return value;}
+        if(n.text=="~"&&value.type=="i32"){return new Operand(type:"i32",value:instruction(c,"w","xor "+value.value+", -1"));}
+        if(n.text=="-"&&numeric(value.type)){
+            return binary(c,"-",new Operand(type:value.type,value:value.type=="f32"?"s_0":value.type=="f64"?"d_0":"0"),value,n);
+        }
+        fail(c,n,"unsupported unary operation");
+    }
+    if(n.kind=="binary"){
+        Operand left=c.expression(c,n.left);
+        if(n.text=="&&"||n.text=="||"){
+            if(left.type!="bool"||c.infer(c,n.right)!="bool"){fail(c,n,"logical operands require bool");}
+            str yes=label(c);str no=label(c);str end=label(c);
+            line(c,"jnz "+left.value+", "+(n.text=="&&"?yes:no)+", "+(n.text=="&&"?no:yes));c.terminated=true;
+            begin(c,yes);Operand logical_right=condition(c,n.right);str right_block=label(c);jump(c,right_block);begin(c,right_block);jump(c,end);
+            begin(c,no);jump(c,end);begin(c,end);
+            return new Operand(type:"bool",value:instruction(c,"w","phi "+right_block+" "+logical_right.value+", "+no+" "+(n.text=="&&"?"0":"1")));
+        }
+        Operand right=c.expression(c,n.right);return binary(c,n.text,left,right,n);
+    }
+    if(n.kind=="conditional"){
+        str type=common(c,new Operand(type:c.infer(c,n.left)),new Operand(type:c.infer(c,n.right)),n);
+        if(!supported(type)){fail(c,n,"unsupported conditional result");}
+        Operand test=condition(c,n.condition);str choice_yes=label(c);str choice_no=label(c);str choice_end=label(c);
+        line(c,"jnz "+test.value+", "+choice_yes+", "+choice_no);c.terminated=true;
+        begin(c,choice_yes);Operand a=convert(c,c.expression(c,n.left),type,false,n);str a_block=label(c);jump(c,a_block);begin(c,a_block);jump(c,choice_end);
+        begin(c,choice_no);Operand b=convert(c,c.expression(c,n.right),type,false,n);str b_block=label(c);jump(c,b_block);begin(c,b_block);jump(c,choice_end);
+        begin(c,choice_end);return new Operand(type:type,value:instruction(c,raw(type),"phi "+a_block+" "+a.value+", "+b_block+" "+b.value));
+    }
+    fail(c,n,"unsupported expression: "+n.kind);return nil;
+}
+fn snapshot(Context c)bool[*] {bool[*] result;for(Slot local:c.locals){result.append(local.initialized);}return result;}
+fn restore(Context c,const bool[] flags){for(i32 i=0;i<c.locals.len;i+=1){c.locals[i].initialized=flags[i];}}
+fn statement(Context c,ast.Node n){
+    if(n==nil||c.terminated){return;}
+    if(n.kind=="empty"||n.kind=="function"){return;}
+    if(n.kind=="block"){for(ast.Node child:n.nodes){c.statement(c,child);}return;}
+    if(n.kind=="import"){
+        if(c.function!=nil){fail(c,n,"function-local imports are not supported yet");}
+        if(n.module_id<0){return;}
+        line(c,"call $"+c.compiler.graph.units[n.module_id].prefix+"__module_main()");return;
+    }
+    if(n.kind=="variable"){
+        Slot location;
+        if(c.function==nil){for(Slot global:c.compiler.globals){if(global.unit==c.unit.path&&global.name==n.text){location=global;}}}
+        else {for(Slot local:c.locals){if(local.name==n.text){location=local;}}}
+        if(location==nil){fail(c,n,"missing declaration slot");}
+        Operand initial;
+        if(array(n.type)&&n.right!=nil&&n.right.kind=="array"){initial=array_literal(c,n.type,n.right);}
+        else if(n.right!=nil){initial=c.expression(c,n.right);}
+        else if(array(n.type)){initial=array_default(c,n.type,n);}
+        else if(n.type=="str"){initial=pool(c,"");}
+        else{initial=new Operand(type:n.type,value:n.type=="f32"?"s_0":n.type=="f64"?"d_0":"0");}
+        if(c.function!=nil){location.initialized=false;}
+        store(c,location,initial,n);return;
+    }
+    if(n.kind=="expression"){
+        for(ast.Node item:n.args){c.expression(c,item);}return;
+    }
+    if(n.kind=="assignment"){
+        if(n.text!="="&&n.args.len!=1){fail(c,n,"compound assignment requires one target");}
+        Slot[*] locations;
+        for(ast.Node destination:n.args){
+            Slot target_location;
+            if(destination.kind!="name"||destination.text!="_"){
+                target_location=slot(c,destination);
+                if(target_location.constant){fail(c,destination,"write through const binding");}
+                for(Slot previous:locations){if(previous!=nil){
+                    if(previous.address==target_location.address){fail(c,n,"duplicate assignment target");}
+                    guard(c,instruction(c,"w","cnel "+previous.address+", "+target_location.address),n,"duplicate assignment target");
+                }}
+                if(target_location.unit!=""){guard(c,instruction(c,"w","loadw "+target_location.ready),destination,"module variable is not initialized");}
+            }
+            locations.append(target_location);
+        }
+        Operand old;
+        if(n.text!="="){if(locations[0]==nil){fail(c,n,"discarded compound assignment target");}old=read(c,locations[0],n);}
+        Operand[*] results;
+        for(i32 i=0;i<n.nodes.len;i+=1){
+            Operand value=c.expression(c,n.nodes[i]);
+            if(n.text!="="){value=binary(c,substr(n.text,0,length(n.text)-1),old,value,n);}
+            if(value.type=="@results"){for(Operand part:value.items){results.append(part);}}
+            else{
+                if(array(value.type)){value.value=instruction(c,"l","call $y1_g1_array_clone(l "+value.value+", l "+text(size(element(value.type)))+")");}
+                results.append(value);
+            }
+        }
+        if(results.len!=locations.len){fail(c,n,"assignment result count mismatch");}
+        for(i32 conversion=0;conversion<results.len;conversion+=1){
+            if(locations[conversion]!=nil){results[conversion]=convert(c,results[conversion],locations[conversion].type,false,n);}
+        }
+        bool unchanged=true;for(ast.Node right:n.nodes){if(!stable_expression(c,right)){unchanged=false;}}
+        // An earlier whole-array write can invalidate a later saved element
+        // position, even when every right-hand expression has no side effects.
+        for(Slot destination_slot:locations){if(destination_slot!=nil&&array(destination_slot.type)){unchanged=false;}}
+        for(i32 j=0;j<locations.len;j+=1){if(locations[j]!=nil){
+            if(unchanged){locations[j].origin="";}
+            store(c,locations[j],results[j],n);
+        }}return;
+    }
+    if(n.kind=="return"){
+        if(c.function==nil){fail(c,n,"return outside function");}
+        if(n.args.len!=c.function.node.returns.len){fail(c,n,"return arity mismatch");}
+        if(c.function.node.returns_position){
+            ast.Node source=n.args[0];
+            if(source.kind!="name"&&source.kind!="member"&&source.kind!="call"){fail(c,source,"QBE position result requires a global scalar or another position result");}
+            Slot position=slot(c,source);
+            if(source.kind!="call"&&position.unit==""){fail(c,source,"QBE position result cannot return local storage");}
+            if(position.type!=c.function.node.returns[0]||position.constant&&!c.function.node.result_readonly){
+                fail(c,source,"position result does not match the declared type or readonly constraint");
+            }
+            if(position.unit!=""){guard(c,instruction(c,"w","loadw "+position.ready),source,"module variable is not initialized");}
+            line(c,"ret "+position.address);c.terminated=true;return;
+        }
+        str result;Operand[*] returns;
+        for(i32 return_index=0;return_index<n.args.len;return_index+=1){
+            Operand return_value=convert(c,c.expression(c,n.args[return_index]),c.function.node.returns[return_index],false,n);
+            if(array(return_value.type)){return_value.value=instruction(c,"l","call $y1_g1_array_clone(l "+return_value.value+", l "+text(size(element(return_value.type)))+")");}
+            returns.append(return_value);
+        }
+        if(returns.len==1){result=" "+returns[0].value;}
+        if(returns.len>1){for(i32 output_index=0;output_index<returns.len;output_index+=1){
+            str output_address=instruction(c,"l","add %results, "+text(output_index*8));
+            line(c,"store"+raw(returns[output_index].type)+" "+returns[output_index].value+", "+output_address);
+        }}
+        line(c,"ret"+result);c.terminated=true;return;
+    }
+    if(n.kind=="if"){
+        Operand test=condition(c,n.condition);bool[*] incoming=snapshot(c);
+        str yes=label(c);str no=label(c);str end=label(c);
+        line(c,"jnz "+test.value+", "+yes+", "+no);c.terminated=true;
+        begin(c,yes);c.statement(c,n.body);bool yes_end=c.terminated;bool[*] yes_flags=snapshot(c);jump(c,end);
+        restore(c,incoming);begin(c,no);c.statement(c,n.other);bool no_end=c.terminated;bool[*] no_flags=snapshot(c);jump(c,end);
+        if(yes_end&&no_end){c.terminated=true;return;}
+        begin(c,end);
+        for(i32 flag=0;flag<c.locals.len;flag+=1){c.locals[flag].initialized=yes_end?no_flags[flag]:no_end?yes_flags[flag]:yes_flags[flag]&&no_flags[flag];}return;
+    }
+    if(n.kind=="for"||n.kind=="while"){
+        c.statement(c,n.left);bool[*] before=snapshot(c);
+        str start=label(c);str body=label(c);str step=label(c);str exit_label=label(c);jump(c,start);begin(c,start);
+        Operand loop_test=n.condition==nil?new Operand(type:"bool",value:"1"):condition(c,n.condition);
+        line(c,"jnz "+loop_test.value+", "+body+", "+exit_label);c.terminated=true;
+        c.breaks.append(exit_label);c.continues.append(step);c.break_used.append(false);
+        begin(c,body);c.statement(c,n.body);jump(c,step);
+        // The step may also be reached by continue, so use entry facts.
+        restore(c,before);begin(c,step);c.statement(c,n.step);jump(c,start);
+        bool can_break=c.break_used[-1];c.break_used.pop();c.breaks.pop();c.continues.pop();restore(c,before);begin(c,exit_label);
+        if(!can_break&&(n.condition==nil||n.condition.kind=="literal"&&n.condition.text=="true")){line(c,"hlt");c.terminated=true;}
+        return;
+    }
+    if(n.kind=="break"||n.kind=="continue"){
+        if(c.breaks.len==0){fail(c,n,"loop control outside loop");}
+        if(n.kind=="break"){c.break_used[-1]=true;}
+        jump(c,n.kind=="break"?c.breaks[-1]:c.continues[-1]);return;
+    }
+    fail(c,n,"QBE cannot generate code for '"+n.kind+"'","E1910");
+}
+fn collect(Context c,ast.Node n){
+    if(n==nil){return;}
+    if(n.kind=="function"){if(c.function!=nil){fail(c,n,"nested function");}return;}
+    if(n.kind=="variable"){
+        if(!supported(n.type)){fail(c,n,"QBE cannot represent variable '"+n.text+"' of type "+n.type,"E1910");}
+        if(view(n.type)){fail(c,n,"array views are currently supported as parameters only");}
+        if(c.function==nil){
+            for(Slot previous:c.compiler.globals){if(previous.unit==c.unit.path&&previous.name==n.text){fail(c,n,"duplicate global: "+n.text);}}
+            for(Function function:c.compiler.functions){if(function.unit.path==c.unit.path&&function.node.text==n.text){fail(c,n,"duplicate symbol: "+n.text);}}
+            str symbol="$"+c.unit.prefix+"__v_"+m.escape(n.text);
+            c.compiler.globals.append(new Slot(name:n.text,type:n.type,address:symbol,ready:symbol+"__ready",unit:c.unit.path,constant:n.constant,declaration:n));
+        }else{
+            for(Slot local:c.locals){if(local.name==n.text){fail(c,n,"duplicate local: "+n.text);}}
+            c.locals.append(new Slot(name:n.text,type:n.type,address:"%slot"+text(c.locals.len),constant:n.constant,declaration:n));
+        }
+        if(n.constant&&n.right==nil){fail(c,n,"const requires initializer");}return;
+    }
+    if(n.kind=="class"||n.kind=="struct"||n.kind=="alias"||n.kind=="each"){fail(c,n,"unsupported construct: "+n.kind);}
+    if(n.kind=="import"&&c.function!=nil){fail(c,n,"function-local import");}
+    for(ast.Node child:n.nodes){collect(c,child);}
+    collect(c,n.left);collect(c,n.body);collect(c,n.other);collect(c,n.step);
+}
+fn context(Compiler compiler,m.Unit unit,Function function)Context {
+    return new Context(compiler:compiler,unit:unit,function:function,expression:expression,call_expression:call,infer:infer,statement:statement);
+}
+fn compile_function(Compiler compiler,Function function)str {
+    Context c=context(compiler,function.unit,function);ast.Node n=function.node;str parameters=n.returns.len>1?"l %results":"";
+    for(i32 i=0;i<n.params.len;i+=1){
+        ast.Node parameter=n.params[i];parameters+=(parameters==""?"":", ")+raw(parameter.type)+" %arg"+text(i);
+        if(parameter.text!="_"){
+            for(Slot prior:c.locals){if(prior.name==parameter.text){fail(c,parameter,"duplicate parameter");}}
+            c.locals.append(new Slot(name:parameter.text,type:parameter.type,address:"%slot"+text(c.locals.len),constant:parameter.constant,initialized:true,declaration:parameter));
+        }
+    }
+    collect(c,n.body);
+    str return_type=n.returns_position?"l ":n.returns.len==1?raw(n.returns[0])+" ":"";
+    str header=(substr(n.text,0,1)=="_"?"":"export ")+"function "+return_type+"$"+function.symbol+"("+parameters+") {\n@entry\n    %runtime_result =l alloc8 16\n";
+    for(Slot location:c.locals){header+="    "+location.address+" =l alloc8 8\n";}
+    for(i32 argument=0;argument<n.params.len;argument+=1){
+        if(n.params[argument].text!="_"){for(Slot parameter_slot:c.locals){if(parameter_slot.name==n.params[argument].text){
+            header+="    store"+raw(parameter_slot.type)+" %arg"+text(argument)+", "+parameter_slot.address+"\n";
+        }}}
+    }
+    c.statement(c,n.body);
+    if(!c.terminated){if(n.returns.len!=0){fail(c,n,"function may fall through without a result");}line(c,"ret");}
+    return header+c.prologue+c.code+"}\n";
+}
+fn compile_module(Compiler compiler,m.Unit unit)str {
+    Context c=context(compiler,unit,nil);
+    str state="$"+unit.prefix+"__state";unit.data+="data "+state+" = { w 0 }\n";
+    for(Slot global:compiler.globals){if(global.unit==unit.path){
+        str linkage=substr(global.name,0,1)=="_"?"":"export ";
+        unit.data+=linkage+"data "+global.address+" = align 8 { "+raw(global.type)+" "+(global.type=="f32"?"s_0":global.type=="f64"?"d_0":"0")+" }\n";
+        unit.data+=linkage+"data "+global.ready+" = { w 0 }\n";
+    }}
+    str current=instruction(c,"w","loadw "+state);str done=instruction(c,"w","ceqw "+current+", 2");
+    str finish=label(c);str initialize=label(c);line(c,"jnz "+done+", "+finish+", "+initialize);c.terminated=true;
+    begin(c,initialize);guard(c,instruction(c,"w","ceqw "+current+", 0"),unit.tree,"recursive module initialization");line(c,"storew 1, "+state);
+    c.statement(c,unit.tree);line(c,"storew 2, "+state);jump(c,finish);begin(c,finish);line(c,"ret");
+    str code="export function $"+unit.prefix+"__module_main() {\n@entry\n    %runtime_result =l alloc8 16\n"+c.prologue+c.code+"}\n";
+    for(Function function:compiler.functions){if(function.unit.path==unit.path){code+=compile_function(compiler,function);}}
+    return "# Y1 raw scalar module: "+unit.logical+"\ntype :y1_string = { l, l }\n"+unit.data+code;
+}
+fn prepare(m.Graph graph,m.Unit unit){
+    if(unit.semantic_scope!=nil){return;}
+    semantics.Scope scope=new();
+    for(i32 i=0;i<unit.dependencies.len;i+=1){
+        if(unit.dependencies[i]>=0){
+            m.Unit dependency=graph.units[unit.dependencies[i]];
+            prepare(graph,dependency);
+            scope.import_scope(unit.imports[i],dependency.semantic_scope);
+        }
+    }
+    semantics.check(unit.tree,scope,substr(unit.path,-3)!=".y0",unit.path);
+    unit.semantic_scope=scope;
+}
+fn duplicate_signature(ast.Node first,ast.Node second)bool {
+    if(first.params.len!=second.params.len||first.returns.len!=second.returns.len){return false;}
+    for(i32 i=0;i<first.params.len;i+=1){if(first.params[i].type!=second.params[i].type){return false;}}
+    for(i32 j=0;j<first.returns.len;j+=1){if(first.returns[j]!=second.returns[j]){return false;}}
+    return true;
+}
+fn compile(m.Graph graph)Compiler {
+    Compiler compiler=new(graph:graph,builtins:bi.catalog());
+    for(m.Unit source:graph.units){prepare(graph,source);}
+    for(m.Unit unit:graph.units){
+        Context c=context(compiler,unit,nil);
+        for(ast.Node n:unit.tree.nodes){if(n.kind=="function"){
+            if(n.returns_position&&(n.returns.len!=1||array(n.returns[0]))){fail(c,n,"QBE position result requires one scalar");}
+            for(str type:n.returns){if(!supported(type)||view(type)){fail(c,n,"unsupported result type: "+type);}}
+            for(ast.Node parameter:n.params){if(!supported(parameter.type)||parameter.right!=nil){fail(c,parameter,"unsupported parameter type or default argument");}}
+            for(Function previous:compiler.functions){
+                if(previous.unit==unit&&previous.node.text==n.text&&duplicate_signature(previous.node,n)){fail(c,n,"duplicate function signature");}
+            }
+            compiler.functions.append(new Function(unit:unit,node:n,symbol:unit.prefix+"__f_"+m.escape(n.text)+"__s_"+m.escape(signature(n))));
+        }}
+        collect(c,unit.tree);
+    }
+    // All checking/lowering finishes before the driver writes any output file.
+    for(m.Unit output_unit:graph.units){output_unit.output=compile_module(compiler,output_unit);}
+    return compiler;
+}

@@ -7,25 +7,72 @@
 
 YCell *y_cell(Y *y, YValue v, bool readonly) {
     YCell *c = y_alloc(y, sizeof(*c));
-    y_cell_set(c,v);
+    y_cell_set(y,c,v);
     c->alive = true;
     c->readonly = readonly;
     return c;
 }
+YCell *y_local_cell(Y *y, YBinding *binding, YValue value, bool readonly) {
+    if (!y->active || !y->current->value_cells || binding->scope != y->active->scope)
+        return y_cell(y, value, readonly);
+    YCell *cell = &y->current->value_cells[binding->slot_index];
+    *cell = (YCell){0}; y_cell_set(y,cell, value);
+    cell->alive = true; cell->readonly = readonly;
+    return cell;
+}
+void y_flow_append(Y *y, YFlow *flow, YValue value) {
+    YValue *out;
+    if (y->active && y->current->value_cells) {
+        size_t index = flow->values.size;
+        out = &y->current->return_values[index];
+        flow->values.data = y->current->return_slots;
+        flow->values.capacity = y->active->results.size;
+    } else out = y_alloc(y, sizeof(*out));
+    *out = value; y_push(y, &flow->values, out);
+}
+YCallArguments *y_arguments_begin(Y *y, size_t count) {
+    size_t depth = y->argument_depth++;
+    while (y->argument_frames.size <= depth)
+        y_push(y, &y->argument_frames, y_alloc(y, sizeof(YCallArguments)));
+    YCallArguments *frame = y->argument_frames.data[depth];
+    if (frame->capacity < count || !frame->capacity) {
+        size_t size = count > 4 ? count : 4;
+        if (size > SIZE_MAX / (2 * sizeof(void *)) || size > SIZE_MAX / sizeof(YCell))
+            y_fail(y, (YLoc){0}, "argument storage overflow");
+        if (frame->values) y1_free(y_runtime(y), frame->values);
+        if (frame->cells) y1_free(y_runtime(y), frame->cells);
+        if (frame->arguments.data) y1_free(y_runtime(y), frame->arguments.data);
+        frame->values = y_alloc(y, size * sizeof(*frame->values));
+        frame->cells = y_alloc(y, size * sizeof(*frame->cells));
+        frame->arguments.data = y_alloc(y, size * 2 * sizeof(void *));
+        frame->capacity = size; frame->arguments.capacity = size * 2;
+    }
+    frame->arguments.size = 0;
+    return frame;
+}
+void y_arguments_end(Y *y) { --y->argument_depth; }
 void y_append(Y *y, YAggregate *a, YValue v) {
     if (a->size >= INT32_MAX)
         y_fail(y, (YLoc){0}, "array length overflow");
+    if (a->rank && !a->element) {a->element=v.type;a->element_size=y_storage_size(v.type);}
     if (a->size == a->capacity) {
-        size_t n = a->capacity ? a->capacity * 2 : 8;
-        YCell **p = y_alloc(y, n * sizeof(*p));
-        if (a->size)
-            memcpy(p, a->items, a->size * sizeof(*p));
-        a->items = p;
-        a->capacity = n;
+        size_t n=a->capacity?a->capacity*2:8;
+        if(a->element) {
+            if(n>SIZE_MAX/a->element_size)y_fail(y,(YLoc){0},"array allocation overflow");
+            unsigned char *data=y_alloc(y,n*a->element_size);
+            if(a->size)memcpy(data,a->data,a->size*a->element_size);
+            a->data=data;
+            if(a->generations){uint64_t *generations=y_alloc(y,n*sizeof(*generations));memcpy(generations,a->generations,a->capacity*sizeof(*generations));a->generations=generations;}
+            if(a->items){YCell **items=y_alloc(y,n*sizeof(*items));memcpy(items,a->items,a->size*sizeof(*items));a->items=items;}
+        } else {
+            YCell **items=y_alloc(y,n*sizeof(*items));
+            if(a->size)memcpy(items,a->items,a->size*sizeof(*items));a->items=items;
+        }
+        a->capacity=n;
     }
-    a->items[a->size++] = y_cell(y, v, false);
-    if (a->rank == 1)
-        a->shape[0] = (int64_t)a->size;
+    if(a->element)y_item_set(y,a,a->size++,v);
+    else a->items[a->size++]=y_cell(y,v,false);
+    if (a->rank == 1)a->shape[0]=(int64_t)a->size;
 }
 YValue y_default(Y *y, YType *t) {
     YValue v = {0};
@@ -51,10 +98,9 @@ YValue y_default(Y *y, YType *t) {
             }
             if (size > 100000000)
                 y_fail(y, (YLoc){0}, "array allocation exceeds memory limit");
-            a->capacity = a->size = size;
-            a->items = y_alloc(y, size * sizeof(*a->items));
-            for (size_t i = 0; i < size; ++i)
-                a->items[i] = y_cell(y, y_default(y, t->element), false);
+            y_array_init(y,a,t->element,size);
+            if(t->element->kind==Y_CHAR || t->element->kind==Y_ARRAY || t->element->kind==Y_STRUCT || t->element->kind==Y_STR)
+                for(size_t i=0;i<size;++i)y_item_set(y,a,i,y_default(y,t->element));
         } else
             for (size_t i = 0; i < t->fields.size; ++i) {
                 YParam *f = t->fields.data[i];
@@ -73,12 +119,17 @@ YValue y_copy(Y *y, YValue v) {
         a->rank = v.aggregate->rank;
         a->shape = y_alloc(y, a->rank * sizeof(*a->shape));
         memcpy(a->shape, v.aggregate->shape, a->rank * sizeof(*a->shape));
-        a->size = a->capacity = v.aggregate->size;
-        a->items = y_alloc(y, a->size * sizeof(*a->items));
-        for (size_t i = 0; i < a->size; ++i) {
-            if (!v.aggregate->items[i]->alive)
-                y_fail(y, (YLoc){0}, "invalidated interior binding");
-            a->items[i] = y_cell(y, y_copy(y, v.aggregate->items[i]->value), false);
+        if(!y_storage_alive(v.aggregate))y_fail(y,(YLoc){0},"invalidated interior binding");
+        if(v.aggregate->element) {
+            y_array_init(y,a,v.aggregate->element,v.aggregate->size);
+            if(y_value_type(a->element))memcpy(a->data,y_array_data(v.aggregate),a->size*a->element_size);
+            else for(size_t i=0;i<a->size;++i)y_item_set(y,a,i,y_copy(y,y_item_value(v.aggregate,i)));
+        } else {
+            a->size=a->capacity=v.aggregate->size;a->items=y_alloc(y,a->size*sizeof(*a->items));
+            for(size_t i=0;i<a->size;++i){
+                if(!v.aggregate->items[i]->alive)y_fail(y,(YLoc){0},"invalidated interior binding");
+                a->items[i]=y_cell(y,y_copy(y,y_item_value(v.aggregate,i)),false);
+            }
         }
     }
     return out;
@@ -86,9 +137,10 @@ YValue y_copy(Y *y, YValue v) {
 void y_end_storage(YAggregate *a) {
     if (!a || a->storage_dead) return;
     a->storage_dead = true;
-    for (size_t i = 0; i < a->size; ++i) {
-        a->items[i]->alive = false;
-        y_invalidate(a->items[i]->value);
+    for(size_t i=0;i<a->views.size;++i)y_end_storage(a->views.data[i]);
+    for(size_t i=0;i<a->size;++i) {
+        if(a->items && a->items[i])a->items[i]->alive=false;
+        if(!a->element || a->element->kind==Y_STRUCT || a->element->kind==Y_ARRAY)y_invalidate(y_item_value(a,i));
     }
 }
 void y_invalidate(YValue value) {
@@ -96,12 +148,12 @@ void y_invalidate(YValue value) {
         y_end_storage(value.aggregate);
 }
 void y_write(Y *y, YCell *cell, YValue v, YLoc loc) {
-    if ((y->native_checks & Y_CHECK_LIFETIME) && (!cell || !cell->alive))
+    if ((y->native_checks & Y_CHECK_LIFETIME) && !y_cell_alive(cell))
         y_fail(y, loc, "invalidated interior binding");
     if (cell->readonly)
         y_fail(y, loc, "write through const binding");
     if (cell->alias) { y_write(y, cell->alias, v, loc); return; }
-    YValue old = cell->value;
+    YValue old = y_cell_value(cell);
     if ((y->native_checks & Y_CHECK_LIFETIME) && old.aggregate && old.aggregate->storage_dead)
         y_fail(y, loc, "invalidated interior binding");
     if (old.type->kind == Y_ARRAY && v.type->kind == Y_ARRAY && v.type->shape[0] == -1) {
@@ -110,17 +162,17 @@ void y_write(Y *y, YCell *cell, YValue v, YLoc loc) {
             y_fail(y, loc, "array view shape mismatch");
         YValue snapshot = y_copy(y, v);
         for (size_t i = 0; i < old.aggregate->size; ++i)
-            y_write(y, old.aggregate->items[i], snapshot.aggregate->items[i]->value, loc);
+            y_write(y, y_item(y,old.aggregate,i), y_item_value(snapshot.aggregate,i), loc);
         return;
     }
     if (old.type->kind == Y_STRUCT && v.aggregate) {
         for (size_t i = 0; i < old.aggregate->size; ++i)
-            y_write(y, old.aggregate->items[i], v.aggregate->items[i]->value, loc);
+            y_write(y, old.aggregate->items[i], y_item_value(v.aggregate,i), loc);
         return;
     }
     YValue replacement = y_copy(y, v);
     if (old.type->kind == Y_ARRAY) y_invalidate(old);
-    y_cell_set(cell,replacement);
+    y_cell_set(y,cell,replacement);
 }
 YValue y_convert(Y *y, YValue v, YType *t, YLoc loc) {
     if (v.type == t)
@@ -238,7 +290,7 @@ YValue y_convert(Y *y, YValue v, YType *t, YLoc loc) {
     if (t->kind == Y_STR && v.type->kind == Y_ARRAY) {
         char *bytes = y_alloc(y, v.aggregate->size + 1);
         for (size_t i = 0; i < v.aggregate->size; ++i)
-            bytes[i] = (char)v.aggregate->items[i]->value.integer.words[0];
+            bytes[i] = (char)y_item_value(v.aggregate,i).integer.words[0];
         YText text = {bytes, v.aggregate->size};
         size_t at = 0;
         while (at < text.size)
@@ -287,8 +339,8 @@ static bool equal_inner(Y *y, YValue a, YValue b, YVec *seen) {
             return false;
         if (!a.receiver || !b.receiver)
             return a.receiver == b.receiver;
-        if (a.receiver->value.type->kind == Y_CLASS)
-            return a.receiver->value.aggregate == b.receiver->value.aggregate;
+        if (y_cell_value(a.receiver).type->kind == Y_CLASS)
+            return y_cell_value(a.receiver).aggregate == y_cell_value(b.receiver).aggregate;
         return a.receiver == b.receiver;
     case Y_CLASS:
         if (a.aggregate == b.aggregate)
@@ -311,7 +363,7 @@ static bool equal_inner(Y *y, YValue a, YValue b, YVec *seen) {
             memcmp(a.aggregate->shape, b.aggregate->shape, a.aggregate->rank * sizeof(int64_t)))
             return false;
         for (size_t i = 0; i < a.aggregate->size; ++i)
-            if (!equal_inner(y, a.aggregate->items[i]->value, b.aggregate->items[i]->value, seen))
+            if (!equal_inner(y, y_item_value(a.aggregate,i), y_item_value(b.aggregate,i), seen))
                 return false;
         return true;
     case Y_RESOURCE:

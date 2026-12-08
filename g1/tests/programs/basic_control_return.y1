@@ -1,0 +1,3 @@
+// test: {"phase":"compile"}
+out("must not execute\n");
+fn incomplete(bool condition)i32{if(condition){return 1;}}

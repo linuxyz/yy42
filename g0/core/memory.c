@@ -44,7 +44,9 @@ _Noreturn void y_fail(Y *y, YLoc loc, const char *format, ...) {
     vsnprintf(y->error, sizeof(y->error), format, ap);
     va_end(ap);
     y->error_loc = loc;
+    y->saved_location_node=NULL;y->saved_location_cell=NULL;
     if(y->scalar_context) y_flush_scalar(y);
+    y->scalar_running=false;++y->scalar_epoch;
     longjmp(y->failure, 1);
 }
 void y_destroy(Y *y) {
@@ -55,7 +57,7 @@ void y_destroy(Y *y) {
 YText y_read(Y *y, const char *path) {
     FILE *f = y_open_file(y, (YText){(char *)path, strlen(path)}, "rb");
     if (!f)
-        y_fail(y, (YLoc){path, 1, 1}, "cannot read source file");
+        y_fail(y, (YLoc){path, 1, 1}, "[E1902] cannot read source file");
     if (fseek(f, 0, SEEK_END) || ftell(f) < 0) {
         fclose(f);
         y_fail(y, (YLoc){path, 1, 1}, "cannot size source");

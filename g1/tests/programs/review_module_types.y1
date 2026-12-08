@@ -1,0 +1,5 @@
+// coding: utf-8
+// test: {"stdout":"ok\n"}
+import ./modules/review_a as a;import ./modules/review_b as b;
+assert(a.make().value==1&&b.make().value==2);
+assert(a.aliased().get()==1&&b.aliased().get()==2);out("ok\n");

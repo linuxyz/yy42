@@ -1,0 +1,101 @@
+
+/data/codex/yy42/build/numeric-regions-20261207/sdk/y1-g0:     file format elf64-x86-64
+
+
+Disassembly of section .init:
+
+Disassembly of section .plt:
+
+Disassembly of section .text:
+
+000000000041f9d0 <scalar_offset>:
+  41f9d0:	41 57                	push   %r15
+  41f9d2:	41 56                	push   %r14
+  41f9d4:	41 55                	push   %r13
+  41f9d6:	49 89 f5             	mov    %rsi,%r13
+  41f9d9:	41 54                	push   %r12
+  41f9db:	55                   	push   %rbp
+  41f9dc:	53                   	push   %rbx
+  41f9dd:	48 83 ec 18          	sub    $0x18,%rsp
+  41f9e1:	48 8b 46 38          	mov    0x38(%rsi),%rax
+  41f9e5:	80 be 39 01 00 00 00 	cmpb   $0x0,0x139(%rsi)
+  41f9ec:	48 89 04 24          	mov    %rax,(%rsp)
+  41f9f0:	48 8b 46 40          	mov    0x40(%rsi),%rax
+  41f9f4:	48 89 44 24 08       	mov    %rax,0x8(%rsp)
+  41f9f9:	0f 85 b1 00 00 00    	jne    41fab0 <scalar_offset+0xe0>
+  41f9ff:	4c 8b b6 98 00 00 00 	mov    0x98(%rsi),%r14
+  41fa06:	49 89 ff             	mov    %rdi,%r15
+  41fa09:	48 89 d5             	mov    %rdx,%rbp
+  41fa0c:	49 83 fe 01          	cmp    $0x1,%r14
+  41fa10:	0f 84 ba 00 00 00    	je     41fad0 <scalar_offset+0x100>
+  41fa16:	4d 85 f6             	test   %r14,%r14
+  41fa19:	0f 84 98 00 00 00    	je     41fab7 <scalar_offset+0xe7>
+  41fa1f:	31 db                	xor    %ebx,%ebx
+  41fa21:	45 31 f6             	xor    %r14d,%r14d
+  41fa24:	eb 62                	jmp    41fa88 <scalar_offset+0xb8>
+  41fa26:	66 2e 0f 1f 84 00 00 	nopw   %cs:0x0(%rax,%rax,1)
+  41fa2d:	00 00 00 
+  41fa30:	48 8b be 18 01 00 00 	mov    0x118(%rsi),%rdi
+  41fa37:	48 8b 75 18          	mov    0x18(%rbp),%rsi
+  41fa3b:	80 7f 48 00          	cmpb   $0x0,0x48(%rdi)
+  41fa3f:	8b 47 08             	mov    0x8(%rdi),%eax
+  41fa42:	48 8b 14 de          	mov    (%rsi,%rbx,8),%rdx
+  41fa46:	74 12                	je     41fa5a <scalar_offset+0x8a>
+  41fa48:	48 f7 d8             	neg    %rax
+  41fa4b:	4a 8b 14 26          	mov    (%rsi,%r12,1),%rdx
+  41fa4f:	48 85 c0             	test   %rax,%rax
+  41fa52:	48 8d 34 10          	lea    (%rax,%rdx,1),%rsi
+  41fa56:	48 0f 48 c6          	cmovs  %rsi,%rax
+  41fa5a:	48 85 c0             	test   %rax,%rax
+  41fa5d:	0f 88 9b 00 00 00    	js     41fafe <scalar_offset+0x12e>
+  41fa63:	48 39 d0             	cmp    %rdx,%rax
+  41fa66:	0f 8d 92 00 00 00    	jge    41fafe <scalar_offset+0x12e>
+  41fa6c:	48 8b 95 a0 00 00 00 	mov    0xa0(%rbp),%rdx
+  41fa73:	48 83 c3 01          	add    $0x1,%rbx
+  41fa77:	4a 0f af 04 22       	imul   (%rdx,%r12,1),%rax
+  41fa7c:	49 01 c6             	add    %rax,%r14
+  41fa7f:	49 39 9d 98 00 00 00 	cmp    %rbx,0x98(%r13)
+  41fa86:	76 2f                	jbe    41fab7 <scalar_offset+0xe7>
+  41fa88:	49 8b 85 90 00 00 00 	mov    0x90(%r13),%rax
+  41fa8f:	4c 8d 24 dd 00 00 00 	lea    0x0(,%rbx,8),%r12
+  41fa96:	00 
+  41fa97:	48 8b 34 d8          	mov    (%rax,%rbx,8),%rsi
+  41fa9b:	83 7e 18 02          	cmpl   $0x2,0x18(%rsi)
+  41fa9f:	74 8f                	je     41fa30 <scalar_offset+0x60>
+  41faa1:	4c 89 ff             	mov    %r15,%rdi
+  41faa4:	e8 87 fb ff ff       	callq  41f630 <scalar_eval>
+  41faa9:	48 8b 75 18          	mov    0x18(%rbp),%rsi
+  41faad:	eb 9c                	jmp    41fa4b <scalar_offset+0x7b>
+  41faaf:	90                   	nop
+  41fab0:	4c 8b b6 40 01 00 00 	mov    0x140(%rsi),%r14
+  41fab7:	48 83 c4 18          	add    $0x18,%rsp
+  41fabb:	4c 89 f0             	mov    %r14,%rax
+  41fabe:	5b                   	pop    %rbx
+  41fabf:	5d                   	pop    %rbp
+  41fac0:	41 5c                	pop    %r12
+  41fac2:	41 5d                	pop    %r13
+  41fac4:	41 5e                	pop    %r14
+  41fac6:	41 5f                	pop    %r15
+  41fac8:	c3                   	retq   
+  41fac9:	0f 1f 80 00 00 00 00 	nopl   0x0(%rax)
+  41fad0:	48 8b 86 90 00 00 00 	mov    0x90(%rsi),%rax
+  41fad7:	48 8b 30             	mov    (%rax),%rsi
+  41fada:	e8 51 fb ff ff       	callq  41f630 <scalar_eval>
+  41fadf:	49 89 c6             	mov    %rax,%r14
+  41fae2:	48 8b 45 18          	mov    0x18(%rbp),%rax
+  41fae6:	4d 85 f6             	test   %r14,%r14
+  41fae9:	48 8b 00             	mov    (%rax),%rax
+  41faec:	49 8d 14 06          	lea    (%r14,%rax,1),%rdx
+  41faf0:	4c 0f 48 f2          	cmovs  %rdx,%r14
+  41faf4:	4d 85 f6             	test   %r14,%r14
+  41faf7:	78 05                	js     41fafe <scalar_offset+0x12e>
+  41faf9:	49 39 c6             	cmp    %rax,%r14
+  41fafc:	7c b9                	jl     41fab7 <scalar_offset+0xe7>
+  41fafe:	48 8b 34 24          	mov    (%rsp),%rsi
+  41fb02:	48 8b 54 24 08       	mov    0x8(%rsp),%rdx
+  41fb07:	4c 89 ff             	mov    %r15,%rdi
+  41fb0a:	31 c0                	xor    %eax,%eax
+  41fb0c:	48 8d 0d 93 1a 02 00 	lea    0x21a93(%rip),%rcx        # 4415a6 <levels.0+0x14a6>
+  41fb13:	e8 f8 ba fe ff       	callq  40b610 <y_fail>
+
+Disassembly of section .fini:

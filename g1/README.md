@@ -1,86 +1,69 @@
-# g1：用 Y1 编写的解释器
+# g1：Y1 解释器与 QBE 编译器
 
-g1 将目标程序作为 UTF-8 文本读取，使用本目录的词法器、语法分析器和值执行器处理。当前是引导阶段：g0 执行解释器本身的 Y1 源码，目标程序的解析和执行由 g1 完成。
+g1 用 Y1 编写，通过固定的 g0 宿主运行。`y1-g1` 解析并解释目标源文件；`y1-g1c` 按模块生成 QBE IL，并可调用 QBE、汇编器和链接器生成本机程序。解释器与编译器的支持范围不同，具体执行模型见 [架构说明](ARCHITECTURE.md)。
 
-## 构建与执行
+## 构建与运行
+
+从仓库根目录执行：
 
 ```powershell
 python tools/build.py
 python tools/generate_g1_host.py
 python tools/build_g1.py
-
-# 执行文件；后面的参数传给目标 Y1 程序。
-.\build\g1\yy42-g1.cmd examples\algorithms\classic\quick_sort.y1
-
-# 无参数进入 REPL，也可以显式使用 repl。
-.\build\g1\y1-g1.cmd
-.\build\g1\y1-g1.cmd repl
+build/g1/y1-g1.cmd examples/algorithms/classic/quick_sort.y1
+build/g1/y1-g1.cmd
+build/g1/y1-g1c.cmd --emit-il program.y1 -o build/program-il
 ```
 
-`build/g1/` 保存独立的 Y1 源码、`generation.json` 和 `bootstrap/` 中固定的 g0 二进制、DLL、运行库；测试运行这份副本。`g1/y1-g1.cmd` 是直接运行工作区源码的开发入口。当前 `.cmd` 是引导启动器，原生 `yy42-g1.exe` 需要后续编译器阶段产生。
+Windows 入口为 `y1-g1.cmd`、`y1-g1c.cmd`；Linux 入口为 `y1-g1`、`y1-g1c`，构建命令使用 `python3`。`build/g1/` 包含 Y1 源码、代际清单及 `bootstrap/` 中固定的 g0、运行库和依赖。`g1/y1-g1.cmd`、`g1/y1-g1c.cmd` 直接运行工作区源码。
 
-## 实现结构
+可以从指定的 g0 SDK 生成独立的 g1 目录，供交叉验证或并行运行。打包时使用复制后的宿主校验内建注册表和两个入口，代际清单记录该副本的哈希。
 
-| 文件 | 职责 |
+```powershell
+python tools/build.py --build-dir build/g0-check
+python tools/build_g1.py --host build/g0-check/y1-g0.exe --build-dir build/g1-check
+python tools/test_g1.py --host build/g0-check/y1-g0.exe --build-dir build/g1-check --report build/reports/g1-check.json
+```
+
+解释器主文件后的参数传给目标程序。无参数或 `repl` 进入持久会话，支持多行输入、表达式显示、`:cancel`、`:reset`、`:quit`／`:q`。运行时错误会结束会话。
+
+生成本机程序需要 QBE、C 工具链和对应平台的公共运行库。例如 Windows：
+
+```powershell
+python tools/build_qbe.py
+build/g1/y1-g1c.cmd --native program.y1 -o build/program.exe --qbe build/tools/qbe-1.3/qbe.exe --cc C:/DevHome/.tools/llvm-mingw/bin/clang.exe --target amd64_win --runtime-lib build/g0/liby1_runtime.a
+```
+
+`build_qbe.py` 读取并校验本地 `.tools/qbe-1.3.tar.xz`。Linux 将目标改为 `amd64_sysv`，指定 Linux 的 QBE、`cc` 和 `liby1_runtime.a`。编译器选项按示例顺序传入；输出目录、执行文件及本机编译中间目录 `EXE.g1-build/` 必须不存在。
+
+## 支持范围
+
+| 入口 | 实现范围 |
 | --- | --- |
-| `main.y1` | 文件入口、参数、终端判断、REPL 输入 |
-| `src/unicode.y1` | Unicode 字符分类范围与二分查找 |
-| `src/tokens.y1`、`lexer.y1` | token、Unicode 名称、全角符号、排版引号、注释和转义 |
-| `src/ast.y1`、`parser.y1` | AST、类型语法、Pratt 表达式及语句分析 |
-| `src/value.y1` | Value、Cell、Place、位置有效性、复制、数组形状和转换 |
-| `src/positions.y1` | 位置返回的局部静态检查与生命期约束 |
-| `src/operators.y1` | 数值字面量、算术、比较与逻辑操作 |
-| `src/scalar.y1` | 数值区域降为寄存器指令，执行 i32、bool 与一维 i32 数组操作 |
-| `src/runtime.y1` | 表达式执行、函数重载和递归、循环、多返回值、对象、方法、模块加载 |
-| `src/host_support.y1` | 宿主参数匹配、数组视图与具体缓冲转换 |
-| `src/host.y1` | 从统一注册表生成的 144 个宿主签名适配器 |
+| 解释器 | 整数／浮点／字符串、数组、函数及函数值、重载、递归、循环与 switch、结构体、命名类、方法、源码模块、位置返回、sizeof 布局查询、函数与模块参数 token；全局内建与 `sys/fs`、`sys/socket`、`sys/process` 宿主服务 |
+| QBE 编译器 | i32／bool／f32／f64、字符串、一／二维定长数组、一维变长数组及整数组视图形参、普通标量多返回值、全局标量位置返回、可静态解析的函数重载、分支与循环、源码模块、部分类型化内建和程序参数 |
 
-语言要求先定义后使用。执行器中的互相调用通过 `Engine` 的函数值字段连接；初始化在各实现定义之后完成，没有为引导增加前向声明规则。
+解释器使用 `Value`、`Cell`、`Place` 和 AST，并为符合条件的 i32／bool 及一维 i32 数组循环准备寄存器计划。QBE 输出使用目标原始类型、数组描述符及类型化运行库调用。
 
-源码使用当前 Y1 的 `const T[]`／`T[]` 数组输入接口，具体变量与返回值使用定长数组或 `T[*]`。函数值类型保留形参的 `const`，实例方法可以使用 `this` 或自身成员名访问接收者。生成的宿主适配器保留注册签名的只读约定，并为视图参数准备具体缓冲；生成文件从统一注册表更新。
+解释器在执行文件之前准备顶层源码导入图，检查各模块并记录能够静态解析的调用和直接字段。参数按逐项匹配质量比较，再比较缺省数量。已知的初始化、赋值和返回目标参与结果重载选择。函数值绑定检查参数类型、结果和只读约定，间接调用按函数值声明的契约检查实参。位置检查覆盖可静态识别的只读目标和局部逃逸，运行时复核实际存储。其他检查包括常量数组维度、`sizeof`、case 常量和控制流。完整静态类型与确定初始化、复杂调用上下文中的重载、用户 `extern`、析构、资源释放和部分数组区域语法仍有缺口。u256 高半区及循环对象深比较也有实现限制。
 
-目标程序的字面量支持数字中间下划线、显式整数后缀、十六进制浮点、直接舍入到 f32 的字面量，以及带标签、跨行和排版引号的原始字符串。`T[]` 形参可绑定同元素类型的定长数组、变长数组及视图，保持原存储；通过视图进行整块赋值时检查形状，通过视图不能改变长度。只读函数类型参数可写为 `fn(const i32[]) i32`。
+QBE 编译器复用语义准备和参数匹配，对支持的类型生成原始 QBE 操作。位置返回支持全局标量和位置结果转发。一维变长数组支持 `append`。类、结构体、函数值、缺省实参、`pop`、数组 slice 与数组元素位置返回尚无生成路径。整数算术以 i32 为限，i64 用于部分转换边界。模块导入支持源码模块与 `sys/process`，在模块顶层声明。临时数组和字符串由运行上下文统一回收。LLVM 后端未实现。
 
-宿主边界覆盖全局内建函数以及 `sys/fs`、`sys/socket`、`sys/process`。`std/fs`、`std/qbe` 等普通 Y1 模块由 g1 读取和解释。进程调用使用直接参数数组，目标程序可以自行拼接 QBE IL、执行 QBE、链接并运行生成的原生程序。
+## 源码与验证
 
-`Value` 保存值，`Cell` 保存可失效的存储槽，`Place` 表示对槽或数组区域的访问及只读约束。`CallResult` 区分普通值与返回位置，赋值先求全部左侧位置并检查重复目标，再求右值。`writable()` 用宿主 Y1 的 `T&` 修改槽；普通读取直接取得值，避免不必要的位置返回开销。数组、结构体和类内部位置的有效性随其所属存储变化，借用位置不延长对象生命期。方法值保留类接收者，结构体方法借用接收者位置。
-
-解析完整个源文件或 REPL 输入单元后，`prepare_literals` 解析全部字面量并缓存其值。`prepare_regions` 根据声明和形参的类型，为符合条件的 `while`／三子句 `for` 循环生成数值计划；函数和方法的计划在注册定义时准备，先于函数体执行。这些准备工作不代替完整静态语义检查。
-
-`scalar.y1` 完全使用 Y1 编写。它将无调用的 `i32`／`bool` 表达式和循环降为寄存器指令，支持短路、条件表达式、`break`、`continue`、普通多返回值和一维 `i32` 数组。计划在进入时核对外部绑定类型，不满足条件时执行 AST。普通临时整数保存在 `i32[]` 寄存器中；数组直接定位稳定元素槽。区域内没有调用和数组改长，数组视图在第一次实际使用时验证，之后复用检查结果。
-
-外部标量每次读取当前槽，数组视图也使用原槽，两个路径访问同一元素时不会读到旧的寄存器副本。写入某个槽时先建立独立标量载荷，再复用载荷；窄整数与宽整数表示始终同步。溢出、越界和只读检查继续生效，赋值在求右值之前定位并检查左侧。局部变量的初始化状态、每轮作用域和调用帧相互独立。位置返回函数、其他数值类型、多维数组和含普通调用的代码保留 AST 执行；不符合条件的外层循环中仍可准备符合条件的内层循环。
-
-数组遍历把元素值赋给遍历变量；标量遍历变量与数组元素各有自己的槽。遍历变量在循环后保留，遍历次数取开始时长度。
-
-## 验证
+`main.y1` 是解释器入口，`src/` 包含词法器、语法分析器、值模型和执行器；`compiler_main.y1` 是编译器入口，`compiler/` 包含模块图、内建适配及 QBE 输出。内建接口由 `g0/builtins/table.def` 生成。
 
 ```powershell
 python tools/test_g1.py --all
 python tools/test_g1_repl.py
+python tools/test_g1_scalar_state.py
 python tools/test_native_pipeline.py --g1
 python tools/generate_g1_host.py --check
+python tools/generate_g1_builtins.py --check
+python tools/test_g1_compiler.py
+python tools/test_g1_benchmarks.py
 ```
 
-交叉测试分别通过固定的 g0 和 g1 执行每个算法文件及 `g1/tests/programs` 中的正例、负例；检查各自的预期输出或诊断。报告保存在 `build/reports/g1-tests.json`，REPL 和 QBE 链路另存独立报告。Unicode 分类表通过 `tools/generate_g1_unicode.py` 从仓库中固定的 Unicode 数据生成。
+交叉测试通过固定宿主分别运行 g0、g1，检查输出及诊断，并记录源码、宿主哈希和代际信息。报告位于 `build/reports/`；测试覆盖与通过数量以本次报告为准。测量方法见 [性能验证](PERFORMANCE.md)。
 
-验证覆盖 5 个单元程序、目标程序正反例、位置返回边界样例，以及 `--all` 加入的 173 个算法。数值执行专项覆盖短路、别名数组视图、标量复制、循环退出、多返回值、递归、方法、越界与溢出。交叉报告记录宿主与 g1 的输出、诊断、程序哈希和代际信息；独立单元结果保存在 `units` 字段。实际通过数量以对应构建的报告为准。
-
-双层解释的搜索算法较慢，测试默认每个程序允许 600 秒；可用 `--timeout` 调整，用 `--jobs` 指定并发数。`--all --retry-failed` 仅在解释器代际哈希、测试源码哈希均相同时重试失败项，并保留此前的失败记录。
-
-创建命名快照：`python tools/generations.py g1-syntax-r1 --directory build/g1`，每次使用尚未占用的名称。快照包含 Y1 源码、固定宿主及其运行库、完整工作区源码归档与逐文件哈希，已有快照目录不会被覆盖。
-
-数值循环与 fannkuch 的代际对比、原始数据及复现命令见 [性能测量](PERFORMANCE.md)。
-
-## 当前边界
-
-本版提供可执行的引导解释器，完整的 Y0/Y1 语义检查仍在开发。已有整数/浮点运算、字符串、数组、函数及函数值、重载、递归、流程控制、结构体、命名类、直接方法调用、源码模块和系统模块。REPL 支持持续变量和函数、多行括号／原始字符串／块注释输入、表达式显示、`:cancel`、`:reset`、`:quit`。
-
-以下内容尚未达到完整语言规范：
-
-- 独立的静态类型检查、控制流检查、整个函数名字空间检查，以及直接字段兼容的完整重载规则。
-- `switch`、普通用户 `extern` 声明、`sizeof`、析构与用户指定资源释放函数的完整语义。
-- `u256` 超过 `i256` 正数范围的值、循环对象的 g1 深比较及全部数组区域语法。
-- 跨 REPL 输入单元的类型名字恢复、运行时错误后继续会话、事务回滚、`:type` 和 fmt。
-
-未支持的语法会报告具体待实现项。当前对象存储和系统资源最终由引导宿主的回收系统承载；g1 的用户析构和完整生命周期规则需要单独实现和验证。QBE 示例证明的是工具链驱动能力，Y1 到 QBE 的完整编译器仍是后续工作。
+`tools/test_native_pipeline.py --g1` 同样支持使用 `--binary` 和 `--build-dir` 选择宿主与打包目录。QBE 可通过 `--qbe` 指定，缺省依次检查项目构建目录和 PATH。C 工具链按 `--cc`、`CC`、所选 SDK 的 `compiler.path`、PATH 的顺序选择。报告记录实际工具和目标平台。

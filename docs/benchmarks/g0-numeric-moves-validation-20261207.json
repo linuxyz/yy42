@@ -1,0 +1,127 @@
+{
+  "date": "2026-12-07",
+  "changes": [
+    "numeric payload stores after saved-location checks",
+    "compile-time parameter register mapping and direct argument placement"
+  ],
+  "checks": {
+    "language": {
+      "passed": 268,
+      "total": 268
+    },
+    "corners": {
+      "passed": 575,
+      "total": 575
+    },
+    "repl": {
+      "passed": 64,
+      "total": 64
+    },
+    "scalar_vm": {
+      "passed": 22,
+      "total": 22
+    },
+    "vm_integer": {
+      "valid": 9969,
+      "rejections": 17,
+      "failures": 0
+    },
+    "native_added_case": {
+      "passed": 4,
+      "total": 4,
+      "levels": [
+        "y0",
+        "y1"
+      ],
+      "modes": [
+        "0",
+        "2"
+      ]
+    },
+    "standalone_runtime_per_linkage": {
+      "passed": 10500,
+      "linkages": [
+        "static",
+        "shared"
+      ]
+    },
+    "standalone_standard_per_linkage": {
+      "passed": 94,
+      "linkages": [
+        "static",
+        "shared"
+      ]
+    }
+  },
+  "benchmark_report": "../../examples/benchmarks/results/linux-spectralnorm-moves-20261207.json",
+  "benchmark_samples": 72,
+  "benchmark_cross_checks": 26,
+  "baseline_executable_sha256": "8ad32cc253d972d0e2311e8086fbb85683fb9f95e428e4989d4ecf1afc82cb6d",
+  "candidate_executable_sha256": "641c72d4fc9e1b6ee9871138b64d2548d6ef69a7edd6f88b8b9d5639c3ba5f03",
+  "source_archive_sha256": "9315fddf754253b15262d89b2eb766187b85b1866b7be049f95e69300a3a247a",
+  "source_sha256": {
+    "g0/builtins/registry.c": "c1de219205b96a24ffd69885be47d8ff0dc9aa4f94215cc3e3eae6ac4b309d7a",
+    "g0/builtins/runtime_adapters.c": "71d7e7ebcdf4131422e22a7ec712a1c0ac91ac1d856b0a30c8219a54f772d5ad",
+    "g0/builtins/table.def": "9eb0089fb816ce99befe3f9a9781044d1e91842ed16add75b9fad87535fd4cda",
+    "g0/compiler/driver.c": "c8ff851a0e0afdcd4d35f8b9fd2407d8683224150538d1baaa3833eba54a05c6",
+    "g0/compiler/emit_c.c": "68f618ce976caf1722ac7ba9805fe5db97c4328376f00f222a3b6e14318a146e",
+    "g0/compiler/libraries.c": "2a33a8e321188ec275689d7f45b961e928529674e843fd4581f967a36fd4b5f1",
+    "g0/compiler/modules.inc": "75da6b0977399b3022e1f0624d8f2cffe44f45adf14e79c2d570bd5164a260a6",
+    "g0/compiler/names.c": "3a283f32a72b7030f14ea01aaa3170f5b7200bd70a70c4cd24eeada3ac0f6a59",
+    "g0/compiler/stage.c": "04ed12f31a5d65b8b42951f2ce8fd054622a24f96d5f6eb7ff53c7520621de2e",
+    "g0/compiler/templates.inc": "dfe4e20ccfc4de5849e7ba2202fe940751c8f44072f594860b9306969a354ece",
+    "g0/core/integer.c": "2a8d5610c46e87b135c0085aeebd677b33ca3311264264ad711281923424a9ac",
+    "g0/core/memory.c": "0aec5f08125f27fa8aba74a7834d8862f0b85ad1f00cfb5d202c91c552cf1efc",
+    "g0/frontend/builtins.c": "494943008fdd70b10a99884c89a42617e217955d53c5b00e9cd1fe96688658a1",
+    "g0/frontend/lexer.c": "eaf0f3ecbcb99e64a752ff7f826b4b7b9d292db29468c29fd1c5037bc99d40a7",
+    "g0/frontend/module.c": "1bf8d7e27f800558941fd1b8c76a226fc38657e56f8a527ff940197a0c0c173a",
+    "g0/frontend/parser.c": "fb5e8c6d0289f12f0655fc2c839c2ade8ad321627120c96cc8da695d9aa3acfb",
+    "g0/frontend/sema.c": "eadad20608648d309b9f92cf6647d664ada3c010d753d7110568a9d8c20b2acf",
+    "g0/frontend/source.c": "68b0890f180451f0f0a77c33504beb104c369e80d6a1b5de345c24e64c8c316f",
+    "g0/frontend/unicode.inc": "9cf189b87f0ccd6175a5bbfec54d600eea7358e9ebf7e11c5e4f33bfb7eb6659",
+    "g0/include/builtins.h": "887bbf3aba856cc20a47228689f5fd395002976662befd07cba68ab012e594de",
+    "g0/include/compiler.h": "596a3fbbd90184c7fc2afc204308eedf315fbca7b800ca4ef84083f332beba36",
+    "g0/include/platform.h": "dfd5fb3d826a8188b05c1848eaec1ed6c84b9c3085f7105eb5ca8f8bd065e9c0",
+    "g0/include/scalar_plan.h": "6f8ab72941fa55f47a1f3e246df717caddb45254d30ccef1ec435a3c8e317108",
+    "g0/include/y1_aot.h": "8a1fa1696751d9bfc6b34da2e2fc0c0eac886e676ccbc33d75ad6d7320628ace",
+    "g0/include/y1_core_api.inc": "90703da136669bbf0b9f63a238aab3bf2443c94a56969c47a0fe179aff001195",
+    "g0/include/y1_math.def": "c81a3ac53074559bc2b6ce0be39ff75bbfbfd34326fdbb346002fd9d3e18e62b",
+    "g0/include/y1_runtime.h": "1f4ed329e83e18eaed61251414c6eb0570a075c747cccddfd552bd82709849e3",
+    "g0/include/y1_std.h": "6a66f14150274ba581707be749ebb454e158e61326471e300d15c5cd1717cbc8",
+    "g0/include/y1_std_api.inc": "8a61000d1cd2f0321a2d86c199aaaace8501f8f66c15fb160a232459e353a057",
+    "g0/include/yy42.h": "3f790d670ed9ee0270fae73d4c96474f5da3ae7e34b1889a9c8a5385bcc7c90a",
+    "g0/main.c": "d2ed633c103e1c565c15dcb4b53cc4da564f050d2cc69065e6a13cb5f355150c",
+    "g0/platform/system.c": "42a0818a8da5734a6690581029b3d18bc5e68b4986bb168e5df3da4679802214",
+    "g0/runtime/collect.c": "53ab6be487ee0cd940c16c956e06012814468f4396f1052765bb504f94af001a",
+    "g0/runtime/machine_integer.inc": "1e93e2b6db23b545abc670658eb6322cf10e75dbc2a05bb20e02df2f878c40d0",
+    "g0/runtime/native.c": "5e526813ad4cbfed84cad3a7d97423b738d63d62bbf686c334d6c63735ab9a3a",
+    "g0/runtime/number_plan.inc": "9e42eddaa1624a03f365647fe5e37dbac8b40d2c3ea7967ece65920a9332d691",
+    "g0/runtime/numeric.inc": "400d9de8c7bbe508b1cccc3288bdfa1cf4e12cc3576962d142e7dc4357e6dccb",
+    "g0/runtime/scalar.inc": "27821989fdb31ba644cd90023635cf912c7a2e074fa2a320a7b7ab915063eeb3",
+    "g0/runtime/scalar_ir.inc": "349b7ee809555e1b9e518ca930a4bd0295079bdd053f034650c7af8f1f68d490",
+    "g0/runtime/shared/case.inc": "547638d3aaff7c679f3eabe35846db2f9759e2b776144e335dad33f9524ead91",
+    "g0/runtime/shared/catalog.c": "bc5c8fddf208d9fcc571eb0c9090f85123604e405b1d14d8ecc5daac8eb6845c",
+    "g0/runtime/shared/context.c": "b9c0dd56126dd3ba793a1beb769135efb2751fb28b224a922cdeb9e1e1e04aa2",
+    "g0/runtime/shared/convert.c": "5e43c1d299cefd7a5f522e6c23c7a2a090a1f3619fbec755c8e38efcc6067d13",
+    "g0/runtime/shared/file.c": "933cfcbfa9d121e8589570a9aa92fa7e979d224405f19a60a5cf027c84767428",
+    "g0/runtime/shared/format.c": "2e59f6d07335fef1a496c120ae118a91a39ab025923b2d51d7d298d3425476ce",
+    "g0/runtime/shared/fs.c": "46667bf1dced07bdd0a3341601ebab096e819bae960233716af1fc4701c964cd",
+    "g0/runtime/shared/integer.c": "b563dc259ca7ce753ac3a8c9c5a95e8953889e1d3685495d378d833e696a78b0",
+    "g0/runtime/shared/internal.h": "1ff1f24ddcd62d343a4d2a69f1959494e78d1a529b59661c8cdc8169ed127efb",
+    "g0/runtime/shared/io.c": "bb3dfa2afdfe38c1472baba79b1653fcf760e127a389969c72de6d15dd29bb35",
+    "g0/runtime/shared/math.c": "61a9654fbbc4e1dfb28a71dde93b5837d88448c0002f2322e1c87df1d658f58b",
+    "g0/runtime/shared/os.c": "c2a48edb7f52e9fbfa1a667103b7e703c135d4453b4aa710f5ef6327bf047e9f",
+    "g0/runtime/shared/process.c": "68cdc532083bfa51e30803be2d7982875469ffd8e9183f7cfef6426e2b5ea54d",
+    "g0/runtime/shared/process_posix.c": "5b3f3546cc7ebce6e5c04c0eb49c62257ccdeaf40524f32331d7bcd6d5a2a16b",
+    "g0/runtime/shared/process_win.c": "d7e89970e0f3cc70c1237270f77e4116a51c383be85dbf4b681f101fc6a9c81b",
+    "g0/runtime/shared/runtime_exports.def": "a61b1287fd0246fc02e5dff2aa0cbabb87d8a965ba5bf2fcd0ffc1a8d7099d26",
+    "g0/runtime/shared/socket.c": "eb82d5897d5275cc65ee3a272710cd9a95a964e2a044f6ce0082899a4df971c0",
+    "g0/runtime/shared/std_api.c": "efd1dc336da135367c4828bf951edc1ad824d43bbbb471fed31542102ed04904",
+    "g0/runtime/shared/strings.c": "3c151dabac0cfbef2108e4d6285ca123520bb0316fdd864e03191019352b83f2",
+    "g0/runtime/shared/unicode.c": "9b9d0d6b3b41cf82a44d2fd365b862b70b343e93a7c02a686f10438acd5a0ce1",
+    "g0/runtime/types.c": "9974e017253b413486071444905e2b1ec62e6005f8e96b43aeef29450ece9b1e",
+    "g0/runtime/value.c": "f70a50ce745465274aadaf348a37b89f55210390e2848174a29eb47a02e485ef",
+    "g0/runtime/vm.c": "be3af6d168bd2b6771c4271c99109f59e7a96888df863324ee4f9649be6a24d6"
+  },
+  "limits": "Floating/small-integer numeric fast paths; no full-loop register promotion; paired gain combines writeback and parameter changes."
+}

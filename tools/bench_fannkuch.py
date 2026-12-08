@@ -60,6 +60,7 @@ def measure(command, cpu, timeout, memory_mib=0):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--g0', type=Path, default=ROOT/'build/g0/y1-g0')
+    parser.add_argument('--baseline-g0', type=Path, help='Saved g0 measured on the same Y1 source')
     parser.add_argument('--node', type=Path)
     parser.add_argument('--python', type=Path, default=Path(sys.executable))
     parser.add_argument('--implementations', nargs='+', choices=['g0','node','python'], default=['g0','node','python'])
@@ -74,6 +75,7 @@ def main():
     parser.add_argument('--directory', type=Path, default=ROOT/'examples/benchmarks')
     parser.add_argument('--report', type=Path, default=ROOT/'build/reports/fannkuch-linux.json')
     args = parser.parse_args()
+    implementations = (['baseline'] if args.baseline_g0 else []) + args.implementations
     if not hasattr(os, 'wait4') or not hasattr(os, 'sched_setaffinity'):
         parser.error('This measurement runner requires Linux')
     if args.repeats < 1 or args.warmups < 0 or any(n not in EXPECTED for n in args.sizes):
@@ -82,6 +84,7 @@ def main():
     if cpu not in allowed:
         parser.error('CPU is outside the allowed affinity set')
     g0=args.g0.resolve(strict=True) if 'g0' in args.implementations else None
+    baseline=args.baseline_g0.resolve(strict=True) if args.baseline_g0 else None
     if 'node' in args.implementations and args.node is None:
         parser.error('--node is required when selecting node')
     node=args.node.resolve(strict=True) if 'node' in args.implementations else None
@@ -97,12 +100,16 @@ def main():
                 python_version=subprocess.check_output([str(python),'--version'],text=True).strip() if python else None,
                 g0=str(g0),g0_sha256=sha256(g0) if g0 else None,node_sha256=sha256(node) if node else None,
                 python_path=str(python),runner_sha256=sha256(__file__),
-                source_sha256={name:sha256(path) for name,path in [('g0',y1),('node',js),('python',py)] if name in args.implementations},
+                source_sha256={name:sha256(path) for name,path in [('baseline',y1),('g0',y1),('node',js),('python',py)] if name in implementations},
                 g0_build=json.loads(flags.read_text()) if flags.exists() else None,
                 repeats=args.repeats,warmups=args.warmups,timeout_seconds=args.timeout,
                 g0_address_space_limit_mib=args.g0_memory_mib,
                 methodology='Fresh single-process invocations, same CPU, alternating order; wall time includes startup; Node JIT enabled; no in-process warmup. Peak RSS via wait4.',
                 measurements=[],summary=[])
+    if baseline:
+        baseline_flags=baseline.parent/'compile-settings.json'
+        report.update(baseline_g0=str(baseline),baseline_g0_sha256=sha256(baseline),
+                      baseline_g0_build=json.loads(baseline_flags.read_text()) if baseline_flags.exists() else None)
     args.report.parent.mkdir(parents=True,exist_ok=True)
     def save():
         args.report.write_text(json.dumps(report,ensure_ascii=False,indent=2),encoding='utf-8')
@@ -110,12 +117,12 @@ def main():
         checksum, flips=EXPECTED[n]; expected=f'{checksum}\nPfannkuchen({n}) = {flips}\n'
         failed=False
         for iteration in range(-args.warmups,args.repeats):
-            offset=iteration%len(args.implementations)
-            order=args.implementations[offset:]+args.implementations[:offset]
+            offset=iteration%len(implementations)
+            order=implementations[offset:]+implementations[:offset]
             for implementation in order:
-                command={'g0':[str(g0),str(y1),str(n)],'node':[str(node),str(js),str(n)],'python':[str(python),'-OO',str(py),str(n)]}[implementation]
+                command={'baseline':[str(baseline),str(y1),str(n)],'g0':[str(g0),str(y1),str(n)],'node':[str(node),str(js),str(n)],'python':[str(python),'-OO',str(py),str(n)]}[implementation]
                 if args.variant=='optimized': command.append(str(args.chunks))
-                sample=measure(command,cpu,args.timeout,args.g0_memory_mib if implementation=='g0' else 0)
+                sample=measure(command,cpu,args.timeout,args.g0_memory_mib if implementation in ('g0','baseline') else 0)
                 sample.update(n=n,implementation=implementation,iteration=iteration,warmup=iteration<0)
                 sample['correct']=sample['exit']==0 and sample['stdout']==expected
                 report['measurements'].append(sample);save()
@@ -128,13 +135,15 @@ def main():
         if failed:
             continue
         summary={'n':n,'permutations':__import__('math').factorial(n)}
-        for implementation in args.implementations:
+        for implementation in implementations:
             selected=[s for s in report['measurements'] if s['n']==n and s['implementation']==implementation and not s['warmup']]
             summary[implementation]={key:statistics.median(s[key] for s in selected)
                                      for key in ['wall_seconds','cpu_seconds','peak_rss_kib']}
         for comparison in ['node','python']:
             if 'g0' in summary and comparison in summary:
                 summary['g0_over_'+comparison+'_wall']=summary['g0']['wall_seconds']/summary[comparison]['wall_seconds']
+        if 'baseline' in summary and 'g0' in summary:
+            summary['baseline_over_g0_wall']=summary['baseline']['wall_seconds']/summary['g0']['wall_seconds']
         report['summary'].append(summary);save()
     save()
     print(json.dumps(report['summary'],indent=2),flush=True)

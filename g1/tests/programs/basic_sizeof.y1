@@ -1,0 +1,20 @@
+// test: {"stdout":"ok\n"}
+struct Empty {}
+struct Packed {u8 a;u32 b;u16 c;}
+struct Nested {Packed data;i128 wide;}
+using Matrix=i32[2,3];
+const i32 rows=1+1;
+const i32 columns=3;
+i32[rows,columns] grid;
+assert(grid.len==6u64);
+assert(sizeof(bool)==1u64&&sizeof(char)==4u64);
+assert(sizeof(i8)==1u64&&sizeof(u16)==2u64);
+assert(sizeof(i32)==4u64&&sizeof(f32)==4u64);
+assert(sizeof(u64)==8u64&&sizeof(f64)==8u64);
+assert(sizeof(i128)==16u64&&sizeof(u256)==32u64);
+assert(sizeof(Empty)==0u64&&sizeof(Packed)==12u64);
+assert(sizeof(Nested)==32u64&&sizeof(Packed[2])==24u64);
+assert(sizeof(Matrix)==24u64&&sizeof(i32[2][3])==24u64);
+const u64 size=sizeof(i32[rows,columns]);
+assert(size==24u64);
+out("ok\n");

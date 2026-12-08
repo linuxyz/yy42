@@ -1,0 +1,15 @@
+
+ Performance counter stats for 'taskset -c 0 /data/codex/yy42/build/final-typed-runtime-20261207/sdk/y1-g0 /data/codex/yy42/build/nbody-20261207/examples/benchmarks/n-body.y1 100000':
+
+   <not supported>      cycles:u                                                              
+   <not supported>      instructions:u                                                        
+   <not supported>      branches:u                                                            
+   <not supported>      branch-misses:u                                                       
+   <not supported>      cache-misses:u                                                        
+
+       2.126077853 seconds time elapsed
+
+       2.086819000 seconds user
+       0.009855000 seconds sys
+
+

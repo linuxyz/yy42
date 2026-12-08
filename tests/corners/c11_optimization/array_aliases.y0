@@ -1,0 +1,12 @@
+// test: {}
+fn update(i32[] a,i32[] b){
+    i32 i;
+    while(i<a.len){a[i]+=b[i];b[i]+=1;i+=1;}
+}
+i32[3] fixed=[1,2,3];
+update(fixed,fixed);
+assert(fixed[0]==3&&fixed[1]==5&&fixed[2]==7);
+i32[*] varying=[4,5,6];
+update(varying,varying);
+assert(varying[0]==9&&varying[1]==11&&varying[2]==13);
+out("ok\n");

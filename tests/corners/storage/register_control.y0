@@ -1,0 +1,20 @@
+// coding: utf-8
+// test: {"phase":"run"}
+fn run(f32[,] a,i32 limit){
+    f32 total;
+    for(i32 i=0;i<limit;i+=1){
+        if(i==1){continue;}
+        if(i==5){break;}
+        i32 row=i%2;
+        f64 x=(i==2?f64(0.25):sqrt(4.0));
+        a[row,0]+=f32(x);
+        total+=f32(x);
+        a[row,1]=total;
+        bool safe=false && a[99,99]>f32(0);
+        bool other=true || a[99,99]>f32(0);
+    }
+}
+f32[2,2] a;run(a,10);assert(a[0,0]==f32(4.25) && a[1,0]==f32(2.0));
+assert(a[0,1]==f32(6.25) && a[1,1]==f32(4.25));
+run(a,0);assert(a[0,0]==f32(4.25));
+out("ok\n");

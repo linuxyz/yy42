@@ -1,0 +1,4 @@
+// test: {"phase":"compile"}
+out("must not execute\n");
+i32 label=1;
+switch(1){case label: out("bad");default: out("bad");}

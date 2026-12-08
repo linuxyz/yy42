@@ -1,0 +1,3002 @@
+{
+  "host": "c48vkwuuasc1b",
+  "platform": "Linux-5.14.0-611.30.1.el9_7.x86_64-x86_64-with-glibc2.34",
+  "affinity_cpu": 0,
+  "cpu": "Intel(R) Xeon(R) Gold 6148 CPU @ 2.40GHz",
+  "versions": {
+    "python": "3.9.25",
+    "node": "v26.14.0"
+  },
+  "g0_sha256": "835b2581719c68e47b908476bba786c0da540624aff42e47c9dacee7548b6e18",
+  "repeats": 3,
+  "warmups": 1,
+  "methodology": "One pinned CPU; fresh process per sample; one excluded warmup; rotating order; median wall includes startup. Python -OO, Node default JIT; identical previous benchmark sources. No native substitution.",
+  "compilation": [
+    {
+      "benchmark": "fannkuch-redux-optimized",
+      "exit": 0,
+      "stdout": "",
+      "stderr": "",
+      "source_sha256": {
+        "g0": "a80e9fa22b03cfe1acab85f6f3370d24ac0b2421d19df9d829003bc6d1efa41f",
+        "python": "2d2b1fadeb7d953e1889c615166f64304b9b59b3135ec91c4957e37ccc77f308",
+        "node": "e9a0e495fcf52db65f016c568b132647531db18c49b2e3d384f2b20022f1c0d7"
+      }
+    },
+    {
+      "benchmark": "spectral-norm",
+      "exit": 0,
+      "stdout": "",
+      "stderr": "",
+      "source_sha256": {
+        "g0": "fe5a95083f0bd0568d5ffc9cbb649be7ea77c16e4f15bbbce214d73fab250c22",
+        "python": "8fc404fec13a3c15c8cc0af35dc3ae9c74acd7edeecb81b0cd625957f5bd209d",
+        "node": "bd7ece987bf73109ffa446fc90b940e12394660633aece14d0e2f22aa09bf427"
+      }
+    },
+    {
+      "benchmark": "n-body",
+      "exit": 0,
+      "stdout": "",
+      "stderr": "",
+      "source_sha256": {
+        "g0": "29ebd118f021135143470fcbb3348358c7688dceb3261363917f708285b39919",
+        "python": "97e3d1c65f93842e65a135107c5216f7d3da22c17d50663b98c6537f73146625",
+        "node": "67ea7e2c7b585178a203be64d94cc7b4adb34ac2fe228e3686563b39c5debe73"
+      }
+    }
+  ],
+  "measurements": [
+    {
+      "command": [
+        "/data/codex/g1-linux-validation-20261207/build/benchmark-native-bf41844865/fannkuch-redux-optimized",
+        "8"
+      ],
+      "exit": 0,
+      "timeout": false,
+      "wall_seconds": 0.01143271615728736,
+      "cpu_seconds": 0.009253,
+      "peak_rss_kib": 9636,
+      "stdout": "1616\nPfannkuchen(8) = 22\n",
+      "stderr": "",
+      "benchmark": "fannkuch-redux-optimized",
+      "n": 8,
+      "implementation": "g1-native",
+      "iteration": -1,
+      "warmup": true,
+      "correct": true
+    },
+    {
+      "command": [
+        "/data/codex/g1-linux-validation-20261207/build/g0/y1-g0",
+        "/data/codex/g1-linux-validation-20261207/examples/benchmarks/fannkuch-redux-optimized.y1",
+        "8"
+      ],
+      "exit": 0,
+      "timeout": false,
+      "wall_seconds": 0.07477599801495671,
+      "cpu_seconds": 0.068964,
+      "peak_rss_kib": 9792,
+      "stdout": "1616\nPfannkuchen(8) = 22\n",
+      "stderr": "",
+      "benchmark": "fannkuch-redux-optimized",
+      "n": 8,
+      "implementation": "g0",
+      "iteration": -1,
+      "warmup": true,
+      "correct": true
+    },
+    {
+      "command": [
+        "/data/codex/g1-linux-validation-20261207/build/benchmark-native-bf41844865/fannkuch-redux-optimized-g0-O2",
+        "8"
+      ],
+      "exit": 0,
+      "timeout": false,
+      "wall_seconds": 0.01326875388622284,
+      "cpu_seconds": 0.010647,
+      "peak_rss_kib": 9684,
+      "stdout": "1616\nPfannkuchen(8) = 22\n",
+      "stderr": "",
+      "benchmark": "fannkuch-redux-optimized",
+      "n": 8,
+      "implementation": "g0-native-O2",
+      "iteration": -1,
+      "warmup": true,
+      "correct": true
+    },
+    {
+      "command": [
+        "/usr/bin/python3",
+        "-OO",
+        "/data/codex/g1-linux-validation-20261207/examples/benchmarks/fannkuch-redux-optimized.py",
+        "8"
+      ],
+      "exit": 0,
+      "timeout": false,
+      "wall_seconds": 0.12314805085770786,
+      "cpu_seconds": 0.114697,
+      "peak_rss_kib": 9820,
+      "stdout": "1616\nPfannkuchen(8) = 22\n",
+      "stderr": "",
+      "benchmark": "fannkuch-redux-optimized",
+      "n": 8,
+      "implementation": "python",
+      "iteration": -1,
+      "warmup": true,
+      "correct": true
+    },
+    {
+      "command": [
+        "/data/codex/yy42/build/fannkuch/node",
+        "/data/codex/g1-linux-validation-20261207/examples/benchmarks/fannkuch-redux-optimized.js",
+        "8"
+      ],
+      "exit": 0,
+      "timeout": false,
+      "wall_seconds": 0.06747180689126253,
+      "cpu_seconds": 0.060695,
+      "peak_rss_kib": 55744,
+      "stdout": "1616\nPfannkuchen(8) = 22\n",
+      "stderr": "",
+      "benchmark": "fannkuch-redux-optimized",
+      "n": 8,
+      "implementation": "node",
+      "iteration": -1,
+      "warmup": true,
+      "correct": true
+    },
+    {
+      "command": [
+        "/data/codex/g1-linux-validation-20261207/build/g0/y1-g0",
+        "/data/codex/g1-linux-validation-20261207/examples/benchmarks/fannkuch-redux-optimized.y1",
+        "8"
+      ],
+      "exit": 0,
+      "timeout": false,
+      "wall_seconds": 0.08183482894673944,
+      "cpu_seconds": 0.07582499999999999,
+      "peak_rss_kib": 9836,
+      "stdout": "1616\nPfannkuchen(8) = 22\n",
+      "stderr": "",
+      "benchmark": "fannkuch-redux-optimized",
+      "n": 8,
+      "implementation": "g0",
+      "iteration": 0,
+      "warmup": false,
+      "correct": true
+    },
+    {
+      "command": [
+        "/data/codex/g1-linux-validation-20261207/build/benchmark-native-bf41844865/fannkuch-redux-optimized-g0-O2",
+        "8"
+      ],
+      "exit": 0,
+      "timeout": false,
+      "wall_seconds": 0.01339304493740201,
+      "cpu_seconds": 0.009852,
+      "peak_rss_kib": 9840,
+      "stdout": "1616\nPfannkuchen(8) = 22\n",
+      "stderr": "",
+      "benchmark": "fannkuch-redux-optimized",
+      "n": 8,
+      "implementation": "g0-native-O2",
+      "iteration": 0,
+      "warmup": false,
+      "correct": true
+    },
+    {
+      "command": [
+        "/usr/bin/python3",
+        "-OO",
+        "/data/codex/g1-linux-validation-20261207/examples/benchmarks/fannkuch-redux-optimized.py",
+        "8"
+      ],
+      "exit": 0,
+      "timeout": false,
+      "wall_seconds": 0.11995028704404831,
+      "cpu_seconds": 0.113074,
+      "peak_rss_kib": 9724,
+      "stdout": "1616\nPfannkuchen(8) = 22\n",
+      "stderr": "",
+      "benchmark": "fannkuch-redux-optimized",
+      "n": 8,
+      "implementation": "python",
+      "iteration": 0,
+      "warmup": false,
+      "correct": true
+    },
+    {
+      "command": [
+        "/data/codex/yy42/build/fannkuch/node",
+        "/data/codex/g1-linux-validation-20261207/examples/benchmarks/fannkuch-redux-optimized.js",
+        "8"
+      ],
+      "exit": 0,
+      "timeout": false,
+      "wall_seconds": 0.05945494514890015,
+      "cpu_seconds": 0.055132,
+      "peak_rss_kib": 55616,
+      "stdout": "1616\nPfannkuchen(8) = 22\n",
+      "stderr": "",
+      "benchmark": "fannkuch-redux-optimized",
+      "n": 8,
+      "implementation": "node",
+      "iteration": 0,
+      "warmup": false,
+      "correct": true
+    },
+    {
+      "command": [
+        "/data/codex/g1-linux-validation-20261207/build/benchmark-native-bf41844865/fannkuch-redux-optimized",
+        "8"
+      ],
+      "exit": 0,
+      "timeout": false,
+      "wall_seconds": 0.011959566036239266,
+      "cpu_seconds": 0.008556,
+      "peak_rss_kib": 9756,
+      "stdout": "1616\nPfannkuchen(8) = 22\n",
+      "stderr": "",
+      "benchmark": "fannkuch-redux-optimized",
+      "n": 8,
+      "implementation": "g1-native",
+      "iteration": 0,
+      "warmup": false,
+      "correct": true
+    },
+    {
+      "command": [
+        "/data/codex/g1-linux-validation-20261207/build/benchmark-native-bf41844865/fannkuch-redux-optimized-g0-O2",
+        "8"
+      ],
+      "exit": 0,
+      "timeout": false,
+      "wall_seconds": 0.013488712022081017,
+      "cpu_seconds": 0.009916,
+      "peak_rss_kib": 9764,
+      "stdout": "1616\nPfannkuchen(8) = 22\n",
+      "stderr": "",
+      "benchmark": "fannkuch-redux-optimized",
+      "n": 8,
+      "implementation": "g0-native-O2",
+      "iteration": 1,
+      "warmup": false,
+      "correct": true
+    },
+    {
+      "command": [
+        "/usr/bin/python3",
+        "-OO",
+        "/data/codex/g1-linux-validation-20261207/examples/benchmarks/fannkuch-redux-optimized.py",
+        "8"
+      ],
+      "exit": 0,
+      "timeout": false,
+      "wall_seconds": 0.11718766181729734,
+      "cpu_seconds": 0.11214299999999999,
+      "peak_rss_kib": 9768,
+      "stdout": "1616\nPfannkuchen(8) = 22\n",
+      "stderr": "",
+      "benchmark": "fannkuch-redux-optimized",
+      "n": 8,
+      "implementation": "python",
+      "iteration": 1,
+      "warmup": false,
+      "correct": true
+    },
+    {
+      "command": [
+        "/data/codex/yy42/build/fannkuch/node",
+        "/data/codex/g1-linux-validation-20261207/examples/benchmarks/fannkuch-redux-optimized.js",
+        "8"
+      ],
+      "exit": 0,
+      "timeout": false,
+      "wall_seconds": 0.05657321494072676,
+      "cpu_seconds": 0.05341,
+      "peak_rss_kib": 55928,
+      "stdout": "1616\nPfannkuchen(8) = 22\n",
+      "stderr": "",
+      "benchmark": "fannkuch-redux-optimized",
+      "n": 8,
+      "implementation": "node",
+      "iteration": 1,
+      "warmup": false,
+      "correct": true
+    },
+    {
+      "command": [
+        "/data/codex/g1-linux-validation-20261207/build/benchmark-native-bf41844865/fannkuch-redux-optimized",
+        "8"
+      ],
+      "exit": 0,
+      "timeout": false,
+      "wall_seconds": 0.009917729999870062,
+      "cpu_seconds": 0.008126999999999999,
+      "peak_rss_kib": 9780,
+      "stdout": "1616\nPfannkuchen(8) = 22\n",
+      "stderr": "",
+      "benchmark": "fannkuch-redux-optimized",
+      "n": 8,
+      "implementation": "g1-native",
+      "iteration": 1,
+      "warmup": false,
+      "correct": true
+    },
+    {
+      "command": [
+        "/data/codex/g1-linux-validation-20261207/build/g0/y1-g0",
+        "/data/codex/g1-linux-validation-20261207/examples/benchmarks/fannkuch-redux-optimized.y1",
+        "8"
+      ],
+      "exit": 0,
+      "timeout": false,
+      "wall_seconds": 0.0839186180382967,
+      "cpu_seconds": 0.080803,
+      "peak_rss_kib": 9784,
+      "stdout": "1616\nPfannkuchen(8) = 22\n",
+      "stderr": "",
+      "benchmark": "fannkuch-redux-optimized",
+      "n": 8,
+      "implementation": "g0",
+      "iteration": 1,
+      "warmup": false,
+      "correct": true
+    },
+    {
+      "command": [
+        "/usr/bin/python3",
+        "-OO",
+        "/data/codex/g1-linux-validation-20261207/examples/benchmarks/fannkuch-redux-optimized.py",
+        "8"
+      ],
+      "exit": 0,
+      "timeout": false,
+      "wall_seconds": 0.11526281689293683,
+      "cpu_seconds": 0.11190399999999999,
+      "peak_rss_kib": 9796,
+      "stdout": "1616\nPfannkuchen(8) = 22\n",
+      "stderr": "",
+      "benchmark": "fannkuch-redux-optimized",
+      "n": 8,
+      "implementation": "python",
+      "iteration": 2,
+      "warmup": false,
+      "correct": true
+    },
+    {
+      "command": [
+        "/data/codex/yy42/build/fannkuch/node",
+        "/data/codex/g1-linux-validation-20261207/examples/benchmarks/fannkuch-redux-optimized.js",
+        "8"
+      ],
+      "exit": 0,
+      "timeout": false,
+      "wall_seconds": 0.05766891781240702,
+      "cpu_seconds": 0.055575,
+      "peak_rss_kib": 55800,
+      "stdout": "1616\nPfannkuchen(8) = 22\n",
+      "stderr": "",
+      "benchmark": "fannkuch-redux-optimized",
+      "n": 8,
+      "implementation": "node",
+      "iteration": 2,
+      "warmup": false,
+      "correct": true
+    },
+    {
+      "command": [
+        "/data/codex/g1-linux-validation-20261207/build/benchmark-native-bf41844865/fannkuch-redux-optimized",
+        "8"
+      ],
+      "exit": 0,
+      "timeout": false,
+      "wall_seconds": 0.009772997116670012,
+      "cpu_seconds": 0.008537,
+      "peak_rss_kib": 9812,
+      "stdout": "1616\nPfannkuchen(8) = 22\n",
+      "stderr": "",
+      "benchmark": "fannkuch-redux-optimized",
+      "n": 8,
+      "implementation": "g1-native",
+      "iteration": 2,
+      "warmup": false,
+      "correct": true
+    },
+    {
+      "command": [
+        "/data/codex/g1-linux-validation-20261207/build/g0/y1-g0",
+        "/data/codex/g1-linux-validation-20261207/examples/benchmarks/fannkuch-redux-optimized.y1",
+        "8"
+      ],
+      "exit": 0,
+      "timeout": false,
+      "wall_seconds": 0.0807292740792036,
+      "cpu_seconds": 0.079186,
+      "peak_rss_kib": 9812,
+      "stdout": "1616\nPfannkuchen(8) = 22\n",
+      "stderr": "",
+      "benchmark": "fannkuch-redux-optimized",
+      "n": 8,
+      "implementation": "g0",
+      "iteration": 2,
+      "warmup": false,
+      "correct": true
+    },
+    {
+      "command": [
+        "/data/codex/g1-linux-validation-20261207/build/benchmark-native-bf41844865/fannkuch-redux-optimized-g0-O2",
+        "8"
+      ],
+      "exit": 0,
+      "timeout": false,
+      "wall_seconds": 0.01182509888894856,
+      "cpu_seconds": 0.010710999999999998,
+      "peak_rss_kib": 9892,
+      "stdout": "1616\nPfannkuchen(8) = 22\n",
+      "stderr": "",
+      "benchmark": "fannkuch-redux-optimized",
+      "n": 8,
+      "implementation": "g0-native-O2",
+      "iteration": 2,
+      "warmup": false,
+      "correct": true
+    },
+    {
+      "command": [
+        "/data/codex/g1-linux-validation-20261207/build/benchmark-native-bf41844865/fannkuch-redux-optimized",
+        "9"
+      ],
+      "exit": 0,
+      "timeout": false,
+      "wall_seconds": 0.06498096417635679,
+      "cpu_seconds": 0.063273,
+      "peak_rss_kib": 9816,
+      "stdout": "8629\nPfannkuchen(9) = 30\n",
+      "stderr": "",
+      "benchmark": "fannkuch-redux-optimized",
+      "n": 9,
+      "implementation": "g1-native",
+      "iteration": -1,
+      "warmup": true,
+      "correct": true
+    },
+    {
+      "command": [
+        "/data/codex/g1-linux-validation-20261207/build/g0/y1-g0",
+        "/data/codex/g1-linux-validation-20261207/examples/benchmarks/fannkuch-redux-optimized.y1",
+        "9"
+      ],
+      "exit": 0,
+      "timeout": false,
+      "wall_seconds": 0.7472040210850537,
+      "cpu_seconds": 0.7403329999999999,
+      "peak_rss_kib": 9948,
+      "stdout": "8629\nPfannkuchen(9) = 30\n",
+      "stderr": "",
+      "benchmark": "fannkuch-redux-optimized",
+      "n": 9,
+      "implementation": "g0",
+      "iteration": -1,
+      "warmup": true,
+      "correct": true
+    },
+    {
+      "command": [
+        "/data/codex/g1-linux-validation-20261207/build/benchmark-native-bf41844865/fannkuch-redux-optimized-g0-O2",
+        "9"
+      ],
+      "exit": 0,
+      "timeout": false,
+      "wall_seconds": 0.07981754001230001,
+      "cpu_seconds": 0.07776599999999999,
+      "peak_rss_kib": 9824,
+      "stdout": "8629\nPfannkuchen(9) = 30\n",
+      "stderr": "",
+      "benchmark": "fannkuch-redux-optimized",
+      "n": 9,
+      "implementation": "g0-native-O2",
+      "iteration": -1,
+      "warmup": true,
+      "correct": true
+    },
+    {
+      "command": [
+        "/usr/bin/python3",
+        "-OO",
+        "/data/codex/g1-linux-validation-20261207/examples/benchmarks/fannkuch-redux-optimized.py",
+        "9"
+      ],
+      "exit": 0,
+      "timeout": false,
+      "wall_seconds": 1.2414171630516648,
+      "cpu_seconds": 1.229594,
+      "peak_rss_kib": 9828,
+      "stdout": "8629\nPfannkuchen(9) = 30\n",
+      "stderr": "",
+      "benchmark": "fannkuch-redux-optimized",
+      "n": 9,
+      "implementation": "python",
+      "iteration": -1,
+      "warmup": true,
+      "correct": true
+    },
+    {
+      "command": [
+        "/data/codex/yy42/build/fannkuch/node",
+        "/data/codex/g1-linux-validation-20261207/examples/benchmarks/fannkuch-redux-optimized.js",
+        "9"
+      ],
+      "exit": 0,
+      "timeout": false,
+      "wall_seconds": 0.08822812279686332,
+      "cpu_seconds": 0.08551,
+      "peak_rss_kib": 55672,
+      "stdout": "8629\nPfannkuchen(9) = 30\n",
+      "stderr": "",
+      "benchmark": "fannkuch-redux-optimized",
+      "n": 9,
+      "implementation": "node",
+      "iteration": -1,
+      "warmup": true,
+      "correct": true
+    },
+    {
+      "command": [
+        "/data/codex/g1-linux-validation-20261207/build/g0/y1-g0",
+        "/data/codex/g1-linux-validation-20261207/examples/benchmarks/fannkuch-redux-optimized.y1",
+        "9"
+      ],
+      "exit": 0,
+      "timeout": false,
+      "wall_seconds": 0.7324416809715331,
+      "cpu_seconds": 0.725182,
+      "peak_rss_kib": 9840,
+      "stdout": "8629\nPfannkuchen(9) = 30\n",
+      "stderr": "",
+      "benchmark": "fannkuch-redux-optimized",
+      "n": 9,
+      "implementation": "g0",
+      "iteration": 0,
+      "warmup": false,
+      "correct": true
+    },
+    {
+      "command": [
+        "/data/codex/g1-linux-validation-20261207/build/benchmark-native-bf41844865/fannkuch-redux-optimized-g0-O2",
+        "9"
+      ],
+      "exit": 0,
+      "timeout": false,
+      "wall_seconds": 0.07894333894364536,
+      "cpu_seconds": 0.076854,
+      "peak_rss_kib": 9840,
+      "stdout": "8629\nPfannkuchen(9) = 30\n",
+      "stderr": "",
+      "benchmark": "fannkuch-redux-optimized",
+      "n": 9,
+      "implementation": "g0-native-O2",
+      "iteration": 0,
+      "warmup": false,
+      "correct": true
+    },
+    {
+      "command": [
+        "/usr/bin/python3",
+        "-OO",
+        "/data/codex/g1-linux-validation-20261207/examples/benchmarks/fannkuch-redux-optimized.py",
+        "9"
+      ],
+      "exit": 0,
+      "timeout": false,
+      "wall_seconds": 1.0682034101337194,
+      "cpu_seconds": 1.056014,
+      "peak_rss_kib": 9848,
+      "stdout": "8629\nPfannkuchen(9) = 30\n",
+      "stderr": "",
+      "benchmark": "fannkuch-redux-optimized",
+      "n": 9,
+      "implementation": "python",
+      "iteration": 0,
+      "warmup": false,
+      "correct": true
+    },
+    {
+      "command": [
+        "/data/codex/yy42/build/fannkuch/node",
+        "/data/codex/g1-linux-validation-20261207/examples/benchmarks/fannkuch-redux-optimized.js",
+        "9"
+      ],
+      "exit": 0,
+      "timeout": false,
+      "wall_seconds": 0.07681615906767547,
+      "cpu_seconds": 0.07495099999999999,
+      "peak_rss_kib": 55416,
+      "stdout": "8629\nPfannkuchen(9) = 30\n",
+      "stderr": "",
+      "benchmark": "fannkuch-redux-optimized",
+      "n": 9,
+      "implementation": "node",
+      "iteration": 0,
+      "warmup": false,
+      "correct": true
+    },
+    {
+      "command": [
+        "/data/codex/g1-linux-validation-20261207/build/benchmark-native-bf41844865/fannkuch-redux-optimized",
+        "9"
+      ],
+      "exit": 0,
+      "timeout": false,
+      "wall_seconds": 0.06513779214583337,
+      "cpu_seconds": 0.06265899999999999,
+      "peak_rss_kib": 9860,
+      "stdout": "8629\nPfannkuchen(9) = 30\n",
+      "stderr": "",
+      "benchmark": "fannkuch-redux-optimized",
+      "n": 9,
+      "implementation": "g1-native",
+      "iteration": 0,
+      "warmup": false,
+      "correct": true
+    },
+    {
+      "command": [
+        "/data/codex/g1-linux-validation-20261207/build/benchmark-native-bf41844865/fannkuch-redux-optimized-g0-O2",
+        "9"
+      ],
+      "exit": 0,
+      "timeout": false,
+      "wall_seconds": 0.08399087307043374,
+      "cpu_seconds": 0.081423,
+      "peak_rss_kib": 9868,
+      "stdout": "8629\nPfannkuchen(9) = 30\n",
+      "stderr": "",
+      "benchmark": "fannkuch-redux-optimized",
+      "n": 9,
+      "implementation": "g0-native-O2",
+      "iteration": 1,
+      "warmup": false,
+      "correct": true
+    },
+    {
+      "command": [
+        "/usr/bin/python3",
+        "-OO",
+        "/data/codex/g1-linux-validation-20261207/examples/benchmarks/fannkuch-redux-optimized.py",
+        "9"
+      ],
+      "exit": 0,
+      "timeout": false,
+      "wall_seconds": 1.1228854688815773,
+      "cpu_seconds": 1.111836,
+      "peak_rss_kib": 9876,
+      "stdout": "8629\nPfannkuchen(9) = 30\n",
+      "stderr": "",
+      "benchmark": "fannkuch-redux-optimized",
+      "n": 9,
+      "implementation": "python",
+      "iteration": 1,
+      "warmup": false,
+      "correct": true
+    },
+    {
+      "command": [
+        "/data/codex/yy42/build/fannkuch/node",
+        "/data/codex/g1-linux-validation-20261207/examples/benchmarks/fannkuch-redux-optimized.js",
+        "9"
+      ],
+      "exit": 0,
+      "timeout": false,
+      "wall_seconds": 0.07655186299234629,
+      "cpu_seconds": 0.074321,
+      "peak_rss_kib": 55744,
+      "stdout": "8629\nPfannkuchen(9) = 30\n",
+      "stderr": "",
+      "benchmark": "fannkuch-redux-optimized",
+      "n": 9,
+      "implementation": "node",
+      "iteration": 1,
+      "warmup": false,
+      "correct": true
+    },
+    {
+      "command": [
+        "/data/codex/g1-linux-validation-20261207/build/benchmark-native-bf41844865/fannkuch-redux-optimized",
+        "9"
+      ],
+      "exit": 0,
+      "timeout": false,
+      "wall_seconds": 0.06211983296088874,
+      "cpu_seconds": 0.059726,
+      "peak_rss_kib": 9908,
+      "stdout": "8629\nPfannkuchen(9) = 30\n",
+      "stderr": "",
+      "benchmark": "fannkuch-redux-optimized",
+      "n": 9,
+      "implementation": "g1-native",
+      "iteration": 1,
+      "warmup": false,
+      "correct": true
+    },
+    {
+      "command": [
+        "/data/codex/g1-linux-validation-20261207/build/g0/y1-g0",
+        "/data/codex/g1-linux-validation-20261207/examples/benchmarks/fannkuch-redux-optimized.y1",
+        "9"
+      ],
+      "exit": 0,
+      "timeout": false,
+      "wall_seconds": 0.7043451338540763,
+      "cpu_seconds": 0.697214,
+      "peak_rss_kib": 9916,
+      "stdout": "8629\nPfannkuchen(9) = 30\n",
+      "stderr": "",
+      "benchmark": "fannkuch-redux-optimized",
+      "n": 9,
+      "implementation": "g0",
+      "iteration": 1,
+      "warmup": false,
+      "correct": true
+    },
+    {
+      "command": [
+        "/usr/bin/python3",
+        "-OO",
+        "/data/codex/g1-linux-validation-20261207/examples/benchmarks/fannkuch-redux-optimized.py",
+        "9"
+      ],
+      "exit": 0,
+      "timeout": false,
+      "wall_seconds": 1.1329805271234363,
+      "cpu_seconds": 1.1201919999999999,
+      "peak_rss_kib": 9920,
+      "stdout": "8629\nPfannkuchen(9) = 30\n",
+      "stderr": "",
+      "benchmark": "fannkuch-redux-optimized",
+      "n": 9,
+      "implementation": "python",
+      "iteration": 2,
+      "warmup": false,
+      "correct": true
+    },
+    {
+      "command": [
+        "/data/codex/yy42/build/fannkuch/node",
+        "/data/codex/g1-linux-validation-20261207/examples/benchmarks/fannkuch-redux-optimized.js",
+        "9"
+      ],
+      "exit": 0,
+      "timeout": false,
+      "wall_seconds": 0.08344577392563224,
+      "cpu_seconds": 0.08155799999999999,
+      "peak_rss_kib": 55672,
+      "stdout": "8629\nPfannkuchen(9) = 30\n",
+      "stderr": "",
+      "benchmark": "fannkuch-redux-optimized",
+      "n": 9,
+      "implementation": "node",
+      "iteration": 2,
+      "warmup": false,
+      "correct": true
+    },
+    {
+      "command": [
+        "/data/codex/g1-linux-validation-20261207/build/benchmark-native-bf41844865/fannkuch-redux-optimized",
+        "9"
+      ],
+      "exit": 0,
+      "timeout": false,
+      "wall_seconds": 0.09220039797946811,
+      "cpu_seconds": 0.089347,
+      "peak_rss_kib": 9924,
+      "stdout": "8629\nPfannkuchen(9) = 30\n",
+      "stderr": "",
+      "benchmark": "fannkuch-redux-optimized",
+      "n": 9,
+      "implementation": "g1-native",
+      "iteration": 2,
+      "warmup": false,
+      "correct": true
+    },
+    {
+      "command": [
+        "/data/codex/g1-linux-validation-20261207/build/g0/y1-g0",
+        "/data/codex/g1-linux-validation-20261207/examples/benchmarks/fannkuch-redux-optimized.y1",
+        "9"
+      ],
+      "exit": 0,
+      "timeout": false,
+      "wall_seconds": 0.7744538099505007,
+      "cpu_seconds": 0.7663249999999999,
+      "peak_rss_kib": 9928,
+      "stdout": "8629\nPfannkuchen(9) = 30\n",
+      "stderr": "",
+      "benchmark": "fannkuch-redux-optimized",
+      "n": 9,
+      "implementation": "g0",
+      "iteration": 2,
+      "warmup": false,
+      "correct": true
+    },
+    {
+      "command": [
+        "/data/codex/g1-linux-validation-20261207/build/benchmark-native-bf41844865/fannkuch-redux-optimized-g0-O2",
+        "9"
+      ],
+      "exit": 0,
+      "timeout": false,
+      "wall_seconds": 0.07943426701240242,
+      "cpu_seconds": 0.07617299999999999,
+      "peak_rss_kib": 9928,
+      "stdout": "8629\nPfannkuchen(9) = 30\n",
+      "stderr": "",
+      "benchmark": "fannkuch-redux-optimized",
+      "n": 9,
+      "implementation": "g0-native-O2",
+      "iteration": 2,
+      "warmup": false,
+      "correct": true
+    },
+    {
+      "command": [
+        "/data/codex/g1-linux-validation-20261207/build/benchmark-native-bf41844865/spectral-norm",
+        "100"
+      ],
+      "exit": 0,
+      "timeout": false,
+      "wall_seconds": 0.015408483101055026,
+      "cpu_seconds": 0.013242,
+      "peak_rss_kib": 10568,
+      "stdout": "1.274219991\n",
+      "stderr": "",
+      "benchmark": "spectral-norm",
+      "n": 100,
+      "implementation": "g1-native",
+      "iteration": -1,
+      "warmup": true,
+      "correct": true
+    },
+    {
+      "command": [
+        "/data/codex/g1-linux-validation-20261207/build/g0/y1-g0",
+        "/data/codex/g1-linux-validation-20261207/examples/benchmarks/spectral-norm.y1",
+        "100"
+      ],
+      "exit": 0,
+      "timeout": false,
+      "wall_seconds": 0.12292233412154019,
+      "cpu_seconds": 0.11615199999999999,
+      "peak_rss_kib": 10572,
+      "stdout": "1.274219991\n",
+      "stderr": "",
+      "benchmark": "spectral-norm",
+      "n": 100,
+      "implementation": "g0",
+      "iteration": -1,
+      "warmup": true,
+      "correct": true
+    },
+    {
+      "command": [
+        "/data/codex/g1-linux-validation-20261207/build/benchmark-native-bf41844865/spectral-norm-g0-O2",
+        "100"
+      ],
+      "exit": 0,
+      "timeout": false,
+      "wall_seconds": 0.018028270918875933,
+      "cpu_seconds": 0.015681999999999998,
+      "peak_rss_kib": 10572,
+      "stdout": "1.274219991\n",
+      "stderr": "",
+      "benchmark": "spectral-norm",
+      "n": 100,
+      "implementation": "g0-native-O2",
+      "iteration": -1,
+      "warmup": true,
+      "correct": true
+    },
+    {
+      "command": [
+        "/usr/bin/python3",
+        "-OO",
+        "/data/codex/g1-linux-validation-20261207/examples/benchmarks/spectral-norm.py",
+        "100"
+      ],
+      "exit": 0,
+      "timeout": false,
+      "wall_seconds": 0.1584355989471078,
+      "cpu_seconds": 0.137043,
+      "peak_rss_kib": 10576,
+      "stdout": "1.274219991\n",
+      "stderr": "",
+      "benchmark": "spectral-norm",
+      "n": 100,
+      "implementation": "python",
+      "iteration": -1,
+      "warmup": true,
+      "correct": true
+    },
+    {
+      "command": [
+        "/data/codex/yy42/build/fannkuch/node",
+        "/data/codex/g1-linux-validation-20261207/examples/benchmarks/spectral-norm.js",
+        "100"
+      ],
+      "exit": 0,
+      "timeout": false,
+      "wall_seconds": 0.06311010895296931,
+      "cpu_seconds": 0.055284,
+      "peak_rss_kib": 56156,
+      "stdout": "1.274219991\n",
+      "stderr": "",
+      "benchmark": "spectral-norm",
+      "n": 100,
+      "implementation": "node",
+      "iteration": -1,
+      "warmup": true,
+      "correct": true
+    },
+    {
+      "command": [
+        "/data/codex/g1-linux-validation-20261207/build/g0/y1-g0",
+        "/data/codex/g1-linux-validation-20261207/examples/benchmarks/spectral-norm.y1",
+        "100"
+      ],
+      "exit": 0,
+      "timeout": false,
+      "wall_seconds": 0.12723866710439324,
+      "cpu_seconds": 0.12088399999999999,
+      "peak_rss_kib": 10460,
+      "stdout": "1.274219991\n",
+      "stderr": "",
+      "benchmark": "spectral-norm",
+      "n": 100,
+      "implementation": "g0",
+      "iteration": 0,
+      "warmup": false,
+      "correct": true
+    },
+    {
+      "command": [
+        "/data/codex/g1-linux-validation-20261207/build/benchmark-native-bf41844865/spectral-norm-g0-O2",
+        "100"
+      ],
+      "exit": 0,
+      "timeout": false,
+      "wall_seconds": 0.02702001202851534,
+      "cpu_seconds": 0.023401,
+      "peak_rss_kib": 10592,
+      "stdout": "1.274219991\n",
+      "stderr": "",
+      "benchmark": "spectral-norm",
+      "n": 100,
+      "implementation": "g0-native-O2",
+      "iteration": 0,
+      "warmup": false,
+      "correct": true
+    },
+    {
+      "command": [
+        "/usr/bin/python3",
+        "-OO",
+        "/data/codex/g1-linux-validation-20261207/examples/benchmarks/spectral-norm.py",
+        "100"
+      ],
+      "exit": 0,
+      "timeout": false,
+      "wall_seconds": 0.1675560660660267,
+      "cpu_seconds": 0.13574699999999998,
+      "peak_rss_kib": 10468,
+      "stdout": "1.274219991\n",
+      "stderr": "",
+      "benchmark": "spectral-norm",
+      "n": 100,
+      "implementation": "python",
+      "iteration": 0,
+      "warmup": false,
+      "correct": true
+    },
+    {
+      "command": [
+        "/data/codex/yy42/build/fannkuch/node",
+        "/data/codex/g1-linux-validation-20261207/examples/benchmarks/spectral-norm.js",
+        "100"
+      ],
+      "exit": 0,
+      "timeout": false,
+      "wall_seconds": 0.07022993010468781,
+      "cpu_seconds": 0.060303999999999996,
+      "peak_rss_kib": 56028,
+      "stdout": "1.274219991\n",
+      "stderr": "",
+      "benchmark": "spectral-norm",
+      "n": 100,
+      "implementation": "node",
+      "iteration": 0,
+      "warmup": false,
+      "correct": true
+    },
+    {
+      "command": [
+        "/data/codex/g1-linux-validation-20261207/build/benchmark-native-bf41844865/spectral-norm",
+        "100"
+      ],
+      "exit": 0,
+      "timeout": false,
+      "wall_seconds": 0.017811218975111842,
+      "cpu_seconds": 0.014720999999999998,
+      "peak_rss_kib": 10604,
+      "stdout": "1.274219991\n",
+      "stderr": "",
+      "benchmark": "spectral-norm",
+      "n": 100,
+      "implementation": "g1-native",
+      "iteration": 0,
+      "warmup": false,
+      "correct": true
+    },
+    {
+      "command": [
+        "/data/codex/g1-linux-validation-20261207/build/benchmark-native-bf41844865/spectral-norm-g0-O2",
+        "100"
+      ],
+      "exit": 0,
+      "timeout": false,
+      "wall_seconds": 0.018781870137900114,
+      "cpu_seconds": 0.016579,
+      "peak_rss_kib": 10480,
+      "stdout": "1.274219991\n",
+      "stderr": "",
+      "benchmark": "spectral-norm",
+      "n": 100,
+      "implementation": "g0-native-O2",
+      "iteration": 1,
+      "warmup": false,
+      "correct": true
+    },
+    {
+      "command": [
+        "/usr/bin/python3",
+        "-OO",
+        "/data/codex/g1-linux-validation-20261207/examples/benchmarks/spectral-norm.py",
+        "100"
+      ],
+      "exit": 0,
+      "timeout": false,
+      "wall_seconds": 0.16605987795628607,
+      "cpu_seconds": 0.13852599999999998,
+      "peak_rss_kib": 10480,
+      "stdout": "1.274219991\n",
+      "stderr": "",
+      "benchmark": "spectral-norm",
+      "n": 100,
+      "implementation": "python",
+      "iteration": 1,
+      "warmup": false,
+      "correct": true
+    },
+    {
+      "command": [
+        "/data/codex/yy42/build/fannkuch/node",
+        "/data/codex/g1-linux-validation-20261207/examples/benchmarks/spectral-norm.js",
+        "100"
+      ],
+      "exit": 0,
+      "timeout": false,
+      "wall_seconds": 0.07398176589049399,
+      "cpu_seconds": 0.06589999999999999,
+      "peak_rss_kib": 56156,
+      "stdout": "1.274219991\n",
+      "stderr": "",
+      "benchmark": "spectral-norm",
+      "n": 100,
+      "implementation": "node",
+      "iteration": 1,
+      "warmup": false,
+      "correct": true
+    },
+    {
+      "command": [
+        "/data/codex/g1-linux-validation-20261207/build/benchmark-native-bf41844865/spectral-norm",
+        "100"
+      ],
+      "exit": 0,
+      "timeout": false,
+      "wall_seconds": 0.015276554971933365,
+      "cpu_seconds": 0.013382,
+      "peak_rss_kib": 10620,
+      "stdout": "1.274219991\n",
+      "stderr": "",
+      "benchmark": "spectral-norm",
+      "n": 100,
+      "implementation": "g1-native",
+      "iteration": 1,
+      "warmup": false,
+      "correct": true
+    },
+    {
+      "command": [
+        "/data/codex/g1-linux-validation-20261207/build/g0/y1-g0",
+        "/data/codex/g1-linux-validation-20261207/examples/benchmarks/spectral-norm.y1",
+        "100"
+      ],
+      "exit": 0,
+      "timeout": false,
+      "wall_seconds": 0.12181188282556832,
+      "cpu_seconds": 0.11817399999999999,
+      "peak_rss_kib": 10496,
+      "stdout": "1.274219991\n",
+      "stderr": "",
+      "benchmark": "spectral-norm",
+      "n": 100,
+      "implementation": "g0",
+      "iteration": 1,
+      "warmup": false,
+      "correct": true
+    },
+    {
+      "command": [
+        "/usr/bin/python3",
+        "-OO",
+        "/data/codex/g1-linux-validation-20261207/examples/benchmarks/spectral-norm.py",
+        "100"
+      ],
+      "exit": 0,
+      "timeout": false,
+      "wall_seconds": 0.14703929889947176,
+      "cpu_seconds": 0.1435,
+      "peak_rss_kib": 10628,
+      "stdout": "1.274219991\n",
+      "stderr": "",
+      "benchmark": "spectral-norm",
+      "n": 100,
+      "implementation": "python",
+      "iteration": 2,
+      "warmup": false,
+      "correct": true
+    },
+    {
+      "command": [
+        "/data/codex/yy42/build/fannkuch/node",
+        "/data/codex/g1-linux-validation-20261207/examples/benchmarks/spectral-norm.js",
+        "100"
+      ],
+      "exit": 0,
+      "timeout": false,
+      "wall_seconds": 0.059918557992205024,
+      "cpu_seconds": 0.054805,
+      "peak_rss_kib": 56156,
+      "stdout": "1.274219991\n",
+      "stderr": "",
+      "benchmark": "spectral-norm",
+      "n": 100,
+      "implementation": "node",
+      "iteration": 2,
+      "warmup": false,
+      "correct": true
+    },
+    {
+      "command": [
+        "/data/codex/g1-linux-validation-20261207/build/benchmark-native-bf41844865/spectral-norm",
+        "100"
+      ],
+      "exit": 0,
+      "timeout": false,
+      "wall_seconds": 0.015036867931485176,
+      "cpu_seconds": 0.013234,
+      "peak_rss_kib": 10628,
+      "stdout": "1.274219991\n",
+      "stderr": "",
+      "benchmark": "spectral-norm",
+      "n": 100,
+      "implementation": "g1-native",
+      "iteration": 2,
+      "warmup": false,
+      "correct": true
+    },
+    {
+      "command": [
+        "/data/codex/g1-linux-validation-20261207/build/g0/y1-g0",
+        "/data/codex/g1-linux-validation-20261207/examples/benchmarks/spectral-norm.y1",
+        "100"
+      ],
+      "exit": 0,
+      "timeout": false,
+      "wall_seconds": 0.12481865985319018,
+      "cpu_seconds": 0.11913099999999999,
+      "peak_rss_kib": 10500,
+      "stdout": "1.274219991\n",
+      "stderr": "",
+      "benchmark": "spectral-norm",
+      "n": 100,
+      "implementation": "g0",
+      "iteration": 2,
+      "warmup": false,
+      "correct": true
+    },
+    {
+      "command": [
+        "/data/codex/g1-linux-validation-20261207/build/benchmark-native-bf41844865/spectral-norm-g0-O2",
+        "100"
+      ],
+      "exit": 0,
+      "timeout": false,
+      "wall_seconds": 0.017253873869776726,
+      "cpu_seconds": 0.015429,
+      "peak_rss_kib": 10504,
+      "stdout": "1.274219991\n",
+      "stderr": "",
+      "benchmark": "spectral-norm",
+      "n": 100,
+      "implementation": "g0-native-O2",
+      "iteration": 2,
+      "warmup": false,
+      "correct": true
+    },
+    {
+      "command": [
+        "/data/codex/g1-linux-validation-20261207/build/benchmark-native-bf41844865/spectral-norm",
+        "300"
+      ],
+      "exit": 0,
+      "timeout": false,
+      "wall_seconds": 0.098965082783252,
+      "cpu_seconds": 0.096854,
+      "peak_rss_kib": 10512,
+      "stdout": "1.274223986\n",
+      "stderr": "",
+      "benchmark": "spectral-norm",
+      "n": 300,
+      "implementation": "g1-native",
+      "iteration": -1,
+      "warmup": true,
+      "correct": true
+    },
+    {
+      "command": [
+        "/data/codex/g1-linux-validation-20261207/build/g0/y1-g0",
+        "/data/codex/g1-linux-validation-20261207/examples/benchmarks/spectral-norm.y1",
+        "300"
+      ],
+      "exit": 0,
+      "timeout": false,
+      "wall_seconds": 1.0219427100382745,
+      "cpu_seconds": 1.012932,
+      "peak_rss_kib": 10516,
+      "stdout": "1.274223986\n",
+      "stderr": "",
+      "benchmark": "spectral-norm",
+      "n": 300,
+      "implementation": "g0",
+      "iteration": -1,
+      "warmup": true,
+      "correct": true
+    },
+    {
+      "command": [
+        "/data/codex/g1-linux-validation-20261207/build/benchmark-native-bf41844865/spectral-norm-g0-O2",
+        "300"
+      ],
+      "exit": 0,
+      "timeout": false,
+      "wall_seconds": 0.09465966001152992,
+      "cpu_seconds": 0.091595,
+      "peak_rss_kib": 10516,
+      "stdout": "1.274223986\n",
+      "stderr": "",
+      "benchmark": "spectral-norm",
+      "n": 300,
+      "implementation": "g0-native-O2",
+      "iteration": -1,
+      "warmup": true,
+      "correct": true
+    },
+    {
+      "command": [
+        "/usr/bin/python3",
+        "-OO",
+        "/data/codex/g1-linux-validation-20261207/examples/benchmarks/spectral-norm.py",
+        "300"
+      ],
+      "exit": 0,
+      "timeout": false,
+      "wall_seconds": 1.2413439019583166,
+      "cpu_seconds": 1.2262009999999999,
+      "peak_rss_kib": 10520,
+      "stdout": "1.274223986\n",
+      "stderr": "",
+      "benchmark": "spectral-norm",
+      "n": 300,
+      "implementation": "python",
+      "iteration": -1,
+      "warmup": true,
+      "correct": true
+    },
+    {
+      "command": [
+        "/data/codex/yy42/build/fannkuch/node",
+        "/data/codex/g1-linux-validation-20261207/examples/benchmarks/spectral-norm.js",
+        "300"
+      ],
+      "exit": 0,
+      "timeout": false,
+      "wall_seconds": 0.06704648793675005,
+      "cpu_seconds": 0.064399,
+      "peak_rss_kib": 56152,
+      "stdout": "1.274223986\n",
+      "stderr": "",
+      "benchmark": "spectral-norm",
+      "n": 300,
+      "implementation": "node",
+      "iteration": -1,
+      "warmup": true,
+      "correct": true
+    },
+    {
+      "command": [
+        "/data/codex/g1-linux-validation-20261207/build/g0/y1-g0",
+        "/data/codex/g1-linux-validation-20261207/examples/benchmarks/spectral-norm.y1",
+        "300"
+      ],
+      "exit": 0,
+      "timeout": false,
+      "wall_seconds": 1.0507601199205965,
+      "cpu_seconds": 1.041665,
+      "peak_rss_kib": 10524,
+      "stdout": "1.274223986\n",
+      "stderr": "",
+      "benchmark": "spectral-norm",
+      "n": 300,
+      "implementation": "g0",
+      "iteration": 0,
+      "warmup": false,
+      "correct": true
+    },
+    {
+      "command": [
+        "/data/codex/g1-linux-validation-20261207/build/benchmark-native-bf41844865/spectral-norm-g0-O2",
+        "300"
+      ],
+      "exit": 0,
+      "timeout": false,
+      "wall_seconds": 0.10938181215897202,
+      "cpu_seconds": 0.107191,
+      "peak_rss_kib": 10524,
+      "stdout": "1.274223986\n",
+      "stderr": "",
+      "benchmark": "spectral-norm",
+      "n": 300,
+      "implementation": "g0-native-O2",
+      "iteration": 0,
+      "warmup": false,
+      "correct": true
+    },
+    {
+      "command": [
+        "/usr/bin/python3",
+        "-OO",
+        "/data/codex/g1-linux-validation-20261207/examples/benchmarks/spectral-norm.py",
+        "300"
+      ],
+      "exit": 0,
+      "timeout": false,
+      "wall_seconds": 1.2013842079322785,
+      "cpu_seconds": 1.189176,
+      "peak_rss_kib": 10528,
+      "stdout": "1.274223986\n",
+      "stderr": "",
+      "benchmark": "spectral-norm",
+      "n": 300,
+      "implementation": "python",
+      "iteration": 0,
+      "warmup": false,
+      "correct": true
+    },
+    {
+      "command": [
+        "/data/codex/yy42/build/fannkuch/node",
+        "/data/codex/g1-linux-validation-20261207/examples/benchmarks/spectral-norm.js",
+        "300"
+      ],
+      "exit": 0,
+      "timeout": false,
+      "wall_seconds": 0.06558213010430336,
+      "cpu_seconds": 0.063634,
+      "peak_rss_kib": 56156,
+      "stdout": "1.274223986\n",
+      "stderr": "",
+      "benchmark": "spectral-norm",
+      "n": 300,
+      "implementation": "node",
+      "iteration": 0,
+      "warmup": false,
+      "correct": true
+    },
+    {
+      "command": [
+        "/data/codex/g1-linux-validation-20261207/build/benchmark-native-bf41844865/spectral-norm",
+        "300"
+      ],
+      "exit": 0,
+      "timeout": false,
+      "wall_seconds": 0.09799863584339619,
+      "cpu_seconds": 0.09623,
+      "peak_rss_kib": 10536,
+      "stdout": "1.274223986\n",
+      "stderr": "",
+      "benchmark": "spectral-norm",
+      "n": 300,
+      "implementation": "g1-native",
+      "iteration": 0,
+      "warmup": false,
+      "correct": true
+    },
+    {
+      "command": [
+        "/data/codex/g1-linux-validation-20261207/build/benchmark-native-bf41844865/spectral-norm-g0-O2",
+        "300"
+      ],
+      "exit": 0,
+      "timeout": false,
+      "wall_seconds": 0.09179970598779619,
+      "cpu_seconds": 0.089895,
+      "peak_rss_kib": 10544,
+      "stdout": "1.274223986\n",
+      "stderr": "",
+      "benchmark": "spectral-norm",
+      "n": 300,
+      "implementation": "g0-native-O2",
+      "iteration": 1,
+      "warmup": false,
+      "correct": true
+    },
+    {
+      "command": [
+        "/usr/bin/python3",
+        "-OO",
+        "/data/codex/g1-linux-validation-20261207/examples/benchmarks/spectral-norm.py",
+        "300"
+      ],
+      "exit": 0,
+      "timeout": false,
+      "wall_seconds": 1.3069712829310447,
+      "cpu_seconds": 1.296506,
+      "peak_rss_kib": 10544,
+      "stdout": "1.274223986\n",
+      "stderr": "",
+      "benchmark": "spectral-norm",
+      "n": 300,
+      "implementation": "python",
+      "iteration": 1,
+      "warmup": false,
+      "correct": true
+    },
+    {
+      "command": [
+        "/data/codex/yy42/build/fannkuch/node",
+        "/data/codex/g1-linux-validation-20261207/examples/benchmarks/spectral-norm.js",
+        "300"
+      ],
+      "exit": 0,
+      "timeout": false,
+      "wall_seconds": 0.06695951893925667,
+      "cpu_seconds": 0.0633,
+      "peak_rss_kib": 55776,
+      "stdout": "1.274223986\n",
+      "stderr": "",
+      "benchmark": "spectral-norm",
+      "n": 300,
+      "implementation": "node",
+      "iteration": 1,
+      "warmup": false,
+      "correct": true
+    },
+    {
+      "command": [
+        "/data/codex/g1-linux-validation-20261207/build/benchmark-native-bf41844865/spectral-norm",
+        "300"
+      ],
+      "exit": 0,
+      "timeout": false,
+      "wall_seconds": 0.10162171395495534,
+      "cpu_seconds": 0.09741,
+      "peak_rss_kib": 10552,
+      "stdout": "1.274223986\n",
+      "stderr": "",
+      "benchmark": "spectral-norm",
+      "n": 300,
+      "implementation": "g1-native",
+      "iteration": 1,
+      "warmup": false,
+      "correct": true
+    },
+    {
+      "command": [
+        "/data/codex/g1-linux-validation-20261207/build/g0/y1-g0",
+        "/data/codex/g1-linux-validation-20261207/examples/benchmarks/spectral-norm.y1",
+        "300"
+      ],
+      "exit": 0,
+      "timeout": false,
+      "wall_seconds": 1.0650986130349338,
+      "cpu_seconds": 1.054435,
+      "peak_rss_kib": 10556,
+      "stdout": "1.274223986\n",
+      "stderr": "",
+      "benchmark": "spectral-norm",
+      "n": 300,
+      "implementation": "g0",
+      "iteration": 1,
+      "warmup": false,
+      "correct": true
+    },
+    {
+      "command": [
+        "/usr/bin/python3",
+        "-OO",
+        "/data/codex/g1-linux-validation-20261207/examples/benchmarks/spectral-norm.py",
+        "300"
+      ],
+      "exit": 0,
+      "timeout": false,
+      "wall_seconds": 1.1954627390950918,
+      "cpu_seconds": 1.1855689999999999,
+      "peak_rss_kib": 10568,
+      "stdout": "1.274223986\n",
+      "stderr": "",
+      "benchmark": "spectral-norm",
+      "n": 300,
+      "implementation": "python",
+      "iteration": 2,
+      "warmup": false,
+      "correct": true
+    },
+    {
+      "command": [
+        "/data/codex/yy42/build/fannkuch/node",
+        "/data/codex/g1-linux-validation-20261207/examples/benchmarks/spectral-norm.js",
+        "300"
+      ],
+      "exit": 0,
+      "timeout": false,
+      "wall_seconds": 0.06741276010870934,
+      "cpu_seconds": 0.065463,
+      "peak_rss_kib": 55776,
+      "stdout": "1.274223986\n",
+      "stderr": "",
+      "benchmark": "spectral-norm",
+      "n": 300,
+      "implementation": "node",
+      "iteration": 2,
+      "warmup": false,
+      "correct": true
+    },
+    {
+      "command": [
+        "/data/codex/g1-linux-validation-20261207/build/benchmark-native-bf41844865/spectral-norm",
+        "300"
+      ],
+      "exit": 0,
+      "timeout": false,
+      "wall_seconds": 0.098428854951635,
+      "cpu_seconds": 0.096789,
+      "peak_rss_kib": 10568,
+      "stdout": "1.274223986\n",
+      "stderr": "",
+      "benchmark": "spectral-norm",
+      "n": 300,
+      "implementation": "g1-native",
+      "iteration": 2,
+      "warmup": false,
+      "correct": true
+    },
+    {
+      "command": [
+        "/data/codex/g1-linux-validation-20261207/build/g0/y1-g0",
+        "/data/codex/g1-linux-validation-20261207/examples/benchmarks/spectral-norm.y1",
+        "300"
+      ],
+      "exit": 0,
+      "timeout": false,
+      "wall_seconds": 1.0091909898910671,
+      "cpu_seconds": 0.9998659999999999,
+      "peak_rss_kib": 10568,
+      "stdout": "1.274223986\n",
+      "stderr": "",
+      "benchmark": "spectral-norm",
+      "n": 300,
+      "implementation": "g0",
+      "iteration": 2,
+      "warmup": false,
+      "correct": true
+    },
+    {
+      "command": [
+        "/data/codex/g1-linux-validation-20261207/build/benchmark-native-bf41844865/spectral-norm-g0-O2",
+        "300"
+      ],
+      "exit": 0,
+      "timeout": false,
+      "wall_seconds": 0.09397542895749211,
+      "cpu_seconds": 0.0924,
+      "peak_rss_kib": 10572,
+      "stdout": "1.274223986\n",
+      "stderr": "",
+      "benchmark": "spectral-norm",
+      "n": 300,
+      "implementation": "g0-native-O2",
+      "iteration": 2,
+      "warmup": false,
+      "correct": true
+    },
+    {
+      "command": [
+        "/data/codex/g1-linux-validation-20261207/build/benchmark-native-bf41844865/n-body",
+        "10000"
+      ],
+      "exit": 0,
+      "timeout": false,
+      "wall_seconds": 0.016329837031662464,
+      "cpu_seconds": 0.010125,
+      "peak_rss_kib": 10916,
+      "stdout": "-0.169075164\n-0.169016441\n",
+      "stderr": "",
+      "benchmark": "n-body",
+      "n": 10000,
+      "implementation": "g1-native",
+      "iteration": -1,
+      "warmup": true,
+      "correct": true
+    },
+    {
+      "command": [
+        "/data/codex/g1-linux-validation-20261207/build/g0/y1-g0",
+        "/data/codex/g1-linux-validation-20261207/examples/benchmarks/n-body.y1",
+        "10000"
+      ],
+      "exit": 0,
+      "timeout": false,
+      "wall_seconds": 0.08695679600350559,
+      "cpu_seconds": 0.08104199999999999,
+      "peak_rss_kib": 10920,
+      "stdout": "-0.169075164\n-0.169016441\n",
+      "stderr": "",
+      "benchmark": "n-body",
+      "n": 10000,
+      "implementation": "g0",
+      "iteration": -1,
+      "warmup": true,
+      "correct": true
+    },
+    {
+      "command": [
+        "/data/codex/g1-linux-validation-20261207/build/benchmark-native-bf41844865/n-body-g0-O2",
+        "10000"
+      ],
+      "exit": 0,
+      "timeout": false,
+      "wall_seconds": 0.030261537060141563,
+      "cpu_seconds": 0.012881,
+      "peak_rss_kib": 10796,
+      "stdout": "-0.169075164\n-0.169016441\n",
+      "stderr": "",
+      "benchmark": "n-body",
+      "n": 10000,
+      "implementation": "g0-native-O2",
+      "iteration": -1,
+      "warmup": true,
+      "correct": true
+    },
+    {
+      "command": [
+        "/usr/bin/python3",
+        "-OO",
+        "/data/codex/g1-linux-validation-20261207/examples/benchmarks/n-body.py",
+        "10000"
+      ],
+      "exit": 0,
+      "timeout": false,
+      "wall_seconds": 0.13570928201079369,
+      "cpu_seconds": 0.12709399999999998,
+      "peak_rss_kib": 10928,
+      "stdout": "-0.169075164\n-0.169016441\n",
+      "stderr": "",
+      "benchmark": "n-body",
+      "n": 10000,
+      "implementation": "python",
+      "iteration": -1,
+      "warmup": true,
+      "correct": true
+    },
+    {
+      "command": [
+        "/data/codex/yy42/build/fannkuch/node",
+        "/data/codex/g1-linux-validation-20261207/examples/benchmarks/n-body.js",
+        "10000"
+      ],
+      "exit": 0,
+      "timeout": false,
+      "wall_seconds": 0.13983906898647547,
+      "cpu_seconds": 0.12721,
+      "peak_rss_kib": 62612,
+      "stdout": "-0.169075164\n-0.169016441\n",
+      "stderr": "",
+      "benchmark": "n-body",
+      "n": 10000,
+      "implementation": "node",
+      "iteration": -1,
+      "warmup": true,
+      "correct": true
+    },
+    {
+      "command": [
+        "/data/codex/g1-linux-validation-20261207/build/g0/y1-g0",
+        "/data/codex/g1-linux-validation-20261207/examples/benchmarks/n-body.y1",
+        "10000"
+      ],
+      "exit": 0,
+      "timeout": false,
+      "wall_seconds": 0.07973874290473759,
+      "cpu_seconds": 0.07565499999999999,
+      "peak_rss_kib": 10932,
+      "stdout": "-0.169075164\n-0.169016441\n",
+      "stderr": "",
+      "benchmark": "n-body",
+      "n": 10000,
+      "implementation": "g0",
+      "iteration": 0,
+      "warmup": false,
+      "correct": true
+    },
+    {
+      "command": [
+        "/data/codex/g1-linux-validation-20261207/build/benchmark-native-bf41844865/n-body-g0-O2",
+        "10000"
+      ],
+      "exit": 0,
+      "timeout": false,
+      "wall_seconds": 0.016801527002826333,
+      "cpu_seconds": 0.012411,
+      "peak_rss_kib": 10932,
+      "stdout": "-0.169075164\n-0.169016441\n",
+      "stderr": "",
+      "benchmark": "n-body",
+      "n": 10000,
+      "implementation": "g0-native-O2",
+      "iteration": 0,
+      "warmup": false,
+      "correct": true
+    },
+    {
+      "command": [
+        "/usr/bin/python3",
+        "-OO",
+        "/data/codex/g1-linux-validation-20261207/examples/benchmarks/n-body.py",
+        "10000"
+      ],
+      "exit": 0,
+      "timeout": false,
+      "wall_seconds": 0.12607725011184812,
+      "cpu_seconds": 0.12322,
+      "peak_rss_kib": 11016,
+      "stdout": "-0.169075164\n-0.169016441\n",
+      "stderr": "",
+      "benchmark": "n-body",
+      "n": 10000,
+      "implementation": "python",
+      "iteration": 0,
+      "warmup": false,
+      "correct": true
+    },
+    {
+      "command": [
+        "/data/codex/yy42/build/fannkuch/node",
+        "/data/codex/g1-linux-validation-20261207/examples/benchmarks/n-body.js",
+        "10000"
+      ],
+      "exit": 0,
+      "timeout": false,
+      "wall_seconds": 0.15117872296832502,
+      "cpu_seconds": 0.139891,
+      "peak_rss_kib": 62224,
+      "stdout": "-0.169075164\n-0.169016441\n",
+      "stderr": "",
+      "benchmark": "n-body",
+      "n": 10000,
+      "implementation": "node",
+      "iteration": 0,
+      "warmup": false,
+      "correct": true
+    },
+    {
+      "command": [
+        "/data/codex/g1-linux-validation-20261207/build/benchmark-native-bf41844865/n-body",
+        "10000"
+      ],
+      "exit": 0,
+      "timeout": false,
+      "wall_seconds": 0.015363037120550871,
+      "cpu_seconds": 0.010771999999999999,
+      "peak_rss_kib": 10944,
+      "stdout": "-0.169075164\n-0.169016441\n",
+      "stderr": "",
+      "benchmark": "n-body",
+      "n": 10000,
+      "implementation": "g1-native",
+      "iteration": 0,
+      "warmup": false,
+      "correct": true
+    },
+    {
+      "command": [
+        "/data/codex/g1-linux-validation-20261207/build/benchmark-native-bf41844865/n-body-g0-O2",
+        "10000"
+      ],
+      "exit": 0,
+      "timeout": false,
+      "wall_seconds": 0.01853030384518206,
+      "cpu_seconds": 0.014370999999999998,
+      "peak_rss_kib": 10948,
+      "stdout": "-0.169075164\n-0.169016441\n",
+      "stderr": "",
+      "benchmark": "n-body",
+      "n": 10000,
+      "implementation": "g0-native-O2",
+      "iteration": 1,
+      "warmup": false,
+      "correct": true
+    },
+    {
+      "command": [
+        "/usr/bin/python3",
+        "-OO",
+        "/data/codex/g1-linux-validation-20261207/examples/benchmarks/n-body.py",
+        "10000"
+      ],
+      "exit": 0,
+      "timeout": false,
+      "wall_seconds": 0.1989981511142105,
+      "cpu_seconds": 0.194647,
+      "peak_rss_kib": 10952,
+      "stdout": "-0.169075164\n-0.169016441\n",
+      "stderr": "",
+      "benchmark": "n-body",
+      "n": 10000,
+      "implementation": "python",
+      "iteration": 1,
+      "warmup": false,
+      "correct": true
+    },
+    {
+      "command": [
+        "/data/codex/yy42/build/fannkuch/node",
+        "/data/codex/g1-linux-validation-20261207/examples/benchmarks/n-body.js",
+        "10000"
+      ],
+      "exit": 0,
+      "timeout": false,
+      "wall_seconds": 0.1507448039483279,
+      "cpu_seconds": 0.14693799999999999,
+      "peak_rss_kib": 62612,
+      "stdout": "-0.169075164\n-0.169016441\n",
+      "stderr": "",
+      "benchmark": "n-body",
+      "n": 10000,
+      "implementation": "node",
+      "iteration": 1,
+      "warmup": false,
+      "correct": true
+    },
+    {
+      "command": [
+        "/data/codex/g1-linux-validation-20261207/build/benchmark-native-bf41844865/n-body",
+        "10000"
+      ],
+      "exit": 0,
+      "timeout": false,
+      "wall_seconds": 0.019734628964215517,
+      "cpu_seconds": 0.013644,
+      "peak_rss_kib": 10960,
+      "stdout": "-0.169075164\n-0.169016441\n",
+      "stderr": "",
+      "benchmark": "n-body",
+      "n": 10000,
+      "implementation": "g1-native",
+      "iteration": 1,
+      "warmup": false,
+      "correct": true
+    },
+    {
+      "command": [
+        "/data/codex/g1-linux-validation-20261207/build/g0/y1-g0",
+        "/data/codex/g1-linux-validation-20261207/examples/benchmarks/n-body.y1",
+        "10000"
+      ],
+      "exit": 0,
+      "timeout": false,
+      "wall_seconds": 0.08425952610559762,
+      "cpu_seconds": 0.079315,
+      "peak_rss_kib": 10964,
+      "stdout": "-0.169075164\n-0.169016441\n",
+      "stderr": "",
+      "benchmark": "n-body",
+      "n": 10000,
+      "implementation": "g0",
+      "iteration": 1,
+      "warmup": false,
+      "correct": true
+    },
+    {
+      "command": [
+        "/usr/bin/python3",
+        "-OO",
+        "/data/codex/g1-linux-validation-20261207/examples/benchmarks/n-body.py",
+        "10000"
+      ],
+      "exit": 0,
+      "timeout": false,
+      "wall_seconds": 0.12582178809680045,
+      "cpu_seconds": 0.116755,
+      "peak_rss_kib": 10964,
+      "stdout": "-0.169075164\n-0.169016441\n",
+      "stderr": "",
+      "benchmark": "n-body",
+      "n": 10000,
+      "implementation": "python",
+      "iteration": 2,
+      "warmup": false,
+      "correct": true
+    },
+    {
+      "command": [
+        "/data/codex/yy42/build/fannkuch/node",
+        "/data/codex/g1-linux-validation-20261207/examples/benchmarks/n-body.js",
+        "10000"
+      ],
+      "exit": 0,
+      "timeout": false,
+      "wall_seconds": 0.126692411955446,
+      "cpu_seconds": 0.118744,
+      "peak_rss_kib": 62612,
+      "stdout": "-0.169075164\n-0.169016441\n",
+      "stderr": "",
+      "benchmark": "n-body",
+      "n": 10000,
+      "implementation": "node",
+      "iteration": 2,
+      "warmup": false,
+      "correct": true
+    },
+    {
+      "command": [
+        "/data/codex/g1-linux-validation-20261207/build/benchmark-native-bf41844865/n-body",
+        "10000"
+      ],
+      "exit": 0,
+      "timeout": false,
+      "wall_seconds": 0.01377552910707891,
+      "cpu_seconds": 0.010017999999999999,
+      "peak_rss_kib": 10964,
+      "stdout": "-0.169075164\n-0.169016441\n",
+      "stderr": "",
+      "benchmark": "n-body",
+      "n": 10000,
+      "implementation": "g1-native",
+      "iteration": 2,
+      "warmup": false,
+      "correct": true
+    },
+    {
+      "command": [
+        "/data/codex/g1-linux-validation-20261207/build/g0/y1-g0",
+        "/data/codex/g1-linux-validation-20261207/examples/benchmarks/n-body.y1",
+        "10000"
+      ],
+      "exit": 0,
+      "timeout": false,
+      "wall_seconds": 0.09468664019368589,
+      "cpu_seconds": 0.08769899999999999,
+      "peak_rss_kib": 10964,
+      "stdout": "-0.169075164\n-0.169016441\n",
+      "stderr": "",
+      "benchmark": "n-body",
+      "n": 10000,
+      "implementation": "g0",
+      "iteration": 2,
+      "warmup": false,
+      "correct": true
+    },
+    {
+      "command": [
+        "/data/codex/g1-linux-validation-20261207/build/benchmark-native-bf41844865/n-body-g0-O2",
+        "10000"
+      ],
+      "exit": 0,
+      "timeout": false,
+      "wall_seconds": 0.01810032408684492,
+      "cpu_seconds": 0.013937,
+      "peak_rss_kib": 10836,
+      "stdout": "-0.169075164\n-0.169016441\n",
+      "stderr": "",
+      "benchmark": "n-body",
+      "n": 10000,
+      "implementation": "g0-native-O2",
+      "iteration": 2,
+      "warmup": false,
+      "correct": true
+    },
+    {
+      "command": [
+        "/data/codex/g1-linux-validation-20261207/build/benchmark-native-bf41844865/n-body",
+        "100000"
+      ],
+      "exit": 0,
+      "timeout": false,
+      "wall_seconds": 0.0796259620692581,
+      "cpu_seconds": 0.07629399999999999,
+      "peak_rss_kib": 10844,
+      "stdout": "-0.169075164\n-0.169079859\n",
+      "stderr": "",
+      "benchmark": "n-body",
+      "n": 100000,
+      "implementation": "g1-native",
+      "iteration": -1,
+      "warmup": true,
+      "correct": true
+    },
+    {
+      "command": [
+        "/data/codex/g1-linux-validation-20261207/build/g0/y1-g0",
+        "/data/codex/g1-linux-validation-20261207/examples/benchmarks/n-body.y1",
+        "100000"
+      ],
+      "exit": 0,
+      "timeout": false,
+      "wall_seconds": 0.7187821830157191,
+      "cpu_seconds": 0.7117239999999999,
+      "peak_rss_kib": 10976,
+      "stdout": "-0.169075164\n-0.169079859\n",
+      "stderr": "",
+      "benchmark": "n-body",
+      "n": 100000,
+      "implementation": "g0",
+      "iteration": -1,
+      "warmup": true,
+      "correct": true
+    },
+    {
+      "command": [
+        "/data/codex/g1-linux-validation-20261207/build/benchmark-native-bf41844865/n-body-g0-O2",
+        "100000"
+      ],
+      "exit": 0,
+      "timeout": false,
+      "wall_seconds": 0.08800796396099031,
+      "cpu_seconds": 0.085235,
+      "peak_rss_kib": 10976,
+      "stdout": "-0.169075164\n-0.169079859\n",
+      "stderr": "",
+      "benchmark": "n-body",
+      "n": 100000,
+      "implementation": "g0-native-O2",
+      "iteration": -1,
+      "warmup": true,
+      "correct": true
+    },
+    {
+      "command": [
+        "/usr/bin/python3",
+        "-OO",
+        "/data/codex/g1-linux-validation-20261207/examples/benchmarks/n-body.py",
+        "100000"
+      ],
+      "exit": 0,
+      "timeout": false,
+      "wall_seconds": 1.0645391352009028,
+      "cpu_seconds": 1.047437,
+      "peak_rss_kib": 10980,
+      "stdout": "-0.169075164\n-0.169079859\n",
+      "stderr": "",
+      "benchmark": "n-body",
+      "n": 100000,
+      "implementation": "python",
+      "iteration": -1,
+      "warmup": true,
+      "correct": true
+    },
+    {
+      "command": [
+        "/data/codex/yy42/build/fannkuch/node",
+        "/data/codex/g1-linux-validation-20261207/examples/benchmarks/n-body.js",
+        "100000"
+      ],
+      "exit": 0,
+      "timeout": false,
+      "wall_seconds": 0.23166653187945485,
+      "cpu_seconds": 0.21931399999999998,
+      "peak_rss_kib": 62484,
+      "stdout": "-0.169075164\n-0.169079859\n",
+      "stderr": "",
+      "benchmark": "n-body",
+      "n": 100000,
+      "implementation": "node",
+      "iteration": -1,
+      "warmup": true,
+      "correct": true
+    },
+    {
+      "command": [
+        "/data/codex/g1-linux-validation-20261207/build/g0/y1-g0",
+        "/data/codex/g1-linux-validation-20261207/examples/benchmarks/n-body.y1",
+        "100000"
+      ],
+      "exit": 0,
+      "timeout": false,
+      "wall_seconds": 0.7370878839865327,
+      "cpu_seconds": 0.729666,
+      "peak_rss_kib": 10996,
+      "stdout": "-0.169075164\n-0.169079859\n",
+      "stderr": "",
+      "benchmark": "n-body",
+      "n": 100000,
+      "implementation": "g0",
+      "iteration": 0,
+      "warmup": false,
+      "correct": true
+    },
+    {
+      "command": [
+        "/data/codex/g1-linux-validation-20261207/build/benchmark-native-bf41844865/n-body-g0-O2",
+        "100000"
+      ],
+      "exit": 0,
+      "timeout": false,
+      "wall_seconds": 0.09073245199397206,
+      "cpu_seconds": 0.085796,
+      "peak_rss_kib": 10868,
+      "stdout": "-0.169075164\n-0.169079859\n",
+      "stderr": "",
+      "benchmark": "n-body",
+      "n": 100000,
+      "implementation": "g0-native-O2",
+      "iteration": 0,
+      "warmup": false,
+      "correct": true
+    },
+    {
+      "command": [
+        "/usr/bin/python3",
+        "-OO",
+        "/data/codex/g1-linux-validation-20261207/examples/benchmarks/n-body.py",
+        "100000"
+      ],
+      "exit": 0,
+      "timeout": false,
+      "wall_seconds": 1.068664712831378,
+      "cpu_seconds": 1.057224,
+      "peak_rss_kib": 11004,
+      "stdout": "-0.169075164\n-0.169079859\n",
+      "stderr": "",
+      "benchmark": "n-body",
+      "n": 100000,
+      "implementation": "python",
+      "iteration": 0,
+      "warmup": false,
+      "correct": true
+    },
+    {
+      "command": [
+        "/data/codex/yy42/build/fannkuch/node",
+        "/data/codex/g1-linux-validation-20261207/examples/benchmarks/n-body.js",
+        "100000"
+      ],
+      "exit": 0,
+      "timeout": false,
+      "wall_seconds": 0.21310118585824966,
+      "cpu_seconds": 0.208849,
+      "peak_rss_kib": 62228,
+      "stdout": "-0.169075164\n-0.169079859\n",
+      "stderr": "",
+      "benchmark": "n-body",
+      "n": 100000,
+      "implementation": "node",
+      "iteration": 0,
+      "warmup": false,
+      "correct": true
+    },
+    {
+      "command": [
+        "/data/codex/g1-linux-validation-20261207/build/benchmark-native-bf41844865/n-body",
+        "100000"
+      ],
+      "exit": 0,
+      "timeout": false,
+      "wall_seconds": 0.07829696289263666,
+      "cpu_seconds": 0.07534199999999999,
+      "peak_rss_kib": 11012,
+      "stdout": "-0.169075164\n-0.169079859\n",
+      "stderr": "",
+      "benchmark": "n-body",
+      "n": 100000,
+      "implementation": "g1-native",
+      "iteration": 0,
+      "warmup": false,
+      "correct": true
+    },
+    {
+      "command": [
+        "/data/codex/g1-linux-validation-20261207/build/benchmark-native-bf41844865/n-body-g0-O2",
+        "100000"
+      ],
+      "exit": 0,
+      "timeout": false,
+      "wall_seconds": 0.08864077995531261,
+      "cpu_seconds": 0.085421,
+      "peak_rss_kib": 11016,
+      "stdout": "-0.169075164\n-0.169079859\n",
+      "stderr": "",
+      "benchmark": "n-body",
+      "n": 100000,
+      "implementation": "g0-native-O2",
+      "iteration": 1,
+      "warmup": false,
+      "correct": true
+    },
+    {
+      "command": [
+        "/usr/bin/python3",
+        "-OO",
+        "/data/codex/g1-linux-validation-20261207/examples/benchmarks/n-body.py",
+        "100000"
+      ],
+      "exit": 0,
+      "timeout": false,
+      "wall_seconds": 1.1011318701785058,
+      "cpu_seconds": 1.083541,
+      "peak_rss_kib": 11020,
+      "stdout": "-0.169075164\n-0.169079859\n",
+      "stderr": "",
+      "benchmark": "n-body",
+      "n": 100000,
+      "implementation": "python",
+      "iteration": 1,
+      "warmup": false,
+      "correct": true
+    },
+    {
+      "command": [
+        "/data/codex/yy42/build/fannkuch/node",
+        "/data/codex/g1-linux-validation-20261207/examples/benchmarks/n-body.js",
+        "100000"
+      ],
+      "exit": 0,
+      "timeout": false,
+      "wall_seconds": 0.20582587807439268,
+      "cpu_seconds": 0.20146399999999998,
+      "peak_rss_kib": 62228,
+      "stdout": "-0.169075164\n-0.169079859\n",
+      "stderr": "",
+      "benchmark": "n-body",
+      "n": 100000,
+      "implementation": "node",
+      "iteration": 1,
+      "warmup": false,
+      "correct": true
+    },
+    {
+      "command": [
+        "/data/codex/g1-linux-validation-20261207/build/benchmark-native-bf41844865/n-body",
+        "100000"
+      ],
+      "exit": 0,
+      "timeout": false,
+      "wall_seconds": 0.07705800095573068,
+      "cpu_seconds": 0.07490499999999999,
+      "peak_rss_kib": 10900,
+      "stdout": "-0.169075164\n-0.169079859\n",
+      "stderr": "",
+      "benchmark": "n-body",
+      "n": 100000,
+      "implementation": "g1-native",
+      "iteration": 1,
+      "warmup": false,
+      "correct": true
+    },
+    {
+      "command": [
+        "/data/codex/g1-linux-validation-20261207/build/g0/y1-g0",
+        "/data/codex/g1-linux-validation-20261207/examples/benchmarks/n-body.y1",
+        "100000"
+      ],
+      "exit": 0,
+      "timeout": false,
+      "wall_seconds": 0.8587078510317951,
+      "cpu_seconds": 0.8373539999999999,
+      "peak_rss_kib": 11028,
+      "stdout": "-0.169075164\n-0.169079859\n",
+      "stderr": "",
+      "benchmark": "n-body",
+      "n": 100000,
+      "implementation": "g0",
+      "iteration": 1,
+      "warmup": false,
+      "correct": true
+    },
+    {
+      "command": [
+        "/usr/bin/python3",
+        "-OO",
+        "/data/codex/g1-linux-validation-20261207/examples/benchmarks/n-body.py",
+        "100000"
+      ],
+      "exit": 0,
+      "timeout": false,
+      "wall_seconds": 1.1399224048946053,
+      "cpu_seconds": 1.1281539999999999,
+      "peak_rss_kib": 10784,
+      "stdout": "-0.169075164\n-0.169079859\n",
+      "stderr": "",
+      "benchmark": "n-body",
+      "n": 100000,
+      "implementation": "python",
+      "iteration": 2,
+      "warmup": false,
+      "correct": true
+    },
+    {
+      "command": [
+        "/data/codex/yy42/build/fannkuch/node",
+        "/data/codex/g1-linux-validation-20261207/examples/benchmarks/n-body.js",
+        "100000"
+      ],
+      "exit": 0,
+      "timeout": false,
+      "wall_seconds": 0.23334055999293923,
+      "cpu_seconds": 0.229183,
+      "peak_rss_kib": 62484,
+      "stdout": "-0.169075164\n-0.169079859\n",
+      "stderr": "",
+      "benchmark": "n-body",
+      "n": 100000,
+      "implementation": "node",
+      "iteration": 2,
+      "warmup": false,
+      "correct": true
+    },
+    {
+      "command": [
+        "/data/codex/g1-linux-validation-20261207/build/benchmark-native-bf41844865/n-body",
+        "100000"
+      ],
+      "exit": 0,
+      "timeout": false,
+      "wall_seconds": 0.07948291208595037,
+      "cpu_seconds": 0.077291,
+      "peak_rss_kib": 10780,
+      "stdout": "-0.169075164\n-0.169079859\n",
+      "stderr": "",
+      "benchmark": "n-body",
+      "n": 100000,
+      "implementation": "g1-native",
+      "iteration": 2,
+      "warmup": false,
+      "correct": true
+    },
+    {
+      "command": [
+        "/data/codex/g1-linux-validation-20261207/build/g0/y1-g0",
+        "/data/codex/g1-linux-validation-20261207/examples/benchmarks/n-body.y1",
+        "100000"
+      ],
+      "exit": 0,
+      "timeout": false,
+      "wall_seconds": 0.8118114899843931,
+      "cpu_seconds": 0.802839,
+      "peak_rss_kib": 10780,
+      "stdout": "-0.169075164\n-0.169079859\n",
+      "stderr": "",
+      "benchmark": "n-body",
+      "n": 100000,
+      "implementation": "g0",
+      "iteration": 2,
+      "warmup": false,
+      "correct": true
+    },
+    {
+      "command": [
+        "/data/codex/g1-linux-validation-20261207/build/benchmark-native-bf41844865/n-body-g0-O2",
+        "100000"
+      ],
+      "exit": 0,
+      "timeout": false,
+      "wall_seconds": 0.08600384392775595,
+      "cpu_seconds": 0.083954,
+      "peak_rss_kib": 10784,
+      "stdout": "-0.169075164\n-0.169079859\n",
+      "stderr": "",
+      "benchmark": "n-body",
+      "n": 100000,
+      "implementation": "g0-native-O2",
+      "iteration": 2,
+      "warmup": false,
+      "correct": true
+    }
+  ],
+  "summary": [
+    {
+      "benchmark": "fannkuch-redux-optimized",
+      "n": 8,
+      "g1_native_available": true,
+      "implementations": {
+        "g0": {
+          "median_wall_seconds": 0.08183482894673944,
+          "median_cpu_seconds": 0.079186,
+          "peak_rss_kib": 9836
+        },
+        "g0-native-O2": {
+          "median_wall_seconds": 0.01339304493740201,
+          "median_cpu_seconds": 0.009916,
+          "peak_rss_kib": 9892
+        },
+        "python": {
+          "median_wall_seconds": 0.11718766181729734,
+          "median_cpu_seconds": 0.11214299999999999,
+          "peak_rss_kib": 9796
+        },
+        "node": {
+          "median_wall_seconds": 0.05766891781240702,
+          "median_cpu_seconds": 0.055132,
+          "peak_rss_kib": 55928
+        },
+        "g1-native": {
+          "median_wall_seconds": 0.009917729999870062,
+          "median_cpu_seconds": 0.008537,
+          "peak_rss_kib": 9812
+        }
+      }
+    },
+    {
+      "benchmark": "fannkuch-redux-optimized",
+      "n": 9,
+      "g1_native_available": true,
+      "implementations": {
+        "g0": {
+          "median_wall_seconds": 0.7324416809715331,
+          "median_cpu_seconds": 0.725182,
+          "peak_rss_kib": 9928
+        },
+        "g0-native-O2": {
+          "median_wall_seconds": 0.07943426701240242,
+          "median_cpu_seconds": 0.076854,
+          "peak_rss_kib": 9928
+        },
+        "python": {
+          "median_wall_seconds": 1.1228854688815773,
+          "median_cpu_seconds": 1.111836,
+          "peak_rss_kib": 9920
+        },
+        "node": {
+          "median_wall_seconds": 0.07681615906767547,
+          "median_cpu_seconds": 0.07495099999999999,
+          "peak_rss_kib": 55744
+        },
+        "g1-native": {
+          "median_wall_seconds": 0.06513779214583337,
+          "median_cpu_seconds": 0.06265899999999999,
+          "peak_rss_kib": 9924
+        }
+      }
+    },
+    {
+      "benchmark": "spectral-norm",
+      "n": 100,
+      "g1_native_available": true,
+      "implementations": {
+        "g0": {
+          "median_wall_seconds": 0.12481865985319018,
+          "median_cpu_seconds": 0.11913099999999999,
+          "peak_rss_kib": 10500
+        },
+        "g0-native-O2": {
+          "median_wall_seconds": 0.018781870137900114,
+          "median_cpu_seconds": 0.016579,
+          "peak_rss_kib": 10592
+        },
+        "python": {
+          "median_wall_seconds": 0.16605987795628607,
+          "median_cpu_seconds": 0.13852599999999998,
+          "peak_rss_kib": 10628
+        },
+        "node": {
+          "median_wall_seconds": 0.07022993010468781,
+          "median_cpu_seconds": 0.060303999999999996,
+          "peak_rss_kib": 56156
+        },
+        "g1-native": {
+          "median_wall_seconds": 0.015276554971933365,
+          "median_cpu_seconds": 0.013382,
+          "peak_rss_kib": 10628
+        }
+      }
+    },
+    {
+      "benchmark": "spectral-norm",
+      "n": 300,
+      "g1_native_available": true,
+      "implementations": {
+        "g0": {
+          "median_wall_seconds": 1.0507601199205965,
+          "median_cpu_seconds": 1.041665,
+          "peak_rss_kib": 10568
+        },
+        "g0-native-O2": {
+          "median_wall_seconds": 0.09397542895749211,
+          "median_cpu_seconds": 0.0924,
+          "peak_rss_kib": 10572
+        },
+        "python": {
+          "median_wall_seconds": 1.2013842079322785,
+          "median_cpu_seconds": 1.189176,
+          "peak_rss_kib": 10568
+        },
+        "node": {
+          "median_wall_seconds": 0.06695951893925667,
+          "median_cpu_seconds": 0.063634,
+          "peak_rss_kib": 56156
+        },
+        "g1-native": {
+          "median_wall_seconds": 0.098428854951635,
+          "median_cpu_seconds": 0.096789,
+          "peak_rss_kib": 10568
+        }
+      }
+    },
+    {
+      "benchmark": "n-body",
+      "n": 10000,
+      "g1_native_available": true,
+      "implementations": {
+        "g0": {
+          "median_wall_seconds": 0.08425952610559762,
+          "median_cpu_seconds": 0.079315,
+          "peak_rss_kib": 10964
+        },
+        "g0-native-O2": {
+          "median_wall_seconds": 0.01810032408684492,
+          "median_cpu_seconds": 0.013937,
+          "peak_rss_kib": 10948
+        },
+        "python": {
+          "median_wall_seconds": 0.12607725011184812,
+          "median_cpu_seconds": 0.12322,
+          "peak_rss_kib": 11016
+        },
+        "node": {
+          "median_wall_seconds": 0.1507448039483279,
+          "median_cpu_seconds": 0.139891,
+          "peak_rss_kib": 62612
+        },
+        "g1-native": {
+          "median_wall_seconds": 0.015363037120550871,
+          "median_cpu_seconds": 0.010771999999999999,
+          "peak_rss_kib": 10964
+        }
+      }
+    },
+    {
+      "benchmark": "n-body",
+      "n": 100000,
+      "g1_native_available": true,
+      "implementations": {
+        "g0": {
+          "median_wall_seconds": 0.8118114899843931,
+          "median_cpu_seconds": 0.802839,
+          "peak_rss_kib": 11028
+        },
+        "g0-native-O2": {
+          "median_wall_seconds": 0.08864077995531261,
+          "median_cpu_seconds": 0.085421,
+          "peak_rss_kib": 11016
+        },
+        "python": {
+          "median_wall_seconds": 1.1011318701785058,
+          "median_cpu_seconds": 1.083541,
+          "peak_rss_kib": 11020
+        },
+        "node": {
+          "median_wall_seconds": 0.21310118585824966,
+          "median_cpu_seconds": 0.208849,
+          "peak_rss_kib": 62484
+        },
+        "g1-native": {
+          "median_wall_seconds": 0.07829696289263666,
+          "median_cpu_seconds": 0.07534199999999999,
+          "peak_rss_kib": 11012
+        }
+      }
+    }
+  ],
+  "work_directory": "/data/codex/g1-linux-validation-20261207/build/benchmark-native-bf41844865",
+  "g0_native_builds": [
+    {
+      "benchmark": "fannkuch-redux-optimized",
+      "mode": "-O2",
+      "binary_sha256": "77e4c7f260dea716a1e006c03727aae63c7cabd50e5b2927f3a3cca772ab202f",
+      "manifest": {
+        "aot_abi": 8,
+        "optimization": "O2",
+        "checks": 511,
+        "floating_point": "strict",
+        "runtime_linkage": "static",
+        "entry": "/data/codex/g1-linux-validation-20261207/examples/benchmarks/fannkuch-redux-optimized.y1",
+        "command": [
+          "/usr/bin/cc",
+          "-std=c11",
+          "-pedantic-errors",
+          "-w",
+          "-O2",
+          "-ffp-contract=off",
+          "-I/data/codex/g1-linux-validation-20261207/build/g0/include",
+          "/data/codex/g1-linux-validation-20261207/build/benchmark-native-bf41844865/fannkuch-redux-optimized-g0-O2.c11/app/fannkuch_2Dredux_2Doptimized.c",
+          "/data/codex/g1-linux-validation-20261207/build/benchmark-native-bf41844865/fannkuch-redux-optimized-g0-O2.c11/_main.c",
+          "/data/codex/g1-linux-validation-20261207/build/g0/liby1_native.a",
+          "/data/codex/g1-linux-validation-20261207/build/g0/liby1_runtime.a",
+          "-lm",
+          "-ldl",
+          "-pthread",
+          "-o",
+          "/data/codex/g1-linux-validation-20261207/build/benchmark-native-bf41844865/fannkuch-redux-optimized-g0-O2"
+        ],
+        "invocation": [
+          "/usr/bin/cc",
+          "@/data/codex/g1-linux-validation-20261207/build/benchmark-native-bf41844865/fannkuch-redux-optimized-g0-O2.c11/compile.rsp"
+        ],
+        "effective_command": [
+          "/usr/bin/cc",
+          "-std=c11",
+          "-pedantic-errors",
+          "-w",
+          "-O2",
+          "-ffp-contract=off",
+          "-I/data/codex/g1-linux-validation-20261207/build/g0/include",
+          "/data/codex/g1-linux-validation-20261207/build/benchmark-native-bf41844865/fannkuch-redux-optimized-g0-O2.c11/app/fannkuch_2Dredux_2Doptimized.c",
+          "/data/codex/g1-linux-validation-20261207/build/benchmark-native-bf41844865/fannkuch-redux-optimized-g0-O2.c11/_main.c",
+          "/data/codex/g1-linux-validation-20261207/build/g0/liby1_native.a",
+          "/data/codex/g1-linux-validation-20261207/build/g0/liby1_runtime.a",
+          "-lm",
+          "-ldl",
+          "-pthread",
+          "-o",
+          "/data/codex/g1-linux-validation-20261207/build/benchmark-native-bf41844865/fannkuch-redux-optimized-g0-O2"
+        ],
+        "working_directory": "",
+        "c_directory": "/data/codex/g1-linux-validation-20261207/build/benchmark-native-bf41844865/fannkuch-redux-optimized-g0-O2.c11",
+        "sources": [
+          "/data/codex/g1-linux-validation-20261207/build/benchmark-native-bf41844865/fannkuch-redux-optimized-g0-O2.c11/app/fannkuch_2Dredux_2Doptimized.c",
+          "/data/codex/g1-linux-validation-20261207/build/benchmark-native-bf41844865/fannkuch-redux-optimized-g0-O2.c11/_main.c"
+        ],
+        "modules": [
+          {
+            "path": "app/fannkuch-redux-optimized.y1",
+            "source": "/data/codex/g1-linux-validation-20261207/examples/benchmarks/fannkuch-redux-optimized.y1",
+            "c": "/data/codex/g1-linux-validation-20261207/build/benchmark-native-bf41844865/fannkuch-redux-optimized-g0-O2.c11/app/fannkuch_2Dredux_2Doptimized.c",
+            "h": "/data/codex/g1-linux-validation-20261207/build/benchmark-native-bf41844865/fannkuch-redux-optimized-g0-O2.c11/app/fannkuch_2Dredux_2Doptimized.h",
+            "symbol": "y1_m_app_2Ffannkuch_2Dredux_2Doptimized_2Ey1",
+            "exports": [
+              {
+                "name": "chunk",
+                "symbol": "y1_m_app_2Ffannkuch_2Dredux_2Doptimized_2Ey1__f_chunk__s_fn_28i32_3Bi32_3Bi32_3Bconst_20array_28i32_2C_2D1_29_3B_29_2D_3E_28i32_3Bi32_3B_29",
+                "kind": "function",
+                "signature": "fn(i32;i32;i32;const array(i32,-1);)->(i32;i32;)"
+              },
+              {
+                "name": "fannkuch",
+                "symbol": "y1_m_app_2Ffannkuch_2Dredux_2Doptimized_2Ey1__f_fannkuch__s_fn_28i32_3Bi32_3B_29_2D_3E_28i32_3Bi32_3B_29",
+                "kind": "function",
+                "signature": "fn(i32;i32;)->(i32;i32;)"
+              },
+              {
+                "name": "arguments",
+                "symbol": "y1_m_app_2Ffannkuch_2Dredux_2Doptimized_2Ey1__v_arguments",
+                "kind": "variable",
+                "signature": null
+              },
+              {
+                "name": "n",
+                "symbol": "y1_m_app_2Ffannkuch_2Dredux_2Doptimized_2Ey1__v_n",
+                "kind": "variable",
+                "signature": null
+              },
+              {
+                "name": "chunks",
+                "symbol": "y1_m_app_2Ffannkuch_2Dredux_2Doptimized_2Ey1__v_chunks",
+                "kind": "variable",
+                "signature": null
+              },
+              {
+                "name": "checksum",
+                "symbol": "y1_m_app_2Ffannkuch_2Dredux_2Doptimized_2Ey1__v_checksum",
+                "kind": "variable",
+                "signature": null
+              },
+              {
+                "name": "maximum",
+                "symbol": "y1_m_app_2Ffannkuch_2Dredux_2Doptimized_2Ey1__v_maximum",
+                "kind": "variable",
+                "signature": null
+              }
+            ]
+          }
+        ],
+        "runtime_resources": []
+      }
+    },
+    {
+      "benchmark": "spectral-norm",
+      "mode": "-O2",
+      "binary_sha256": "f1777968893f9b68583216e3c18ba2d5fcfd3dee40675709aef5ad1fb41bab73",
+      "manifest": {
+        "aot_abi": 8,
+        "optimization": "O2",
+        "checks": 511,
+        "floating_point": "strict",
+        "runtime_linkage": "static",
+        "entry": "/data/codex/g1-linux-validation-20261207/examples/benchmarks/spectral-norm.y1",
+        "command": [
+          "/usr/bin/cc",
+          "-std=c11",
+          "-pedantic-errors",
+          "-w",
+          "-O2",
+          "-ffp-contract=off",
+          "-I/data/codex/g1-linux-validation-20261207/build/g0/include",
+          "/data/codex/g1-linux-validation-20261207/build/benchmark-native-bf41844865/spectral-norm-g0-O2.c11/app/spectral_2Dnorm.c",
+          "/data/codex/g1-linux-validation-20261207/build/benchmark-native-bf41844865/spectral-norm-g0-O2.c11/_main.c",
+          "/data/codex/g1-linux-validation-20261207/build/g0/liby1_native.a",
+          "/data/codex/g1-linux-validation-20261207/build/g0/liby1_runtime.a",
+          "-lm",
+          "-ldl",
+          "-pthread",
+          "-o",
+          "/data/codex/g1-linux-validation-20261207/build/benchmark-native-bf41844865/spectral-norm-g0-O2"
+        ],
+        "invocation": [
+          "/usr/bin/cc",
+          "@/data/codex/g1-linux-validation-20261207/build/benchmark-native-bf41844865/spectral-norm-g0-O2.c11/compile.rsp"
+        ],
+        "effective_command": [
+          "/usr/bin/cc",
+          "-std=c11",
+          "-pedantic-errors",
+          "-w",
+          "-O2",
+          "-ffp-contract=off",
+          "-I/data/codex/g1-linux-validation-20261207/build/g0/include",
+          "/data/codex/g1-linux-validation-20261207/build/benchmark-native-bf41844865/spectral-norm-g0-O2.c11/app/spectral_2Dnorm.c",
+          "/data/codex/g1-linux-validation-20261207/build/benchmark-native-bf41844865/spectral-norm-g0-O2.c11/_main.c",
+          "/data/codex/g1-linux-validation-20261207/build/g0/liby1_native.a",
+          "/data/codex/g1-linux-validation-20261207/build/g0/liby1_runtime.a",
+          "-lm",
+          "-ldl",
+          "-pthread",
+          "-o",
+          "/data/codex/g1-linux-validation-20261207/build/benchmark-native-bf41844865/spectral-norm-g0-O2"
+        ],
+        "working_directory": "",
+        "c_directory": "/data/codex/g1-linux-validation-20261207/build/benchmark-native-bf41844865/spectral-norm-g0-O2.c11",
+        "sources": [
+          "/data/codex/g1-linux-validation-20261207/build/benchmark-native-bf41844865/spectral-norm-g0-O2.c11/app/spectral_2Dnorm.c",
+          "/data/codex/g1-linux-validation-20261207/build/benchmark-native-bf41844865/spectral-norm-g0-O2.c11/_main.c"
+        ],
+        "modules": [
+          {
+            "path": "app/spectral-norm.y1",
+            "source": "/data/codex/g1-linux-validation-20261207/examples/benchmarks/spectral-norm.y1",
+            "c": "/data/codex/g1-linux-validation-20261207/build/benchmark-native-bf41844865/spectral-norm-g0-O2.c11/app/spectral_2Dnorm.c",
+            "h": "/data/codex/g1-linux-validation-20261207/build/benchmark-native-bf41844865/spectral-norm-g0-O2.c11/app/spectral_2Dnorm.h",
+            "symbol": "y1_m_app_2Fspectral_2Dnorm_2Ey1",
+            "exports": [
+              {
+                "name": "eval_A",
+                "symbol": "y1_m_app_2Fspectral_2Dnorm_2Ey1__f_eval_5FA__s_fn_28i32_3Bi32_3B_29_2D_3E_28f64_3B_29",
+                "kind": "function",
+                "signature": "fn(i32;i32;)->(f64;)"
+              },
+              {
+                "name": "eval_A_times_u",
+                "symbol": "y1_m_app_2Fspectral_2Dnorm_2Ey1__f_eval_5FA_5Ftimes_5Fu__s_fn_28const_20array_28f64_2C_2D1_29_3B_29_2D_3E_28array_28f64_2C_2D2_29_3B_29",
+                "kind": "function",
+                "signature": "fn(const array(f64,-1);)->(array(f64,-2);)"
+              },
+              {
+                "name": "eval_At_times_u",
+                "symbol": "y1_m_app_2Fspectral_2Dnorm_2Ey1__f_eval_5FAt_5Ftimes_5Fu__s_fn_28const_20array_28f64_2C_2D1_29_3B_29_2D_3E_28array_28f64_2C_2D2_29_3B_29",
+                "kind": "function",
+                "signature": "fn(const array(f64,-1);)->(array(f64,-2);)"
+              },
+              {
+                "name": "eval_AtA_times_u",
+                "symbol": "y1_m_app_2Fspectral_2Dnorm_2Ey1__f_eval_5FAtA_5Ftimes_5Fu__s_fn_28const_20array_28f64_2C_2D1_29_3B_29_2D_3E_28array_28f64_2C_2D2_29_3B_29",
+                "kind": "function",
+                "signature": "fn(const array(f64,-1);)->(array(f64,-2);)"
+              },
+              {
+                "name": "spectralnorm",
+                "symbol": "y1_m_app_2Fspectral_2Dnorm_2Ey1__f_spectralnorm__s_fn_28i32_3B_29_2D_3E_28f64_3B_29",
+                "kind": "function",
+                "signature": "fn(i32;)->(f64;)"
+              },
+              {
+                "name": "arguments",
+                "symbol": "y1_m_app_2Fspectral_2Dnorm_2Ey1__v_arguments",
+                "kind": "variable",
+                "signature": null
+              },
+              {
+                "name": "n",
+                "symbol": "y1_m_app_2Fspectral_2Dnorm_2Ey1__v_n",
+                "kind": "variable",
+                "signature": null
+              }
+            ]
+          }
+        ],
+        "runtime_resources": []
+      }
+    },
+    {
+      "benchmark": "n-body",
+      "mode": "-O2",
+      "binary_sha256": "a444517e2586bffaf7327e4d6ce480151acb5b80717df9a7d0228485f863f103",
+      "manifest": {
+        "aot_abi": 8,
+        "optimization": "O2",
+        "checks": 511,
+        "floating_point": "strict",
+        "runtime_linkage": "static",
+        "entry": "/data/codex/g1-linux-validation-20261207/examples/benchmarks/n-body.y1",
+        "command": [
+          "/usr/bin/cc",
+          "-std=c11",
+          "-pedantic-errors",
+          "-w",
+          "-O2",
+          "-ffp-contract=off",
+          "-I/data/codex/g1-linux-validation-20261207/build/g0/include",
+          "/data/codex/g1-linux-validation-20261207/build/benchmark-native-bf41844865/n-body-g0-O2.c11/app/n_2Dbody.c",
+          "/data/codex/g1-linux-validation-20261207/build/benchmark-native-bf41844865/n-body-g0-O2.c11/_main.c",
+          "/data/codex/g1-linux-validation-20261207/build/g0/liby1_native.a",
+          "/data/codex/g1-linux-validation-20261207/build/g0/liby1_runtime.a",
+          "-lm",
+          "-ldl",
+          "-pthread",
+          "-o",
+          "/data/codex/g1-linux-validation-20261207/build/benchmark-native-bf41844865/n-body-g0-O2"
+        ],
+        "invocation": [
+          "/usr/bin/cc",
+          "@/data/codex/g1-linux-validation-20261207/build/benchmark-native-bf41844865/n-body-g0-O2.c11/compile.rsp"
+        ],
+        "effective_command": [
+          "/usr/bin/cc",
+          "-std=c11",
+          "-pedantic-errors",
+          "-w",
+          "-O2",
+          "-ffp-contract=off",
+          "-I/data/codex/g1-linux-validation-20261207/build/g0/include",
+          "/data/codex/g1-linux-validation-20261207/build/benchmark-native-bf41844865/n-body-g0-O2.c11/app/n_2Dbody.c",
+          "/data/codex/g1-linux-validation-20261207/build/benchmark-native-bf41844865/n-body-g0-O2.c11/_main.c",
+          "/data/codex/g1-linux-validation-20261207/build/g0/liby1_native.a",
+          "/data/codex/g1-linux-validation-20261207/build/g0/liby1_runtime.a",
+          "-lm",
+          "-ldl",
+          "-pthread",
+          "-o",
+          "/data/codex/g1-linux-validation-20261207/build/benchmark-native-bf41844865/n-body-g0-O2"
+        ],
+        "working_directory": "",
+        "c_directory": "/data/codex/g1-linux-validation-20261207/build/benchmark-native-bf41844865/n-body-g0-O2.c11",
+        "sources": [
+          "/data/codex/g1-linux-validation-20261207/build/benchmark-native-bf41844865/n-body-g0-O2.c11/app/n_2Dbody.c",
+          "/data/codex/g1-linux-validation-20261207/build/benchmark-native-bf41844865/n-body-g0-O2.c11/_main.c"
+        ],
+        "modules": [
+          {
+            "path": "app/n-body.y1",
+            "source": "/data/codex/g1-linux-validation-20261207/examples/benchmarks/n-body.y1",
+            "c": "/data/codex/g1-linux-validation-20261207/build/benchmark-native-bf41844865/n-body-g0-O2.c11/app/n_2Dbody.c",
+            "h": "/data/codex/g1-linux-validation-20261207/build/benchmark-native-bf41844865/n-body-g0-O2.c11/app/n_2Dbody.h",
+            "symbol": "y1_m_app_2Fn_2Dbody_2Ey1",
+            "exports": [
+              {
+                "name": "PI",
+                "symbol": "y1_m_app_2Fn_2Dbody_2Ey1__v_PI",
+                "kind": "variable",
+                "signature": null
+              },
+              {
+                "name": "SOLAR_MASS",
+                "symbol": "y1_m_app_2Fn_2Dbody_2Ey1__v_SOLAR_5FMASS",
+                "kind": "variable",
+                "signature": null
+              },
+              {
+                "name": "DAYS_PER_YEAR",
+                "symbol": "y1_m_app_2Fn_2Dbody_2Ey1__v_DAYS_5FPER_5FYEAR",
+                "kind": "variable",
+                "signature": null
+              },
+              {
+                "name": "bodies",
+                "symbol": "y1_m_app_2Fn_2Dbody_2Ey1__v_bodies",
+                "kind": "variable",
+                "signature": null
+              },
+              {
+                "name": "PAIRS",
+                "symbol": "y1_m_app_2Fn_2Dbody_2Ey1__v_PAIRS",
+                "kind": "variable",
+                "signature": null
+              },
+              {
+                "name": "offset_momentum",
+                "symbol": "y1_m_app_2Fn_2Dbody_2Ey1__f_offset_5Fmomentum__s_fn_28array_28f64_2C_2D1_2C_2D1_29_3B_29_2D_3E_28_29",
+                "kind": "function",
+                "signature": "fn(array(f64,-1,-1);)->()"
+              },
+              {
+                "name": "energy",
+                "symbol": "y1_m_app_2Fn_2Dbody_2Ey1__f_energy__s_fn_28const_20array_28f64_2C_2D1_2C_2D1_29_3Bconst_20array_28i32_2C_2D1_2C_2D1_29_3B_29_2D_3E_28f64_3B_29",
+                "kind": "function",
+                "signature": "fn(const array(f64,-1,-1);const array(i32,-1,-1);)->(f64;)"
+              },
+              {
+                "name": "advance",
+                "symbol": "y1_m_app_2Fn_2Dbody_2Ey1__f_advance__s_fn_28f64_3Bi32_3Barray_28f64_2C_2D1_2C_2D1_29_3Bconst_20array_28i32_2C_2D1_2C_2D1_29_3B_29_2D_3E_28_29",
+                "kind": "function",
+                "signature": "fn(f64;i32;array(f64,-1,-1);const array(i32,-1,-1);)->()"
+              },
+              {
+                "name": "arguments",
+                "symbol": "y1_m_app_2Fn_2Dbody_2Ey1__v_arguments",
+                "kind": "variable",
+                "signature": null
+              },
+              {
+                "name": "n",
+                "symbol": "y1_m_app_2Fn_2Dbody_2Ey1__v_n",
+                "kind": "variable",
+                "signature": null
+              }
+            ]
+          }
+        ],
+        "runtime_resources": []
+      }
+    }
+  ],
+  "source_sha256": {
+    "g0/compiler/driver.c": "c8ff851a0e0afdcd4d35f8b9fd2407d8683224150538d1baaa3833eba54a05c6",
+    "g0/compiler/emit_c.c": "45bf33447df67754ad844731055a040673d5cebc8cd3425b5245d144d66ea5ab",
+    "g0/compiler/emit_numeric.inc": "dc97e64974b797982fc9ad4eebe2648be8ad65ab5cde4f5780bd347870cfaf3e",
+    "g0/compiler/libraries.c": "2a33a8e321188ec275689d7f45b961e928529674e843fd4581f967a36fd4b5f1",
+    "g0/compiler/modules.inc": "fb2ddcb82495fc473ed7e2ff48e464068530b4cd0693b1f2ff38798562861b99",
+    "g0/compiler/names.c": "3a283f32a72b7030f14ea01aaa3170f5b7200bd70a70c4cd24eeada3ac0f6a59",
+    "g0/compiler/stage.c": "04ed12f31a5d65b8b42951f2ce8fd054622a24f96d5f6eb7ff53c7520621de2e",
+    "g0/compiler/templates.inc": "3b2f3bf031fc281fd874c9c54315f31002bfac8a0aa32b8436e46e3e5045a45f",
+    "g0/include/y1_aot.h": "196b4706badd9ade5a3aa8f2b869a378d616b1866c334b02bd890cb6cb9c5550",
+    "g1/compiler/qbe.y1": "10beb693c332ec065e4a3677c314a6a57bb78a7ff28202226e12ddfafd48bcfd",
+    "g1/compiler/runtime.il": "460ee83e84e2091c7d8cefebdfe6dacf8af288885ae92e8c1630f85393235434"
+  },
+  "validation_summary": {
+    "c11_executed": 72,
+    "c11_skipped": 6,
+    "c11_error_state": 18,
+    "qbe_cases": 23,
+    "benchmark_correctness_inputs": 15,
+    "c_structure_kernels": 21
+  }
+}

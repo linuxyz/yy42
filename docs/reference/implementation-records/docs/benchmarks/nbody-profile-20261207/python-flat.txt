@@ -1,0 +1,31 @@
+# To display the perf.data header info, please use --header/--header-only options.
+#
+#
+# Total Lost Samples: 0
+#
+# Samples: 5K of event 'task-clock:u'
+# Event count (approx.): 10496993904
+#
+# Overhead  Symbol                        IPC   [IPC Coverage]
+# ........  ............................  ....................
+#
+    54.56%  [.] _PyEval_EvalFrameDefault  -      -            
+     3.02%  [.] PyObject_SetItem          -      -            
+     1.55%  [.] PyObject_GetItem          -      -            
+     1.51%  [.] 0x0000000000163b00        -      -            
+     1.45%  [.] PyNumber_InPlaceAdd       -      -            
+     1.28%  [.] 0x000000000018d7eb        -      -            
+     0.86%  [.] 0x00000000001b2619        -      -            
+     0.78%  [.] 0x0000000000163b11        -      -            
+     0.69%  [.] 0x00000000001b25fa        -      -            
+     0.67%  [.] 0x00000000001c0de5        -      -            
+     0.59%  [.] 0x0000000000163b26        -      -            
+     0.57%  [.] 0x0000000000152e21        -      -            
+     0.55%  [.] 0x0000000000152dd0        -      -            
+     0.55%  [.] 0x0000000000152e28        -      -            
+     0.53%  [.] _Py_Dealloc               -      -            
+
+
+#
+# (Tip: To trace only single function with Processor Trace use perf record --filter 'filter func @ program' -e intel_pt//u ./program ; perf script --insn-trace)
+#

@@ -1,0 +1,80 @@
+{
+  "date": "2026-12-07",
+  "compiler_version": "0.3.0",
+  "aot_abi": 3,
+  "platforms": {
+    "linux-gcc": {
+      "deployment": {
+        "passed": 10,
+        "skipped": [],
+        "report_sha256": "022098ebcd3b6c86d30535c125269d2ecc424d6b627595b688b63cbd15a165ef"
+      },
+      "modules": {
+        "passed": 47,
+        "report_sha256": "27f7ec765272bcdfca5b353c380919467ec4b588dd617926afa70b580410eac9"
+      },
+      "native-full-O2": {
+        "total": 560,
+        "passed": 560,
+        "skipped": 0,
+        "report_sha256": "f65b46dcd819585ad4e148d37b65efe0a03fc5598c0cce749a42dc09162bafc2"
+      },
+      "optimization-four-modes": {
+        "total": 56,
+        "passed": 56,
+        "skipped": 4,
+        "report_sha256": "49a741fdd9cdd22124ac4364f4063c873a8c9f52e09319ae5f3a635de74c170d"
+      },
+      "policy": {
+        "passed": 21,
+        "total": 21,
+        "report_sha256": "7009c5a4583df825c1d341c523973808afb8aedb1b02dcf47c82dc2cd0eaae42"
+      },
+      "writeback": {
+        "passed": 6,
+        "total": 6,
+        "report_sha256": "81d9313308f6c222523aa98f45615ccb8c3ca6e073f181b005c11756bc3eaa60"
+      }
+    },
+    "windows-llvm": {
+      "conformance": {
+        "total": 267,
+        "passed": 267,
+        "report_sha256": "db70dea38ddf6bdc8293fcac2b09cce34a9adf931bd3dfa4a8833dfa00585dfc"
+      },
+      "corners": {
+        "total": 553,
+        "passed": 553,
+        "report_sha256": "1f7ae48d50e5c4f08468b59ab37461578cada8f2b83cc5a231733a45e7626a8c"
+      },
+      "optimization-four-modes": {
+        "total": 56,
+        "passed": 56,
+        "skipped": 4,
+        "report_sha256": "14fad65654d66bf5adb1dc6323e513eef0622b783ca79a18b968c87efd24993c"
+      },
+      "writeback": {
+        "passed": 6,
+        "total": 6,
+        "report_sha256": "088ce216e4de105e081244bb7d6cc6c93f7fc0473b02a976e65d76bb3bc0ee7f"
+      }
+    },
+    "windows-w64": {
+      "modules": {
+        "passed": 47,
+        "report_sha256": "92bc813ff6a460d85f07496b9cd0c07fdd4ae5d8f4983c2718172ad2e6955ce6"
+      },
+      "optimization-four-modes": {
+        "total": 56,
+        "passed": 56,
+        "skipped": 4,
+        "report_sha256": "b7b405a6c37899e512d779dfddfbc0217ffccc080bebb3d8a0dc91c64f84f520"
+      },
+      "writeback": {
+        "passed": 6,
+        "total": 6,
+        "report_sha256": "a68e244d3efcfba848dc2d49f13d3403dd796f304c166c015de51058af9d4c21"
+      }
+    }
+  }
+}

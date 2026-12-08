@@ -32,13 +32,17 @@ class Reader {
         if (this.error == "") { this.error = description; this.error_line = this.peek(0).line; this.error_column = this.peek(0).column; }
     }
     fn need(const str value) {
-        if (!this.eat(value)) { this.report("expected '" + value + "', got '" + this.peek(0).text + "'"); }
+        if (!this.eat(value)) {
+            tok.Token found=this.peek(0);
+            if(found.kind==tok.END){this.report("expected '"+value+"' before end of file");}
+            else{this.report("expected '"+value+"', got '"+found.text+"'");}
+        }
     }
     fn lines() { while (this.peek(0).kind == tok.NEWLINE) { this.take(); } }
     fn ending() {
         if (this.eat(";")) { this.lines(); return; }
         if (this.peek(0).kind == tok.NEWLINE) { this.lines(); return; }
-        if (!this.at("}") && this.peek(0).kind != tok.END) { this.report("expected statement end"); }
+        if (!this.at("}") && this.peek(0).kind != tok.END) { this.report("expected statement end; insert ';' or a newline"); }
     }
 };
 
@@ -102,6 +106,9 @@ fn _expression(Reader reader, i32 minimum) ast.Node {
     reader.lines(); tok.Token token = reader.take(); ast.Node result;
     if (token.kind == tok.NUMBER || token.kind == tok.STRING || token.kind == tok.CHARACTER || token.text == "true" || token.text == "false" || token.text == "nil") {
         result = _node("literal", token);
+    }
+    else if (token.text == "sizeof") {
+        result = _node("sizeof", token); reader.need("("); result.type = _type(reader); reader.need(")");
     }
     else if (token.text == "new") {
         result = _node("new", token);
@@ -259,6 +266,25 @@ fn _statement(Reader reader) ast.Node {
         result.kind = "while"; reader.need("("); result.condition = _expression(reader, 0); reader.need(")");
         reader.lines(); result.body = _statement(reader); return result;
     }
+    if (reader.eat("switch")) {
+        result.kind = "switch"; reader.need("("); result.condition = _expression(reader, 0); reader.need(")");
+        reader.lines(); reader.need("{"); reader.lines(); i32 defaults;
+        while (!reader.at("}") && reader.peek(0).kind != tok.END && reader.error == "") {
+            ast.Node arm = _node("case", reader.peek(0));
+            if (reader.eat("default")) { arm.kind = "default"; defaults += 1; }
+            else {
+                reader.need("case"); arm.args.append(_expression(reader, 0));
+                while (reader.eat(",")) { arm.args.append(_expression(reader, 0)); }
+            }
+            reader.need(":"); reader.lines(); arm.body = new ast.Node(kind: "block");
+            while (!reader.at("case") && !reader.at("default") && !reader.at("}") && reader.peek(0).kind != tok.END && reader.error == "") {
+                arm.body.nodes.append(_statement(reader)); reader.lines();
+            }
+            result.nodes.append(arm);
+        }
+        reader.need("}"); if (defaults != 1) { reader.report("switch requires exactly one default"); }
+        return result;
+    }
     if (reader.eat("for")) {
         result.kind = "for"; reader.need("(");
         if (!reader.at(";")) { result.left = _simple(reader, true); }
@@ -286,7 +312,7 @@ fn _statement(Reader reader) ast.Node {
         result.kind = "alias"; result.text = reader.take().text; reader.need("="); result.type = _type(reader);
         reader.types.append(result.text); reader.ending(); return result;
     }
-    if (reader.at("extern") || reader.at("switch")) {
+    if (reader.at("extern")) {
         reader.report("construct pending in g1 bootstrap: " + token.text); return result;
     }
     return _simple(reader, false);
@@ -307,4 +333,27 @@ fn parse(const str source) Parsed {
     while (reader.peek(0).kind != tok.END && reader.error == "") { result.root.nodes.append(_statement(reader)); reader.lines(); }
     result.error = reader.error; result.line = reader.error_line; result.column = reader.error_column;
     return result;
+}
+
+fn function_signature(const str spelling)ast.Node {
+    lexer.Scanner scanned=lexer.scan(spelling);
+    Reader reader=new(input:scanned.output);
+    for(tok.Token token:scanned.output){if(token.kind==tok.NAME){reader.types.append(token.text);}}
+    ast.Node signature=new(kind:"signature");
+    reader.need("fn");reader.need("(");
+    while(!reader.at(")")&&reader.error==""){
+        bool readonly=reader.eat("const");
+        signature.params.append(new ast.Node(type:_type(reader),constant:readonly));
+        if(!reader.eat(",")){break;}
+    }
+    reader.need(")");
+    if(reader.eat("(")){
+        while(!reader.at(")")&&reader.error==""){
+            signature.returns.append(_type(reader));
+            if(!reader.eat(",")){break;}
+        }
+        reader.need(")");
+    }else if(reader.peek(0).kind!=tok.END){signature.returns.append(_type(reader));}
+    assert(scanned.error==""&&reader.error==""&&reader.peek(0).kind==tok.END,"invalid function signature: "+spelling);
+    return signature;
 }

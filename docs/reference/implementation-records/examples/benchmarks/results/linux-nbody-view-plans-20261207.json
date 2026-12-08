@@ -1,0 +1,955 @@
+{
+  "benchmark": "n-body",
+  "reference": "https://benchmarksgame-team.pages.debian.net/benchmarksgame/program/nbody-python3-2.html",
+  "host": "c48vkwuuasc1b",
+  "platform": "Linux-5.14.0-611.30.1.el9_7.x86_64-x86_64-with-glibc2.34",
+  "cpu": "Intel(R) Xeon(R) Gold 6148 CPU @ 2.40GHz",
+  "affinity_cpu": 0,
+  "versions": {
+    "g0": "y1-g0 0.3.0 (C11 Y0/Y1 interpreter)",
+    "python": "Python 3.9.25",
+    "node": "v26.14.0",
+    "baseline": "y1-g0 0.3.0 (C11 Y0/Y1 interpreter)"
+  },
+  "executable_sha256": {
+    "g0": "e683aebf88895d92664c51718dbec4ea1e9117a28b79c1aa736466985a657a44",
+    "python": "6106efc7647df5e28ca0288127682544fb0c141ea5b5ccdbcf64f54524dffb77",
+    "node": "60d8c15fd5297c82b93afb606a1031a05abff9d2b7d00dc7db1a280198a774bb",
+    "baseline": "84b49028a8ad363a4cd89c4249355b6d666f5792ceb02074fbf5fdb9a8237661"
+  },
+  "source_sha256": {
+    "g0": "29ebd118f021135143470fcbb3348358c7688dceb3261363917f708285b39919",
+    "python": "97e3d1c65f93842e65a135107c5216f7d3da22c17d50663b98c6537f73146625",
+    "node": "67ea7e2c7b585178a203be64d94cc7b4adb34ac2fe228e3686563b39c5debe73",
+    "baseline": "29ebd118f021135143470fcbb3348358c7688dceb3261363917f708285b39919"
+  },
+  "runner_sha256": "6f9ed9d96d1b833f026498f991d1db4ee97c5b2dda6a4319233d0487b97c168d",
+  "measurement_helper_sha256": "1e414d7e62d5e49e3e1d4e05d21e7ab36b8df6ef5ffe02267d2bdfde82b3a33d",
+  "g0_build": {
+    "compiler": "/usr/bin/gcc",
+    "compiler_version": "gcc (GCC) 11.5.0 20240719 (Red Hat 11.5.0-11)",
+    "flags": [
+      "-std=c11",
+      "-O2",
+      "-pedantic-errors",
+      "-D_GNU_SOURCE",
+      "-D_FILE_OFFSET_BITS=64",
+      "-fPIC",
+      "-pthread",
+      "-I/data/codex/yy42/build/view-plans-20261207/sdk/source/g0/include",
+      "-I/data/codex/yy42/build/numeric-moves-20261207/third_party/libffi"
+    ],
+    "runtime_linkage": "static",
+    "source_archive_sha256": "646d52a27a332277866f4c2809aef8d637e1a76d59c5176523e24f6f7c79b1a4"
+  },
+  "warmups": 1,
+  "repeats": 5,
+  "timeout_seconds": 180,
+  "g0_address_space_limit_mib": 2048,
+  "methodology": "Serial Python3 #2 kernel, 5 bodies, 10 pairs, dt=0.01. Y1 fixed 5x7 f64 matrix with pair indices; Python body/vector lists; JS body arrays and Float64Array vectors. Same pair and update order; Python energy **0.5 maps to sqrt in Y1/JS. Y1 interpreted by g0; Python -OO; Node normal JIT. Fresh process per sample, one pinned CPU, rotating execution order; wall includes startup, CPU/RSS via wait4; warmup samples excluded. Host other workloads not isolated. Energy absolute tolerance 1e-8. Baseline and candidate g0 execute the identical Y1 file in the same rotation.",
+  "correctness": [
+    {
+      "command": [
+        "/usr/bin/python3.9",
+        "-OO",
+        "/data/codex/yy42/build/nbody-20261207/examples/benchmarks/n-body.py",
+        "0"
+      ],
+      "exit": 0,
+      "timeout": false,
+      "wall_seconds": 0.02338743000291288,
+      "cpu_seconds": 0.021573999999999996,
+      "peak_rss_kib": 10344,
+      "stdout": "-0.169075164\n-0.169075164\n",
+      "stderr": "",
+      "n": 0,
+      "implementation": "python",
+      "phase": "reference",
+      "correct": true
+    },
+    {
+      "command": [
+        "/data/codex/yy42/build/view-plans-20261207/sdk/y1-g0",
+        "/data/codex/yy42/build/nbody-20261207/examples/benchmarks/n-body.y1",
+        "0"
+      ],
+      "exit": 0,
+      "timeout": false,
+      "wall_seconds": 0.009638756979256868,
+      "cpu_seconds": 0.008124,
+      "peak_rss_kib": 10368,
+      "stdout": "-0.169075164\n-0.169075164\n",
+      "stderr": "",
+      "n": 0,
+      "implementation": "g0",
+      "phase": "cross-check",
+      "correct": true
+    },
+    {
+      "command": [
+        "/data/codex/yy42/build/fannkuch/node",
+        "/data/codex/yy42/build/nbody-20261207/examples/benchmarks/n-body.js",
+        "0"
+      ],
+      "exit": 0,
+      "timeout": false,
+      "wall_seconds": 0.05043949210084975,
+      "cpu_seconds": 0.047134999999999996,
+      "peak_rss_kib": 49240,
+      "stdout": "-0.169075164\n-0.169075164\n",
+      "stderr": "",
+      "n": 0,
+      "implementation": "node",
+      "phase": "cross-check",
+      "correct": true
+    },
+    {
+      "command": [
+        "/data/codex/yy42/build/final-typed-runtime-20261207/sdk/y1-g0",
+        "/data/codex/yy42/build/nbody-20261207/examples/benchmarks/n-body.y1",
+        "0"
+      ],
+      "exit": 0,
+      "timeout": false,
+      "wall_seconds": 0.008649333147332072,
+      "cpu_seconds": 0.006666999999999999,
+      "peak_rss_kib": 10376,
+      "stdout": "-0.169075164\n-0.169075164\n",
+      "stderr": "",
+      "n": 0,
+      "implementation": "baseline",
+      "phase": "cross-check",
+      "correct": true
+    },
+    {
+      "command": [
+        "/usr/bin/python3.9",
+        "-OO",
+        "/data/codex/yy42/build/nbody-20261207/examples/benchmarks/n-body.py",
+        "1"
+      ],
+      "exit": 0,
+      "timeout": false,
+      "wall_seconds": 0.018593300133943558,
+      "cpu_seconds": 0.016531999999999998,
+      "peak_rss_kib": 10384,
+      "stdout": "-0.169075164\n-0.169074954\n",
+      "stderr": "",
+      "n": 1,
+      "implementation": "python",
+      "phase": "reference",
+      "correct": true
+    },
+    {
+      "command": [
+        "/data/codex/yy42/build/view-plans-20261207/sdk/y1-g0",
+        "/data/codex/yy42/build/nbody-20261207/examples/benchmarks/n-body.y1",
+        "1"
+      ],
+      "exit": 0,
+      "timeout": false,
+      "wall_seconds": 0.008831952000036836,
+      "cpu_seconds": 0.0065639999999999995,
+      "peak_rss_kib": 10388,
+      "stdout": "-0.169075164\n-0.169074954\n",
+      "stderr": "",
+      "n": 1,
+      "implementation": "g0",
+      "phase": "cross-check",
+      "correct": true
+    },
+    {
+      "command": [
+        "/data/codex/yy42/build/fannkuch/node",
+        "/data/codex/yy42/build/nbody-20261207/examples/benchmarks/n-body.js",
+        "1"
+      ],
+      "exit": 0,
+      "timeout": false,
+      "wall_seconds": 0.04842658806592226,
+      "cpu_seconds": 0.046023999999999995,
+      "peak_rss_kib": 49372,
+      "stdout": "-0.169075164\n-0.169074954\n",
+      "stderr": "",
+      "n": 1,
+      "implementation": "node",
+      "phase": "cross-check",
+      "correct": true
+    },
+    {
+      "command": [
+        "/data/codex/yy42/build/final-typed-runtime-20261207/sdk/y1-g0",
+        "/data/codex/yy42/build/nbody-20261207/examples/benchmarks/n-body.y1",
+        "1"
+      ],
+      "exit": 0,
+      "timeout": false,
+      "wall_seconds": 0.010061906883493066,
+      "cpu_seconds": 0.007207999999999999,
+      "peak_rss_kib": 10400,
+      "stdout": "-0.169075164\n-0.169074954\n",
+      "stderr": "",
+      "n": 1,
+      "implementation": "baseline",
+      "phase": "cross-check",
+      "correct": true
+    },
+    {
+      "command": [
+        "/usr/bin/python3.9",
+        "-OO",
+        "/data/codex/yy42/build/nbody-20261207/examples/benchmarks/n-body.py",
+        "10"
+      ],
+      "exit": 0,
+      "timeout": false,
+      "wall_seconds": 0.01979453698731959,
+      "cpu_seconds": 0.017709,
+      "peak_rss_kib": 10404,
+      "stdout": "-0.169075164\n-0.169073022\n",
+      "stderr": "",
+      "n": 10,
+      "implementation": "python",
+      "phase": "reference",
+      "correct": true
+    },
+    {
+      "command": [
+        "/data/codex/yy42/build/view-plans-20261207/sdk/y1-g0",
+        "/data/codex/yy42/build/nbody-20261207/examples/benchmarks/n-body.y1",
+        "10"
+      ],
+      "exit": 0,
+      "timeout": false,
+      "wall_seconds": 0.011581514030694962,
+      "cpu_seconds": 0.009748999999999999,
+      "peak_rss_kib": 10404,
+      "stdout": "-0.169075164\n-0.169073022\n",
+      "stderr": "",
+      "n": 10,
+      "implementation": "g0",
+      "phase": "cross-check",
+      "correct": true
+    },
+    {
+      "command": [
+        "/data/codex/yy42/build/fannkuch/node",
+        "/data/codex/yy42/build/nbody-20261207/examples/benchmarks/n-body.js",
+        "10"
+      ],
+      "exit": 0,
+      "timeout": false,
+      "wall_seconds": 0.05720773292705417,
+      "cpu_seconds": 0.052369,
+      "peak_rss_kib": 49500,
+      "stdout": "-0.169075164\n-0.169073022\n",
+      "stderr": "",
+      "n": 10,
+      "implementation": "node",
+      "phase": "cross-check",
+      "correct": true
+    },
+    {
+      "command": [
+        "/data/codex/yy42/build/final-typed-runtime-20261207/sdk/y1-g0",
+        "/data/codex/yy42/build/nbody-20261207/examples/benchmarks/n-body.y1",
+        "10"
+      ],
+      "exit": 0,
+      "timeout": false,
+      "wall_seconds": 0.009455929975956678,
+      "cpu_seconds": 0.007632,
+      "peak_rss_kib": 10412,
+      "stdout": "-0.169075164\n-0.169073022\n",
+      "stderr": "",
+      "n": 10,
+      "implementation": "baseline",
+      "phase": "cross-check",
+      "correct": true
+    },
+    {
+      "command": [
+        "/usr/bin/python3.9",
+        "-OO",
+        "/data/codex/yy42/build/nbody-20261207/examples/benchmarks/n-body.py",
+        "100"
+      ],
+      "exit": 0,
+      "timeout": false,
+      "wall_seconds": 0.02374821901321411,
+      "cpu_seconds": 0.020236999999999998,
+      "peak_rss_kib": 10416,
+      "stdout": "-0.169075164\n-0.169050762\n",
+      "stderr": "",
+      "n": 100,
+      "implementation": "python",
+      "phase": "reference",
+      "correct": true
+    },
+    {
+      "command": [
+        "/data/codex/yy42/build/view-plans-20261207/sdk/y1-g0",
+        "/data/codex/yy42/build/nbody-20261207/examples/benchmarks/n-body.y1",
+        "100"
+      ],
+      "exit": 0,
+      "timeout": false,
+      "wall_seconds": 0.012734697898849845,
+      "cpu_seconds": 0.009204,
+      "peak_rss_kib": 10420,
+      "stdout": "-0.169075164\n-0.169050762\n",
+      "stderr": "",
+      "n": 100,
+      "implementation": "g0",
+      "phase": "cross-check",
+      "correct": true
+    },
+    {
+      "command": [
+        "/data/codex/yy42/build/fannkuch/node",
+        "/data/codex/yy42/build/nbody-20261207/examples/benchmarks/n-body.js",
+        "100"
+      ],
+      "exit": 0,
+      "timeout": false,
+      "wall_seconds": 0.08578520780429244,
+      "cpu_seconds": 0.07974,
+      "peak_rss_kib": 58472,
+      "stdout": "-0.169075164\n-0.169050762\n",
+      "stderr": "",
+      "n": 100,
+      "implementation": "node",
+      "phase": "cross-check",
+      "correct": true
+    },
+    {
+      "command": [
+        "/data/codex/yy42/build/final-typed-runtime-20261207/sdk/y1-g0",
+        "/data/codex/yy42/build/nbody-20261207/examples/benchmarks/n-body.y1",
+        "100"
+      ],
+      "exit": 0,
+      "timeout": false,
+      "wall_seconds": 0.010901068104431033,
+      "cpu_seconds": 0.009031999999999998,
+      "peak_rss_kib": 10304,
+      "stdout": "-0.169075164\n-0.169050762\n",
+      "stderr": "",
+      "n": 100,
+      "implementation": "baseline",
+      "phase": "cross-check",
+      "correct": true
+    },
+    {
+      "command": [
+        "/usr/bin/python3.9",
+        "-OO",
+        "/data/codex/yy42/build/nbody-20261207/examples/benchmarks/n-body.py",
+        "1000"
+      ],
+      "exit": 0,
+      "timeout": false,
+      "wall_seconds": 0.03523130598478019,
+      "cpu_seconds": 0.027475999999999997,
+      "peak_rss_kib": 10308,
+      "stdout": "-0.169075164\n-0.169087605\n",
+      "stderr": "",
+      "n": 1000,
+      "implementation": "python",
+      "phase": "reference",
+      "correct": true
+    },
+    {
+      "command": [
+        "/data/codex/yy42/build/view-plans-20261207/sdk/y1-g0",
+        "/data/codex/yy42/build/nbody-20261207/examples/benchmarks/n-body.y1",
+        "1000"
+      ],
+      "exit": 0,
+      "timeout": false,
+      "wall_seconds": 0.02838499005883932,
+      "cpu_seconds": 0.024973,
+      "peak_rss_kib": 10316,
+      "stdout": "-0.169075164\n-0.169087605\n",
+      "stderr": "",
+      "n": 1000,
+      "implementation": "g0",
+      "phase": "cross-check",
+      "correct": true
+    },
+    {
+      "command": [
+        "/data/codex/yy42/build/fannkuch/node",
+        "/data/codex/yy42/build/nbody-20261207/examples/benchmarks/n-body.js",
+        "1000"
+      ],
+      "exit": 0,
+      "timeout": false,
+      "wall_seconds": 0.09850700502283871,
+      "cpu_seconds": 0.092446,
+      "peak_rss_kib": 58844,
+      "stdout": "-0.169075164\n-0.169087605\n",
+      "stderr": "",
+      "n": 1000,
+      "implementation": "node",
+      "phase": "cross-check",
+      "correct": true
+    },
+    {
+      "command": [
+        "/data/codex/yy42/build/final-typed-runtime-20261207/sdk/y1-g0",
+        "/data/codex/yy42/build/nbody-20261207/examples/benchmarks/n-body.y1",
+        "1000"
+      ],
+      "exit": 0,
+      "timeout": false,
+      "wall_seconds": 0.029989283997565508,
+      "cpu_seconds": 0.026397,
+      "peak_rss_kib": 10456,
+      "stdout": "-0.169075164\n-0.169087605\n",
+      "stderr": "",
+      "n": 1000,
+      "implementation": "baseline",
+      "phase": "cross-check",
+      "correct": true
+    },
+    {
+      "command": [
+        "/usr/bin/python3.9",
+        "-OO",
+        "/data/codex/yy42/build/nbody-20261207/examples/benchmarks/n-body.py",
+        "100000"
+      ],
+      "exit": 0,
+      "timeout": false,
+      "wall_seconds": 1.1158567511010915,
+      "cpu_seconds": 1.080911,
+      "peak_rss_kib": 10460,
+      "stdout": "-0.169075164\n-0.169079859\n",
+      "stderr": "",
+      "n": 100000,
+      "implementation": "python",
+      "phase": "reference",
+      "correct": true
+    }
+  ],
+  "measurements": [
+    {
+      "command": [
+        "/data/codex/yy42/build/fannkuch/node",
+        "/data/codex/yy42/build/nbody-20261207/examples/benchmarks/n-body.js",
+        "100000"
+      ],
+      "exit": 0,
+      "timeout": false,
+      "wall_seconds": 0.19437291496433318,
+      "cpu_seconds": 0.189915,
+      "peak_rss_kib": 62228,
+      "stdout": "-0.169075164\n-0.169079859\n",
+      "stderr": "",
+      "n": 100000,
+      "implementation": "node",
+      "iteration": -1,
+      "warmup": true,
+      "correct": true
+    },
+    {
+      "command": [
+        "/data/codex/yy42/build/final-typed-runtime-20261207/sdk/y1-g0",
+        "/data/codex/yy42/build/nbody-20261207/examples/benchmarks/n-body.y1",
+        "100000"
+      ],
+      "exit": 0,
+      "timeout": false,
+      "wall_seconds": 2.1335563119500875,
+      "cpu_seconds": 2.099535,
+      "peak_rss_kib": 10344,
+      "stdout": "-0.169075164\n-0.169079859\n",
+      "stderr": "",
+      "n": 100000,
+      "implementation": "baseline",
+      "iteration": -1,
+      "warmup": true,
+      "correct": true
+    },
+    {
+      "command": [
+        "/data/codex/yy42/build/view-plans-20261207/sdk/y1-g0",
+        "/data/codex/yy42/build/nbody-20261207/examples/benchmarks/n-body.y1",
+        "100000"
+      ],
+      "exit": 0,
+      "timeout": false,
+      "wall_seconds": 1.8089954799506813,
+      "cpu_seconds": 1.789293,
+      "peak_rss_kib": 10344,
+      "stdout": "-0.169075164\n-0.169079859\n",
+      "stderr": "",
+      "n": 100000,
+      "implementation": "g0",
+      "iteration": -1,
+      "warmup": true,
+      "correct": true
+    },
+    {
+      "command": [
+        "/usr/bin/python3.9",
+        "-OO",
+        "/data/codex/yy42/build/nbody-20261207/examples/benchmarks/n-body.py",
+        "100000"
+      ],
+      "exit": 0,
+      "timeout": false,
+      "wall_seconds": 1.1093582180328667,
+      "cpu_seconds": 1.099642,
+      "peak_rss_kib": 10344,
+      "stdout": "-0.169075164\n-0.169079859\n",
+      "stderr": "",
+      "n": 100000,
+      "implementation": "python",
+      "iteration": -1,
+      "warmup": true,
+      "correct": true
+    },
+    {
+      "command": [
+        "/data/codex/yy42/build/final-typed-runtime-20261207/sdk/y1-g0",
+        "/data/codex/yy42/build/nbody-20261207/examples/benchmarks/n-body.y1",
+        "100000"
+      ],
+      "exit": 0,
+      "timeout": false,
+      "wall_seconds": 2.058886768994853,
+      "cpu_seconds": 1.9537379999999998,
+      "peak_rss_kib": 10344,
+      "stdout": "-0.169075164\n-0.169079859\n",
+      "stderr": "",
+      "n": 100000,
+      "implementation": "baseline",
+      "iteration": 0,
+      "warmup": false,
+      "correct": true
+    },
+    {
+      "command": [
+        "/data/codex/yy42/build/view-plans-20261207/sdk/y1-g0",
+        "/data/codex/yy42/build/nbody-20261207/examples/benchmarks/n-body.y1",
+        "100000"
+      ],
+      "exit": 0,
+      "timeout": false,
+      "wall_seconds": 1.7083118420559913,
+      "cpu_seconds": 1.6952779999999998,
+      "peak_rss_kib": 10344,
+      "stdout": "-0.169075164\n-0.169079859\n",
+      "stderr": "",
+      "n": 100000,
+      "implementation": "g0",
+      "iteration": 0,
+      "warmup": false,
+      "correct": true
+    },
+    {
+      "command": [
+        "/usr/bin/python3.9",
+        "-OO",
+        "/data/codex/yy42/build/nbody-20261207/examples/benchmarks/n-body.py",
+        "100000"
+      ],
+      "exit": 0,
+      "timeout": false,
+      "wall_seconds": 1.0676732759457082,
+      "cpu_seconds": 1.058387,
+      "peak_rss_kib": 10344,
+      "stdout": "-0.169075164\n-0.169079859\n",
+      "stderr": "",
+      "n": 100000,
+      "implementation": "python",
+      "iteration": 0,
+      "warmup": false,
+      "correct": true
+    },
+    {
+      "command": [
+        "/data/codex/yy42/build/fannkuch/node",
+        "/data/codex/yy42/build/nbody-20261207/examples/benchmarks/n-body.js",
+        "100000"
+      ],
+      "exit": 0,
+      "timeout": false,
+      "wall_seconds": 0.19644185691140592,
+      "cpu_seconds": 0.193069,
+      "peak_rss_kib": 62612,
+      "stdout": "-0.169075164\n-0.169079859\n",
+      "stderr": "",
+      "n": 100000,
+      "implementation": "node",
+      "iteration": 0,
+      "warmup": false,
+      "correct": true
+    },
+    {
+      "command": [
+        "/data/codex/yy42/build/view-plans-20261207/sdk/y1-g0",
+        "/data/codex/yy42/build/nbody-20261207/examples/benchmarks/n-body.y1",
+        "100000"
+      ],
+      "exit": 0,
+      "timeout": false,
+      "wall_seconds": 1.7299954951740801,
+      "cpu_seconds": 1.7178289999999998,
+      "peak_rss_kib": 10344,
+      "stdout": "-0.169075164\n-0.169079859\n",
+      "stderr": "",
+      "n": 100000,
+      "implementation": "g0",
+      "iteration": 1,
+      "warmup": false,
+      "correct": true
+    },
+    {
+      "command": [
+        "/usr/bin/python3.9",
+        "-OO",
+        "/data/codex/yy42/build/nbody-20261207/examples/benchmarks/n-body.py",
+        "100000"
+      ],
+      "exit": 0,
+      "timeout": false,
+      "wall_seconds": 1.0693129249848425,
+      "cpu_seconds": 1.061743,
+      "peak_rss_kib": 10344,
+      "stdout": "-0.169075164\n-0.169079859\n",
+      "stderr": "",
+      "n": 100000,
+      "implementation": "python",
+      "iteration": 1,
+      "warmup": false,
+      "correct": true
+    },
+    {
+      "command": [
+        "/data/codex/yy42/build/fannkuch/node",
+        "/data/codex/yy42/build/nbody-20261207/examples/benchmarks/n-body.js",
+        "100000"
+      ],
+      "exit": 0,
+      "timeout": false,
+      "wall_seconds": 0.20571619202382863,
+      "cpu_seconds": 0.20202699999999998,
+      "peak_rss_kib": 62228,
+      "stdout": "-0.169075164\n-0.169079859\n",
+      "stderr": "",
+      "n": 100000,
+      "implementation": "node",
+      "iteration": 1,
+      "warmup": false,
+      "correct": true
+    },
+    {
+      "command": [
+        "/data/codex/yy42/build/final-typed-runtime-20261207/sdk/y1-g0",
+        "/data/codex/yy42/build/nbody-20261207/examples/benchmarks/n-body.y1",
+        "100000"
+      ],
+      "exit": 0,
+      "timeout": false,
+      "wall_seconds": 2.0646770240273327,
+      "cpu_seconds": 2.0479659999999997,
+      "peak_rss_kib": 10352,
+      "stdout": "-0.169075164\n-0.169079859\n",
+      "stderr": "",
+      "n": 100000,
+      "implementation": "baseline",
+      "iteration": 1,
+      "warmup": false,
+      "correct": true
+    },
+    {
+      "command": [
+        "/usr/bin/python3.9",
+        "-OO",
+        "/data/codex/yy42/build/nbody-20261207/examples/benchmarks/n-body.py",
+        "100000"
+      ],
+      "exit": 0,
+      "timeout": false,
+      "wall_seconds": 1.060238272882998,
+      "cpu_seconds": 1.052802,
+      "peak_rss_kib": 10356,
+      "stdout": "-0.169075164\n-0.169079859\n",
+      "stderr": "",
+      "n": 100000,
+      "implementation": "python",
+      "iteration": 2,
+      "warmup": false,
+      "correct": true
+    },
+    {
+      "command": [
+        "/data/codex/yy42/build/fannkuch/node",
+        "/data/codex/yy42/build/nbody-20261207/examples/benchmarks/n-body.js",
+        "100000"
+      ],
+      "exit": 0,
+      "timeout": false,
+      "wall_seconds": 0.20433267205953598,
+      "cpu_seconds": 0.200399,
+      "peak_rss_kib": 62228,
+      "stdout": "-0.169075164\n-0.169079859\n",
+      "stderr": "",
+      "n": 100000,
+      "implementation": "node",
+      "iteration": 2,
+      "warmup": false,
+      "correct": true
+    },
+    {
+      "command": [
+        "/data/codex/yy42/build/final-typed-runtime-20261207/sdk/y1-g0",
+        "/data/codex/yy42/build/nbody-20261207/examples/benchmarks/n-body.y1",
+        "100000"
+      ],
+      "exit": 0,
+      "timeout": false,
+      "wall_seconds": 1.9616218379233032,
+      "cpu_seconds": 1.949954,
+      "peak_rss_kib": 10360,
+      "stdout": "-0.169075164\n-0.169079859\n",
+      "stderr": "",
+      "n": 100000,
+      "implementation": "baseline",
+      "iteration": 2,
+      "warmup": false,
+      "correct": true
+    },
+    {
+      "command": [
+        "/data/codex/yy42/build/view-plans-20261207/sdk/y1-g0",
+        "/data/codex/yy42/build/nbody-20261207/examples/benchmarks/n-body.y1",
+        "100000"
+      ],
+      "exit": 0,
+      "timeout": false,
+      "wall_seconds": 1.6890450560022146,
+      "cpu_seconds": 1.6766450000000002,
+      "peak_rss_kib": 10364,
+      "stdout": "-0.169075164\n-0.169079859\n",
+      "stderr": "",
+      "n": 100000,
+      "implementation": "g0",
+      "iteration": 2,
+      "warmup": false,
+      "correct": true
+    },
+    {
+      "command": [
+        "/data/codex/yy42/build/fannkuch/node",
+        "/data/codex/yy42/build/nbody-20261207/examples/benchmarks/n-body.js",
+        "100000"
+      ],
+      "exit": 0,
+      "timeout": false,
+      "wall_seconds": 0.20151563291437924,
+      "cpu_seconds": 0.19802099999999997,
+      "peak_rss_kib": 62484,
+      "stdout": "-0.169075164\n-0.169079859\n",
+      "stderr": "",
+      "n": 100000,
+      "implementation": "node",
+      "iteration": 3,
+      "warmup": false,
+      "correct": true
+    },
+    {
+      "command": [
+        "/data/codex/yy42/build/final-typed-runtime-20261207/sdk/y1-g0",
+        "/data/codex/yy42/build/nbody-20261207/examples/benchmarks/n-body.y1",
+        "100000"
+      ],
+      "exit": 0,
+      "timeout": false,
+      "wall_seconds": 1.9819064419716597,
+      "cpu_seconds": 1.967325,
+      "peak_rss_kib": 10384,
+      "stdout": "-0.169075164\n-0.169079859\n",
+      "stderr": "",
+      "n": 100000,
+      "implementation": "baseline",
+      "iteration": 3,
+      "warmup": false,
+      "correct": true
+    },
+    {
+      "command": [
+        "/data/codex/yy42/build/view-plans-20261207/sdk/y1-g0",
+        "/data/codex/yy42/build/nbody-20261207/examples/benchmarks/n-body.y1",
+        "100000"
+      ],
+      "exit": 0,
+      "timeout": false,
+      "wall_seconds": 1.7453716080635786,
+      "cpu_seconds": 1.733752,
+      "peak_rss_kib": 10384,
+      "stdout": "-0.169075164\n-0.169079859\n",
+      "stderr": "",
+      "n": 100000,
+      "implementation": "g0",
+      "iteration": 3,
+      "warmup": false,
+      "correct": true
+    },
+    {
+      "command": [
+        "/usr/bin/python3.9",
+        "-OO",
+        "/data/codex/yy42/build/nbody-20261207/examples/benchmarks/n-body.py",
+        "100000"
+      ],
+      "exit": 0,
+      "timeout": false,
+      "wall_seconds": 1.057375025935471,
+      "cpu_seconds": 1.050055,
+      "peak_rss_kib": 10392,
+      "stdout": "-0.169075164\n-0.169079859\n",
+      "stderr": "",
+      "n": 100000,
+      "implementation": "python",
+      "iteration": 3,
+      "warmup": false,
+      "correct": true
+    },
+    {
+      "command": [
+        "/data/codex/yy42/build/final-typed-runtime-20261207/sdk/y1-g0",
+        "/data/codex/yy42/build/nbody-20261207/examples/benchmarks/n-body.y1",
+        "100000"
+      ],
+      "exit": 0,
+      "timeout": false,
+      "wall_seconds": 2.027750042034313,
+      "cpu_seconds": 2.014175,
+      "peak_rss_kib": 10392,
+      "stdout": "-0.169075164\n-0.169079859\n",
+      "stderr": "",
+      "n": 100000,
+      "implementation": "baseline",
+      "iteration": 4,
+      "warmup": false,
+      "correct": true
+    },
+    {
+      "command": [
+        "/data/codex/yy42/build/view-plans-20261207/sdk/y1-g0",
+        "/data/codex/yy42/build/nbody-20261207/examples/benchmarks/n-body.y1",
+        "100000"
+      ],
+      "exit": 0,
+      "timeout": false,
+      "wall_seconds": 1.8935963951516896,
+      "cpu_seconds": 1.880211,
+      "peak_rss_kib": 10408,
+      "stdout": "-0.169075164\n-0.169079859\n",
+      "stderr": "",
+      "n": 100000,
+      "implementation": "g0",
+      "iteration": 4,
+      "warmup": false,
+      "correct": true
+    },
+    {
+      "command": [
+        "/usr/bin/python3.9",
+        "-OO",
+        "/data/codex/yy42/build/nbody-20261207/examples/benchmarks/n-body.py",
+        "100000"
+      ],
+      "exit": 0,
+      "timeout": false,
+      "wall_seconds": 1.0457455799914896,
+      "cpu_seconds": 1.036461,
+      "peak_rss_kib": 10536,
+      "stdout": "-0.169075164\n-0.169079859\n",
+      "stderr": "",
+      "n": 100000,
+      "implementation": "python",
+      "iteration": 4,
+      "warmup": false,
+      "correct": true
+    },
+    {
+      "command": [
+        "/data/codex/yy42/build/fannkuch/node",
+        "/data/codex/yy42/build/nbody-20261207/examples/benchmarks/n-body.js",
+        "100000"
+      ],
+      "exit": 0,
+      "timeout": false,
+      "wall_seconds": 0.20440247608348727,
+      "cpu_seconds": 0.20061799999999996,
+      "peak_rss_kib": 62356,
+      "stdout": "-0.169075164\n-0.169079859\n",
+      "stderr": "",
+      "n": 100000,
+      "implementation": "node",
+      "iteration": 4,
+      "warmup": false,
+      "correct": true
+    }
+  ],
+  "summary": [
+    {
+      "n": 100000,
+      "expected_stdout": "-0.169075164\n-0.169079859\n",
+      "pair_updates": 1000000,
+      "baseline": {
+        "wall_seconds": 2.027750042034313,
+        "cpu_seconds": 1.967325,
+        "peak_rss_kib": 10360,
+        "wall_min_seconds": 1.9616218379233032,
+        "wall_max_seconds": 2.0646770240273327
+      },
+      "g0": {
+        "wall_seconds": 1.7299954951740801,
+        "cpu_seconds": 1.7178289999999998,
+        "peak_rss_kib": 10364,
+        "wall_min_seconds": 1.6890450560022146,
+        "wall_max_seconds": 1.8935963951516896
+      },
+      "python": {
+        "wall_seconds": 1.060238272882998,
+        "cpu_seconds": 1.052802,
+        "peak_rss_kib": 10356,
+        "wall_min_seconds": 1.0457455799914896,
+        "wall_max_seconds": 1.0693129249848425
+      },
+      "node": {
+        "wall_seconds": 0.20433267205953598,
+        "cpu_seconds": 0.200399,
+        "peak_rss_kib": 62356,
+        "wall_min_seconds": 0.19644185691140592,
+        "wall_max_seconds": 0.20571619202382863
+      },
+      "g0_over_python_wall": 1.6317044379749464,
+      "g0_over_node_wall": 8.466563265369597,
+      "baseline_over_g0_wall": 1.1721129030051443
+    }
+  ],
+  "baseline_g0_build": {
+    "compiler": "/usr/bin/gcc",
+    "compiler_version": "gcc (GCC) 11.5.0 20240719 (Red Hat 11.5.0-11)",
+    "flags": [
+      "-std=c11",
+      "-O2",
+      "-pedantic-errors",
+      "-D_GNU_SOURCE",
+      "-D_FILE_OFFSET_BITS=64",
+      "-fPIC",
+      "-pthread",
+      "-I/data/codex/yy42/build/final-typed-runtime-20261207/sdk/source/g0/include",
+      "-I/data/codex/yy42/build/numeric-moves-20261207/third_party/libffi"
+    ],
+    "runtime_linkage": "static",
+    "source_archive_sha256": "b6bf0be96c6bc1feb0b81d9d796e94ec02967f87f67fbf3d4cedcbba7d1bd102"
+  }
+}

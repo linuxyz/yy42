@@ -1,0 +1,6 @@
+// test: {"phase":"compile"}
+fn clear(i32[*] items) { items.pop(); }
+
+const i32[*] frozen = [1];
+out("must not execute\n");
+if (false) { clear(frozen); }

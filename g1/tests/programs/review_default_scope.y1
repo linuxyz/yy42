@@ -1,0 +1,3 @@
+// coding: utf-8
+// test: {"stdout": "7\n"}
+i32 x=7;fn f(i32 x,i32 y=x)i32{return y;}out(f(1));out("\n");

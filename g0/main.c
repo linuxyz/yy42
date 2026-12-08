@@ -1,6 +1,7 @@
 #include "yy42.h"
 #include "y1_std.h"
 #include "builtins.h"
+#include "analysis.h"
 #ifdef Y1_COMPILER_ENTRY
 #include "compiler.h"
 #define y_cli y_compiler_cli
@@ -33,7 +34,7 @@ static void show_array(Y *y, YAggregate *a, size_t offset, size_t dim) {
         if (i)
             fputs(", ", stdout);
         if (dim + 1 == a->rank)
-            show(y, a->items[offset + i]->value);
+            show(y, y_item_value(a,offset + i));
         else
             show_array(y, a, offset + i * stride, dim + 1);
     }
@@ -193,7 +194,7 @@ static int repl(Y *y) {
                 for (size_t cell_index = 0; cell_index < frame->owned.size; ++cell_index) {
                     YCell *cell = frame->owned.data[cell_index];
                     cell->alive = false;
-                    y_invalidate(cell->value);
+                    y_invalidate(y_cell_value(cell));
                 }
             }
             y->returned_position = NULL;
@@ -201,6 +202,7 @@ static int repl(Y *y) {
             y->active = NULL;
             y->receiver = NULL;
             y->depth = 0;
+            y->argument_depth = 0;
             y->frames.size = 0;
             y->temporaries.size = 0;
             y->collecting = false;
@@ -369,11 +371,7 @@ int y_cli(int argc, char **argv) {
     for(int i=0;i<y->argc;++i) args[i]=(Y1String){y->argv[i],strlen(y->argv[i])};
     y_runtime_check(y,y1_context_set_args(y_runtime(y),(Y1Strings){args,(size_t)y->argc}),(YLoc){0});
     y1_free(y_runtime(y),args);
-    y->entry = y_absolute_file(y, y->entry);
-    YNode *tree = y_parse(y, y_source(y, y_read(y, y->entry), y->entry), y->entry);
-    YEnv *scope = y_env(y, y->prelude, y->entry);
-    y->current = y->globals = scope;
-    y_check(y, tree, scope);
+    YNode *tree = y_check_file(y, y->entry);
     if (!y->check) {
         y_native_link_all(y);
         y_exec(y, tree);

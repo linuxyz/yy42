@@ -1,0 +1,6 @@
+// coding: utf-8
+// test: {"phase": "compile"}
+class Calculator {fn sum(i32 x=1)i32{return x;}}
+Calculator calculator=new();
+fn(i32)i32 saved=calculator.sum;
+saved();

@@ -1,0 +1,3 @@
+// test: {"phase":"compile"}
+out("must not execute\n");
+import ./modules/static_import_invalid;

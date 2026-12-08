@@ -1,0 +1,5 @@
+// coding: utf-8
+// test: {"phase":"runtime"}
+i32[*] values=[1];
+fn rhs()i32{values.pop();values.append(2);return 3;}
+out("before\n");values[0]=rhs();

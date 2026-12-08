@@ -5,6 +5,7 @@ import re
 
 ROOT=Path(__file__).resolve().parents[1]
 source=(ROOT/'g0/runtime/vm.c').read_text(encoding='utf-8')
+source=re.sub(r'/\* VM_ONLY_BEGIN \*/.*?/\* VM_ONLY_END \*/', '', source, flags=re.S)
 
 def section(start,end):
     return source[source.index(start):source.index(end,source.index(start))]
@@ -62,7 +63,7 @@ calls={'GENERIC':generic,'resource':call_block('if (n->op && !strcmp(n->op, "res
        'cstr':call_block('if (n->op && !strcmp(n->op, "cstr"))'),
        'array':call_block('if (n->op && (!strcmp(n->op, "append")')}
 
-helpers=['binding','read_cell','truth','boolean','integer','arithmetic','same_location','each_cell']
+helpers=['binding','read_cell','truth','condition','boolean','integer','arithmetic','same_location','each_cell']
 renames={'read_cell':'read',**{name:name for name in helpers if name!='read_cell'}}
 def rewrite(body):
     for name in helpers:

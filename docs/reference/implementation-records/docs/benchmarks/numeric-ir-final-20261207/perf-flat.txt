@@ -1,0 +1,23 @@
+# To display the perf.data header info, please use --header/--header-only options.
+#
+#
+# Total Lost Samples: 0
+#
+# Samples: 3K of event 'task-clock:u'
+# Event count (approx.): 7845691320
+#
+# Overhead  Command  Shared Object  Symbol              
+# ........  .......  .............  ....................
+#
+    91.19%  y1-g0    y1-g0          [.] y_exec
+     4.14%  y1-g0    y1-g0          [.] ni_storage
+     1.07%  y1-g0    y1-g0          [.] y_cell_scalar
+     1.05%  y1-g0    y1-g0          [.] scalar_operation
+     1.00%  y1-g0    y1-g0          [.] y1_math_sqrt
+     0.82%  y1-g0    y1-g0          [.] y_item_integer
+     0.66%  y1-g0    y1-g0          [.] number_op
+
+
+#
+# (Tip: Sample related events with: perf record -e '{cycles,instructions}:S')
+#

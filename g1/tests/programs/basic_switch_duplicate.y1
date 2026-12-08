@@ -1,0 +1,3 @@
+// test: {"phase":"compile"}
+out("must not execute\n");
+switch(2i64){case 2i32: out("bad");case 2i64: out("bad");default: out("bad");}

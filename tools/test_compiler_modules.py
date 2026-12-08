@@ -37,6 +37,13 @@ assert(util.pick(i32(1))==32 && util.pick(i64(1))==64);
 assert(util.a_b()==1 && util.a_5Fb()==2 && util.restrict()==3 && util.add(4)==5);
 assert(util.计数==7 && util.加(4)==5);
 assert(util.take(3)==3);
+i32 numeric_total;
+while(numeric_total<42){numeric_total=util.add(numeric_total);}
+assert(numeric_total==42);
+i32[1] fixed_values=[10];
+i32[*] dynamic_values=[11];
+while(numeric_total<63){numeric_total+=util.fixed_head(fixed_values)+util.view_head(dynamic_values);}
+assert(numeric_total==63);
 out("Z\\n");
 ''',
         'math x-测.y1':'''out("U");
@@ -57,6 +64,8 @@ fn a_b()i32{return 1;}
 fn a_5Fb()i32{return 2;}
 fn restrict()i32{return 3;}
 fn add(i32 x)i32{return x+1;}
+fn fixed_head(const i32[1] items)i32{return items[0];}
+fn view_head(const i32[] items)i32{return items[0];}
 fn 加(i32 x)i32{return x+1;}
 fn _hidden()i32{return _secret;}
 fn trigger(){import ./nested;}
@@ -94,6 +103,15 @@ fn trigger(){import ./nested;}
             check('public declaration: '+export['symbol'],export['symbol'] in header and re.fullmatch('[A-Za-z][A-Za-z0-9_]*',export['symbol']) is not None)
     util=next(m for m in modules if m['path'].endswith('/math x-测.y1'))
     exports=util['exports'];check('variable and type exports',any(e['name']=='counter' and e['kind']=='variable' for e in exports) and any(e['name']=='Box' and e['kind']=='type' for e in exports))
+    typed_symbol=next(e['symbol'] for e in exports if e['name']=='add')+'__typed'
+    app=next(m for m in modules if m['path']=='app/app.y1')
+    check('typed signature appears in owning module header',f'int32_t {typed_symbol}(Y*y,YLoc loc,int32_t arg0)' in Path(util['h']).read_text(encoding='utf-8'))
+    check('typed cross-module call uses exported symbol',f'{typed_symbol}(y,loc,t' in Path(app['c']).read_text(encoding='utf-8'))
+    for function in ('fixed_head','view_head'):
+        array_symbol=next(e['symbol'] for e in exports if e['name']==function)+'__typed'
+        check('typed readonly array parameter: '+function,
+              f'int32_t {array_symbol}(Y*y,YLoc loc,YAggregate* arg0)' in Path(util['h']).read_text(encoding='utf-8') and
+              f'{array_symbol}(y,loc,a' in Path(app['c']).read_text(encoding='utf-8'))
     picks=[e for e in exports if e['name']=='pick'];check('overload identity',len(picks)==2 and picks[0]['symbol']!=picks[1]['symbol'])
     check('escape-looking names cannot collide',len({e['symbol'] for e in exports if e['name'] in ['a_b','a_5Fb']})==2)
     check('private signatures removed from public overload set',not any(e['name']=='makeHidden' for e in exports) and len([e for e in exports if e['name']=='take'])==1)

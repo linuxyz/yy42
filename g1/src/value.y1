@@ -1,12 +1,15 @@
 // coding: utf-8
 // A payload never doubles as a variable, alias, or writable position.
 class Value {
+    class Numbers { i32[*] values; };
     class Cell {
         Value value;
         bool alive = true;
         bool constant;
         i32 identity;
-        i32 scalar_epoch;
+        Numbers numbers;
+        i32 number_index;
+        i32 declaration_id = -1;
     };
     str type = "nil";
     i256 integer;
@@ -33,6 +36,7 @@ class Value {
     bool receiver_constant;
 };
 using Cell = Value.Cell;
+using Numbers = Value.Numbers;
 class Place {
     Cell slot;
     bool constant;
@@ -72,6 +76,19 @@ fn cell(Value value, bool constant = false) Cell {
     _next_identity += 1;
     return new Cell(value: value, constant: constant, identity: _next_identity);
 }
+// A cell's numeric buffer is authoritative while attached. Reads materialize a
+// snapshot; ordinary writes detach just that cell, preserving other aliases.
+fn scalar_value(Cell slot)i32 {
+    if(slot.numbers!=nil){return slot.numbers.values[slot.number_index];}
+    return slot.value.type=="bool"?(slot.value.flag?1:0):slot.value.small_integer;
+}
+fn materialize(Cell slot){
+    if(slot.numbers==nil){return;}
+    i32 current=slot.numbers.values[slot.number_index];
+    if(slot.value.type=="bool"){
+        if(slot.value.flag!=(current!=0)){slot.value=boolean(current!=0);}
+    }else if(slot.value.small_integer!=current){slot.value=small_number(current);}
+}
 fn location(Cell slot, bool constant = false, const str region_type = "") Place {
     return new Place(slot: slot, constant: constant || slot.constant, region_type: region_type);
 }
@@ -88,14 +105,14 @@ fn check(Place place, bool write = false) {
     check_value(place.slot.value);
 }
 // These named position results borrow storage owned by the interpreter's cells.
-fn readable(Place place) const Value& { check(place); return place.slot.value; }
-fn writable(Place place) Value& { check(place, true); return place.slot.value; }
+fn readable(Place place) const Value& { check(place); materialize(place.slot);return place.slot.value; }
+fn writable(Place place) Value& { check(place, true);materialize(place.slot);place.slot.numbers=nil;return place.slot.value; }
 fn read(Cell slot) Value {
     assert(slot != nil && slot.alive, "invalidated binding");
-    check_value(slot.value); return slot.value;
+    check_value(slot.value);materialize(slot);return slot.value;
 }
 fn read(Place place) Value {
-    check(place); Value value = place.slot.value;
+    check(place);materialize(place.slot);Value value = place.slot.value;
     if (place.region_type != "") { return new Value(type: place.region_type, items: value.items, source: value); }
     return value;
 }
@@ -298,6 +315,8 @@ class Environment {
     Place[*] slots;
     Environment parent;
     Frame frame;
+    str function_name;
+    i32 function_arity = -1;
     fn local(const str name) i32 {
         for (i32 i = this.names.len - 1; i >= 0; i -= 1) { if (this.names[i] == name) { return i; } }
         return -1;
@@ -314,4 +333,20 @@ fn owned(Environment scope, Value value, bool constant = false) Place {
     Cell slot = cell(value, constant);
     assert(scope.frame != nil, "missing storage frame");
     scope.frame.owned.append(slot); return location(slot);
+}
+fn declare(Environment scope,const str name,Value initial,bool constant,i32 declaration_id)Place {
+    i32 previous=scope.local(name);
+    if(previous>=0){
+        Place place=scope.slots[previous];
+        assert(place.slot.declaration_id==declaration_id,"duplicate declaration: "+name);
+        if(is_integer(initial.type)||is_float(initial.type)||initial.type=="bool"||initial.type=="char"){
+            place.slot.numbers=nil;place.slot.value=initial;return place;
+        }
+        // Earlier composite instances can still be borrowed by method values.
+        // Their slots remain owned by the same function/module frame.
+        Place replacement=owned(scope,initial,constant);replacement.slot.declaration_id=declaration_id;
+        scope.slots[previous]=replacement;return replacement;
+    }
+    Place result=owned(scope,initial,constant);result.slot.declaration_id=declaration_id;
+    scope.bind(name,result);return result;
 }

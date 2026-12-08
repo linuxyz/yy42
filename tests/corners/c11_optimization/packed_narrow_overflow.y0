@@ -1,0 +1,8 @@
+// test: {"phase":"runtime","error":"overflow","stdout":""}
+fn fail(){
+    i8[2] values;
+    values[0]=i8(127);
+    i32 iteration;
+    while(iteration<2){values[0]+=i8(1);iteration+=1;}
+}
+fail();

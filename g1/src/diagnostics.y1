@@ -1,0 +1,12 @@
+// coding: utf-8
+fn fail(const str file,i32 line,i32 column,const str phase,const str message,const str code=""){
+    str location=file;
+    if(line>0){location+=":"+sprintf("%d",line)+":"+sprintf("%d",column);}
+    str detail=location+": error: "+(code==""?"":"["+code+"] ")+"["+phase+"] "+message;
+    u8[*] encoded=u8[*](detail);
+    if(encoded.len>=1023){
+        err(detail+"\n");
+        assert(false,"compilation stopped");
+    }
+    assert(false,"\n"+detail);
+}

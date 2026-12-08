@@ -1,0 +1,4 @@
+// test: {"phase":"runtime","error":"overflow","stdout":""}
+fn divide(i64 x, i64 y) i64 { return x / y; }
+i64 low = -9223372036854775807i64 - 1i64;
+i64 result = divide(low, -1i64);

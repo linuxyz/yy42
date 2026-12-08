@@ -1,0 +1,4 @@
+// test: {"phase":"compile"}
+out("must not execute\n");
+i32 count=2;
+i32[count] values;

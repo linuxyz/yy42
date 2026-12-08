@@ -1,0 +1,2 @@
+[ perf record: Woken up 2 times to write data ]
+[ perf record: Captured and wrote 0.311 MB /data/codex/yy42/build/numeric-regions-20261207/perf.data (8109 samples) ]

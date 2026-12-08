@@ -1,0 +1,573 @@
+// coding: utf-8
+// Pre-execution checks and constant folding for declarations, switch and sizeof.
+import ./ast;
+import ./tokens as tok;
+import ./parser;
+import ./value as v;
+import ./operators as op;
+import ./host_support as h;
+import ./diagnostics;
+
+class Entry {str name;str type;v.Value value;ast.Node definition;bool readonly;bool local_position;};
+class Scope {
+    Entry[*] entries;Scope parent;
+    str[*] import_names;Scope[*] imported_scopes;
+    fn find(const str name)Entry {
+        for(i32 i=this.entries.len-1;i>=0;i-=1){if(this.entries[i].name==name){return this.entries[i];}}
+        return this.parent==nil?nil:this.parent.find(name);
+    }
+    fn bind(const str name,const str type,v.Value value=nil,ast.Node definition=nil,bool readonly=false,bool local_position=false){
+        this.entries.append(new Entry(name:name,type:type,value:value,definition:definition,readonly:readonly,local_position:local_position));
+    }
+    fn import_scope(const str name,Scope module){
+        this.import_names.append(name);this.imported_scopes.append(module);
+    }
+    fn find_import(const str name)Scope {
+        for(i32 entry_index=this.entries.len-1;entry_index>=0;entry_index-=1){
+            Entry entry=this.entries[entry_index];
+            if(entry.name==name){
+                if(entry.type=="@module"){
+                    for(i32 alias=this.import_names.len-1;alias>=0;alias-=1){
+                        if(this.import_names[alias]==name){return this.imported_scopes[alias];}
+                    }
+                }
+                return nil;
+            }
+        }
+        return this.parent==nil?nil:this.parent.find_import(name);
+    }
+    fn overloads(const str name)ast.Node[*] {
+        ast.Node[*] result;
+        bool found;
+        for(Entry entry:this.entries){
+            if(entry.name==name){
+                found=true;
+                if(entry.definition==nil||entry.definition.kind!="function"){result=[];}
+                else{result.append(entry.definition);}
+            }
+        }
+        if(!found&&this.parent!=nil){return this.parent.overloads(name);}
+        return result;
+    }
+};
+class Match {ast.Node declaration;i32 defaults;i32[*] quality;i32[*] fields;};
+class Layout {u64 size;u64 alignment=u64(1);};
+class Checker {
+    fn(Checker,ast.Node,Scope)v.Value constant;
+    fn(Checker,const str,Scope)str normalize;
+    fn(Checker,const str,Scope)Layout layout;
+    fn(Checker,ast.Node,Scope)str infer;
+    fn(Checker,ast.Node,Scope,i32,ast.Node) walk;
+    str[*] layouts;
+    bool extensions=true;
+    str source;
+};
+fn fault(Checker checker,ast.Node node,const str message,const str code=""){
+    diagnostics.fail(checker.source,node.line,node.column,"semantic",message,code);
+}
+fn argument_rank(const str actual,const str formal,bool readonly,bool writable,bool borrowed=false)i32 {
+    if(writable&&readonly&&(v.is_array(formal)||formal=="str"||borrowed)){return 1000000;}
+    if(v.is_array(formal)){
+        if(actual=="@array"){return 100;}
+        if(!v.array_matches(actual,formal)){return 1000000;}
+        return actual==formal?0:100;
+    }
+    if(index(formal,"fn(")==0&&actual=="fn"){return 0;}
+    return h.rank(actual,formal);
+}
+fn better(const i32[] left,i32 left_defaults,const i32[] right,i32 right_defaults)bool {
+    bool strict;
+    for(i32 i=0;i<left.len;i+=1){
+        if(left[i]>right[i]){return false;}
+        strict=strict||left[i]<right[i];
+    }
+    return strict||left_defaults<right_defaults;
+}
+fn literal(ast.Node node)v.Value {
+    if(node.token_kind==tok.STRING){return v.text(node.text);}
+    if(node.token_kind==tok.CHARACTER){char ch;for(char part:node.text){ch=part;}return v.character(ch);}
+    if(node.text=="true"||node.text=="false"){return v.boolean(node.text=="true");}
+    if(node.text=="nil"){return new v.Value();}return op.literal_number(node.text);
+}
+fn fold(ast.Node node,v.Value value){
+    node.kind="literal";node.type=value.type;node.token_kind=tok.NUMBER;node.literal_id=-1;
+    if(v.is_integer(value.type)){node.text=v.integer_text(value.integer)+value.type;}
+    else if(value.type=="bool"){node.text=value.flag?"true":"false";node.token_kind=tok.NAME;}
+    else if(value.type=="char"){node.text=str(value.character);node.token_kind=tok.CHARACTER;}
+    else{assert(false,"unsupported folded constant type: "+value.type);}
+}
+fn constant(Checker checker,ast.Node node,Scope scope)v.Value {
+    if(node==nil){return nil;}
+    if(node.kind=="literal"){return literal(node);}
+    if(node.kind=="name"){Entry entry=scope.find(node.text);return entry==nil?nil:entry.value;}
+    if(node.kind=="sizeof"){
+        assert(checker.extensions,"sizeof is a Y1 extension");
+        Layout size=checker.layout(checker,node.type,scope);v.Value result=v.number(i256(size.size),"u64");fold(node,result);return result;
+    }
+    if(node.kind=="unary"){
+        v.Value operand=checker.constant(checker,node.left,scope);return operand==nil||node.text=="*"?nil:op.unary(node.text,operand);
+    }
+    if(node.kind=="binary"){
+        v.Value left=checker.constant(checker,node.left,scope);if(left==nil){return nil;}
+        if(node.text=="&&"&&left.type=="bool"&&!left.flag){return v.boolean(false);}
+        if(node.text=="||"&&left.type=="bool"&&left.flag){return v.boolean(true);}
+        v.Value right=checker.constant(checker,node.right,scope);return right==nil?nil:op.binary(node.text,left,right);
+    }
+    if(node.kind=="conditional"){
+        v.Value condition=checker.constant(checker,node.condition,scope);if(condition==nil){return nil;}
+        assert(condition.type=="bool","constant condition requires bool");return checker.constant(checker,condition.flag?node.left:node.right,scope);
+    }
+    if(node.kind=="call"&&node.left.kind=="name"&&node.args.len==1){
+        str target=node.left.text;Entry alias=scope.find(target);
+        if(alias!=nil&&alias.definition!=nil&&alias.definition.kind=="alias"){target=alias.type;}
+        if(parser.base_type(target)&&target!="class"){
+            v.Value argument=checker.constant(checker,node.args[0],scope);return argument==nil?nil:v.cast(argument,target);
+        }
+    }
+    return nil;
+}
+fn expression(const str source)ast.Node {
+    parser.Parsed parsed=parser.parse("const i32 dimension="+source+";");
+    assert(parsed.error=="","invalid array dimension expression: "+source);return parsed.root.nodes[0].right;
+}
+fn normalize(Checker checker,const str spelling,Scope scope)str {
+    if(index(spelling,"fn(")==0){
+        ast.Node signature=parser.function_signature(spelling);
+        str canonical="fn(";
+        for(i32 parameter_index=0;parameter_index<signature.params.len;parameter_index+=1){
+            ast.Node parameter=signature.params[parameter_index];
+            if(parameter_index!=0){canonical+=",";}
+            if(parameter.constant){canonical+="const ";}
+            canonical+=checker.normalize(checker,parameter.type,scope);
+        }
+        canonical+=")";
+        if(signature.returns.len==1){return canonical+" "+checker.normalize(checker,signature.returns[0],scope);}
+        if(signature.returns.len>1){
+            canonical+="(";
+            for(i32 result_index=0;result_index<signature.returns.len;result_index+=1){
+                if(result_index!=0){canonical+=",";}
+                canonical+=checker.normalize(checker,signature.returns[result_index],scope);
+            }
+            canonical+=")";
+        }
+        return canonical;
+    }
+    i32 bracket=index(spelling,"[");str base=bracket<0?spelling:substr(spelling,0,bracket);str suffix=bracket<0?"":substr(spelling,bracket);
+    Entry alias=scope.find(base);
+    if(alias!=nil&&alias.definition!=nil&&alias.definition.kind=="alias"){base=alias.type;}
+    str result=base;i32 cursor;
+    while(cursor<length(suffix)){
+        assert(substr(suffix,cursor,1)=="[","invalid array type");result+="[";cursor+=1;i32 start=cursor;
+        while(cursor<length(suffix)){
+            str part=substr(suffix,cursor,1);
+            if(part==","||part=="]"){
+                str dimension=substr(suffix,start,cursor-start);
+                if(dimension!=""&&dimension!="*"){
+                    v.Value count=checker.constant(checker,expression(dimension),scope);
+                    assert(count!=nil&&count.type=="i32"&&count.integer>i256(0),"array dimension requires positive constant i32");
+                    result+=v.integer_text(count.integer);
+                }else{result+=dimension;}
+                result+=part;cursor+=1;start=cursor;if(part=="]"){break;}
+            }else{cursor+=1;}
+        }
+    }return result;
+}
+fn layout(Checker checker,const str spelling,Scope scope)Layout {
+    str name=checker.normalize(checker,spelling,scope);
+    if(v.is_integer(name)){u64 bytes=u64(v.width(name)/8);return new Layout(size:bytes,alignment:bytes);}
+    if(name=="bool"){return new Layout(size:u64(1));}
+    if(name=="char"||name=="f32"){return new Layout(size:u64(4),alignment:u64(4));}
+    if(name=="f64"){return new Layout(size:u64(8),alignment:u64(8));}
+    if(v.is_array(name)){
+        i32 count=v.outer_length(name);assert(count>=0,"sizeof requires fixed array shape");
+        Layout item=checker.layout(checker,v.element_type(name),scope);
+        return new Layout(size:item.size*u64(count),alignment:item.alignment);
+    }
+    Entry entry=scope.find(name);assert(entry!=nil&&entry.definition!=nil&&entry.definition.kind=="struct","sizeof is not available for type: "+name);
+    for(str active:checker.layouts){assert(active!=name,"recursive value layout: "+name);}checker.layouts.append(name);
+    Layout result=new();
+    for(ast.Node field:entry.definition.body.nodes){if(field.kind=="variable"){
+        Layout member=checker.layout(checker,field.type,scope);
+        u64 padding=(member.alignment-result.size%member.alignment)%member.alignment;
+        result.size+=padding;result.size+=member.size;if(member.alignment>result.alignment){result.alignment=member.alignment;}
+    }}
+    result.size+=(result.alignment-result.size%result.alignment)%result.alignment;checker.layouts.pop();return result;
+}
+fn infer(Checker checker,ast.Node node,Scope scope)str {
+    if(node==nil){return "";}
+    if(node.kind=="literal"){return literal(node).type;}
+    if(node.kind=="sizeof"){checker.constant(checker,node,scope);return "u64";}
+    if(node.kind=="name"){Entry found=scope.find(node.text);return found==nil?"":found.type;}
+    if(node.kind=="unary"){return node.text=="!"?"bool":checker.infer(checker,node.left,scope);}
+    if(node.kind=="binary"){
+        if(index(" == != < <= > >= && || "," "+node.text+" ")>=0){return "bool";}
+        str a=checker.infer(checker,node.left,scope);str b=checker.infer(checker,node.right,scope);return a==""||b==""?"":op.common(a,b);
+    }
+    if(node.kind=="conditional"){return op.common(checker.infer(checker,node.left,scope),checker.infer(checker,node.right,scope));}
+    if(node.kind=="index"){
+        str array=checker.infer(checker,node.left,scope);for(ast.Node index_node:node.args){if(v.is_array(array)){array=v.element_type(array);}}return array;
+    }
+    if(node.kind=="member"){
+        if(node.text=="len"){return "i32";}
+        str owner=checker.infer(checker,node.left,scope);Entry record=scope.find(owner);
+        if(record!=nil&&record.definition!=nil){for(ast.Node field:record.definition.body.nodes){if(field.text==node.text){return field.type;}}}return "";
+    }
+    if(node.kind=="call"){
+        if(node.call_target!=nil){
+            return node.call_target.returns.len==1?node.call_target.returns[0]:"";
+        }
+        if(parser.base_type(node.left.text)){return node.left.text;}
+        Entry callee=scope.find(node.left.text);
+        if(callee!=nil){
+            if(callee.definition!=nil&&callee.definition.kind=="function"){return callee.definition.returns.len==1?callee.definition.returns[0]:"";}
+            if(index(callee.type,"fn(")==0){i32 end=rindex(callee.type,")");str returned=substr(callee.type,end+1);while(substr(returned,0,1)==" "){returned=substr(returned,1);}return returned;}
+        }
+        if(node.left.text=="int"||node.left.text=="length"||node.left.text=="index"||node.left.text=="ord"){return node.left.text=="int"?"i64":"i32";}
+    }return "";
+}
+fn static_argument(Checker checker,ast.Node node,Scope scope)str {
+    if(node.kind=="name"||node.kind=="literal"||node.kind=="index"||node.kind=="sizeof"){
+        return checker.infer(checker,node,scope);
+    }
+    if(node.kind=="call"&&(node.call_target!=nil||node.left.kind=="name"&&parser.base_type(node.left.text))){
+        str result=checker.infer(checker,node,scope);
+        if(node.left.kind=="member"&&!parser.base_type(result)&&!v.is_array(result)){
+            // An unqualified user type from the defining module is not a caller type.
+            return "";
+        }
+        return result;
+    }
+    if(node.kind=="unary"){
+        str operand=static_argument(checker,node.left,scope);
+        if(node.text=="!"){return operand=="bool"?"bool":"";}
+        if(node.text=="+"||node.text=="-"||node.text=="~"){
+            return v.is_integer(operand)||v.is_float(operand)?operand:"";
+        }
+    }
+    if(node.kind=="binary"){
+        str left=static_argument(checker,node.left,scope);str right=static_argument(checker,node.right,scope);
+        if(left==right&&(v.is_integer(left)||v.is_float(left)||left=="bool"||left=="str")){
+            if(index(" == != < <= > >= && || "," "+node.text+" ")>=0){return "bool";}
+            if(v.is_integer(left)||v.is_float(left)||left=="str"&&node.text=="+"){return left;}
+        }
+    }
+    if(node.kind=="array"){return "@array";}
+    return "";
+}
+fn known_argument(const str type)bool {
+    return v.is_integer(type)||v.is_float(type)||type=="bool"||type=="char"||type=="str"||
+        type=="@array"||v.is_array(type)&&known_argument(v.array_base(type));
+}
+fn record_type(Scope scope,const str type)ast.Node {
+    Entry entry=scope.find(type);
+    if(entry==nil||entry.definition==nil){return nil;}
+    return entry.definition.kind=="class"||entry.definition.kind=="struct"?entry.definition:nil;
+}
+fn field_rank(ast.Node record,const str target,bool readonly,bool writable,bool borrowed)i32 {
+    if(record==nil){return -1;}
+    i32 ordinal;
+    for(ast.Node field:record.body.nodes){if(field.kind=="variable"){
+        if(argument_rank(field.type,target,readonly||field.constant,writable,borrowed)<1000000){return ordinal;}
+        ordinal+=1;
+    }}
+    return -1;
+}
+fn readonly_position(ast.Node node,Scope scope)bool {
+    if(node.kind=="name"){
+        Entry entry=scope.find(node.text);return entry!=nil&&entry.readonly;
+    }
+    if(node.kind=="index"){return readonly_position(node.left,scope);}
+    return node.kind=="call"&&node.call_target!=nil&&node.call_target.returns_position&&node.call_target.result_readonly;
+}
+fn local_position(ast.Node node,Scope scope)bool {
+    if(node.kind=="name"){
+        Entry entry=scope.find(node.text);return entry!=nil&&entry.local_position;
+    }
+    return node.kind=="index"&&local_position(node.left,scope);
+}
+fn same_results(ast.Node candidate,const str[] expected)bool {
+    if(candidate.returns.len!=expected.len){return false;}
+    for(i32 i=0;i<expected.len;i+=1){if(expected[i]==""||candidate.returns[i]!=expected[i]){return false;}}
+    return true;
+}
+fn signature_rank(ast.Node offered,ast.Node expected)i32 {
+    if(offered.returns_position||offered.params.len!=expected.params.len||!same_results(offered,expected.returns)){return -1;}
+    i32 quality;
+    for(i32 i=0;i<expected.params.len;i+=1){
+        ast.Node source=offered.params[i];ast.Node target=expected.params[i];
+        if(source.type!=target.type||target.constant&&!source.constant){return -1;}
+        if(source.constant!=target.constant){quality=1;}
+    }
+    return quality;
+}
+fn check_function_binding(Checker checker,ast.Node source,const str target,Scope scope){
+    if(source==nil||source.kind!="name"||index(target,"fn(")!=0){return;}
+    Entry binding=scope.find(source.text);
+    if(binding==nil){return;}
+    ast.Node signature=parser.function_signature(target);
+    if(index(binding.type,"fn(")==0){
+        if(signature_rank(parser.function_signature(binding.type),signature)<0){fault(checker,source,"incompatible function value");}
+        return;
+    }
+    ast.Node[*] candidates=scope.overloads(source.text);
+    if(candidates.len==0){return;}
+    for(ast.Node candidate:candidates){if(signature_rank(candidate,signature)>=0){return;}}
+    fault(checker,source,"no overload matches function type "+target);
+}
+fn check_call(Checker checker,ast.Node call,Scope scope,const str[] expected,bool has_expected){
+    Scope declaring=scope;
+    if(call.left.kind!="name"){
+        if(call.left.kind!="member"||call.left.left.kind!="name"||substr(call.left.text,0,1)=="_"){return;}
+        declaring=scope.find_import(call.left.left.text);
+        if(declaring==nil){return;}
+    }
+    ast.Node[*] candidates=declaring.overloads(call.left.text);
+    if(candidates.len==0){
+        Entry binding=declaring.find(call.left.text);
+        if(binding!=nil&&index(binding.type,"fn(")==0){
+            ast.Node contract=parser.function_signature(binding.type);
+            if(call.args.len!=contract.params.len){fault(checker,call,"function value expects "+
+                sprintf("%d",contract.params.len)+" arguments, got "+sprintf("%d",call.args.len),"E0121");}
+            for(i32 indirect_index=0;indirect_index<call.args.len;indirect_index+=1){
+                str indirect_type=static_argument(checker,call.args[indirect_index],scope);
+                ast.Node indirect_parameter=contract.params[indirect_index];
+                if(known_argument(indirect_type)&&known_argument(indirect_parameter.type)&&
+                   argument_rank(indirect_type,indirect_parameter.type,readonly_position(call.args[indirect_index],scope),!indirect_parameter.constant)>=1000000){
+                    fault(checker,call.args[indirect_index],
+                        "argument "+sprintf("%d",indirect_index+1)+" has type "+indirect_type+
+                        "; function value expects "+(indirect_parameter.constant?"const ":"")+indirect_parameter.type+
+                        (readonly_position(call.args[indirect_index],scope)?"; argument storage is read-only":""),
+                        argument_rank(indirect_type,indirect_parameter.type,false,false)<1000000?"E0122":"E0120");
+                }
+            }
+            if(contract.returns.len==1){call.type=contract.returns[0];}
+        }
+        return;
+    }
+    str[*] types;
+    for(ast.Node actual:call.args){types.append(static_argument(checker,actual,scope));}
+    Match[*] matches;
+    bool matching_arity;bool readonly_denied;
+    for(ast.Node candidate:candidates){
+        if(types.len>candidate.params.len){continue;}
+        if(types.len<candidate.params.len&&candidate.params[types.len].right==nil){continue;}
+        matching_arity=true;
+        bool feasible=true;
+        Match ranked=new(declaration:candidate,defaults:candidate.params.len-types.len);
+        for(i32 i=0;i<candidate.params.len;i+=1){
+            ast.Node parameter=candidate.params[i];
+            if(i>=types.len){feasible=feasible&&parameter.right!=nil;continue;}
+            ast.Node actual_record=record_type(scope,types[i]);ast.Node formal_record=record_type(declaring,parameter.type);
+            if(!known_argument(types[i])&&actual_record==nil||!known_argument(parameter.type)&&formal_record==nil){return;}
+            if(formal_record!=nil&&declaring!=scope){return;}
+            bool readonly=readonly_position(call.args[i],scope);
+            bool borrowed=formal_record!=nil&&formal_record.kind=="struct";
+            i32 quality=argument_rank(types[i],parameter.type,readonly,!parameter.constant,borrowed);
+            if(quality>=1000000&&readonly&&argument_rank(types[i],parameter.type,false,false,borrowed)<1000000){
+                readonly_denied=true;
+            }
+            i32 field_index=-1;
+            if(quality>=1000000&&argument_rank(types[i],parameter.type,false,false)>=1000000){
+                field_index=field_rank(actual_record,parameter.type,readonly,!parameter.constant,borrowed);
+                if(field_index>=0){quality=10000;}
+            }
+            feasible=feasible&&quality<1000000;
+            ranked.quality.append(quality);ranked.fields.append(field_index);
+        }
+        if(feasible){matches.append(ranked);}
+    }
+    if(matches.len==0){
+        str supplied;
+        for(i32 argument_index=0;argument_index<types.len;argument_index+=1){
+            supplied+=(argument_index==0?"":", ")+(readonly_position(call.args[argument_index],scope)?"const ":"")+
+                (types[argument_index]==""?"?":types[argument_index]);
+        }
+        str available;
+        for(ast.Node listed:candidates){
+            str signature=listed.text+"(";
+            for(i32 parameter_number=0;parameter_number<listed.params.len;parameter_number+=1){
+                ast.Node formal=listed.params[parameter_number];
+                signature+=(parameter_number==0?"":", ")+(formal.constant?"const ":"")+formal.type;
+                if(formal.right!=nil){signature+=" = …";}
+            }
+            available+=(available==""?"":"; ")+signature+")";
+        }
+        str reason=!matching_arity?"; got "+sprintf("%d",types.len)+" arguments":
+            readonly_denied?"; a writable argument is required":"";
+        fault(checker,call,"no matching function overload for "+call.left.text+"("+supplied+")"+
+            reason+"; candidates: "+available,!matching_arity?"E0121":readonly_denied?"E0122":"E0120");
+    }
+    Match first;Match exact;i32 exact_count;
+    for(Match ranked_candidate:matches){
+        bool dominated;
+        for(Match other:matches){
+            if(better(other.quality,other.defaults,ranked_candidate.quality,ranked_candidate.defaults)){dominated=true;break;}
+        }
+        if(!dominated){
+            if(first==nil){first=ranked_candidate;}
+            if(has_expected&&same_results(ranked_candidate.declaration,expected)){
+                exact=ranked_candidate;exact_count+=1;
+            }
+        }
+    }
+    Match selected=exact_count==1?exact:first;
+    call.call_target=selected.declaration;call.call_fields=[];
+    for(i32 field:selected.fields){if(field>=0){call.call_fields=selected.fields;break;}}
+}
+fn loop_break(ast.Node node)bool {
+    if(node==nil){return false;}
+    if(node.kind=="break"){return true;}
+    if(node.kind=="while"||node.kind=="for"||node.kind=="each"||node.kind=="function"){return false;}
+    for(ast.Node child:node.nodes){if(loop_break(child)){return true;}}
+    return loop_break(node.body)||loop_break(node.other);
+}
+fn falls_through(ast.Node node)bool {
+    if(node==nil){return true;}
+    if(node.kind=="return"||node.kind=="break"||node.kind=="continue"){return false;}
+    if(node.kind=="block"){
+        for(ast.Node child:node.nodes){if(!falls_through(child)){return false;}}return true;
+    }
+    if(node.kind=="if"){return falls_through(node.body)||falls_through(node.other);}
+    if(node.kind=="switch"){
+        for(ast.Node arm:node.nodes){if(falls_through(arm.body)){return true;}}return false;
+    }
+    if(node.kind=="while"||node.kind=="for"){
+        if((node.condition==nil||node.condition.kind=="literal"&&node.condition.text=="true")&&!loop_break(node.body)){return false;}
+    }return true;
+}
+fn walk(Checker checker,ast.Node node,Scope scope,i32 loops,ast.Node function){
+    if(node==nil){return;}
+    if(node.kind=="block"){
+        bool reachable=true;
+        for(ast.Node statement:node.nodes){
+            if(!reachable){fault(checker,statement,"unreachable statement");}
+            checker.walk(checker,statement,scope,loops,function);reachable=falls_through(statement);
+        }return;
+    }
+    if(node.kind=="sizeof"){checker.constant(checker,node,scope);return;}
+    if(node.kind=="import"){scope.bind(node.text,"@module",nil,nil,true);return;}
+    if(node.kind=="name"&&substr(node.text,0,1)=="$"&&node.text!="$#"&&node.text!="$0"&&function!=nil){
+        i32 parameter_index=i32(int(substr(node.text,1)));
+        if(parameter_index<1||parameter_index>function.params.len){fault(checker,node,"function argument index outside arity");}
+        return;
+    }
+    if(node.kind=="assignment"){
+        for(ast.Node destination:node.args){
+            checker.walk(checker,destination,scope,loops,function);
+            if(destination.kind=="name"&&substr(destination.text,0,1)=="$"){fault(checker,destination,"parameter tokens are readonly");}
+            if(readonly_position(destination,scope)){fault(checker,destination,"write through const binding","E0130");}
+        }
+        str[*] expected;
+        for(ast.Node target:node.args){expected.append(static_argument(checker,target,scope));}
+        for(i32 i=0;i<node.nodes.len;i+=1){
+            ast.Node assigned=node.nodes[i];checker.walk(checker,assigned,scope,loops,function);
+            if(i<expected.len){check_function_binding(checker,assigned,expected[i],scope);}
+            if(assigned.kind=="call"){
+                if(node.nodes.len==1){check_call(checker,assigned,scope,expected,true);}
+                else if(i<expected.len){check_call(checker,assigned,scope,[expected[i]],true);}
+            }
+        }
+        return;
+    }
+    if(node.kind=="expression"){
+        for(ast.Node item:node.args){
+            checker.walk(checker,item,scope,loops,function);
+            if(item.kind=="call"){str[*] no_result;check_call(checker,item,scope,no_result,true);}
+        }
+        return;
+    }
+    if(node.kind=="call"){
+        checker.walk(checker,node.left,scope,loops,function);
+        for(ast.Node supplied:node.args){checker.walk(checker,supplied,scope,loops,function);}
+        str[*] unknown;check_call(checker,node,scope,unknown,false);return;
+    }
+    if(node.kind=="binary"&&index(" + - * / % "," "+node.text+" ")>=0){
+        checker.walk(checker,node.left,scope,loops,function);checker.walk(checker,node.right,scope,loops,function);
+        str left_type=static_argument(checker,node.left,scope);
+        ast.Node right_record=record_type(scope,static_argument(checker,node.right,scope));
+        if(right_record!=nil&&(v.is_integer(left_type)||v.is_float(left_type))){
+            node.arithmetic_field=field_rank(right_record,left_type,false,false,false);
+            if(node.arithmetic_field<0){fault(checker,node.right,"no direct field matches arithmetic operand");}
+        }
+        return;
+    }
+    if(node.kind=="alias"){
+        node.type=checker.normalize(checker,node.type,scope);scope.bind(node.text,node.type,nil,node);return;
+    }
+    if(node.kind=="class"||node.kind=="struct"){
+        scope.bind(node.text,node.text,nil,node);Scope fields=new(parent:scope);
+        for(ast.Node field:node.body.nodes){checker.walk(checker,field,fields,0,nil);}return;
+    }
+    if(node.kind=="function"){
+        scope.bind(node.text,"fn",nil,node);Scope locals=new(parent:scope);
+        for(i32 p=0;p<node.params.len;p+=1){
+            ast.Node parameter=node.params[p];parameter.type=checker.normalize(checker,parameter.type,scope);
+            Entry record=scope.find(parameter.type);
+            bool borrowed=parameter.type=="str"||v.is_array(parameter.type)||
+                record!=nil&&record.definition!=nil&&record.definition.kind=="struct";
+            checker.walk(checker,parameter.right,scope,0,nil);
+            locals.bind(parameter.text,parameter.type,nil,nil,parameter.constant,!borrowed);
+            locals.bind("$"+v.integer_text(i256(p+1)),parameter.type,nil,nil,true,!borrowed);
+        }
+        locals.bind("$#","i32",v.number(i256(node.params.len)),nil);locals.bind("$0","str",v.text(node.text),nil);
+        for(i32 result=0;result<node.returns.len;result+=1){node.returns[result]=checker.normalize(checker,node.returns[result],scope);}
+        checker.walk(checker,node.body,locals,0,node);
+        if(node.returns.len>0&&falls_through(node.body)){fault(checker,node,"function may fall through without a result");}return;
+    }
+    if(node.kind=="variable"){
+        node.type=checker.normalize(checker,node.type,scope);checker.walk(checker,node.right,scope,loops,function);
+        check_function_binding(checker,node.right,node.type,scope);
+        if(node.right!=nil&&node.right.kind=="call"){check_call(checker,node.right,scope,[node.type],true);}
+        if(node.constant&&node.right==nil){fault(checker,node,"const requires initializer");}
+        v.Value initial=node.constant?checker.constant(checker,node.right,scope):nil;
+        if(initial!=nil){assert(h.rank(initial.type,node.type)<1000000,"invalid implicit constant conversion");initial=v.cast(initial,node.type);}
+        scope.bind(node.text,node.type,initial,nil,node.constant,function!=nil);return;
+    }
+    if(node.kind=="break"||node.kind=="continue"){if(loops==0){fault(checker,node,"loop control outside loop");}return;}
+    if(node.kind=="return"){
+        if(function==nil){fault(checker,node,"return outside function");}
+        if(node.args.len!=function.returns.len){fault(checker,node,"return arity mismatch");}
+        for(i32 output=0;output<node.args.len;output+=1){
+            ast.Node return_expression=node.args[output];checker.walk(checker,return_expression,scope,loops,function);
+            check_function_binding(checker,return_expression,function.returns[output],scope);
+            if(return_expression.kind=="call"){check_call(checker,return_expression,scope,[function.returns[output]],true);}
+            if(function.returns_position){
+                if(local_position(return_expression,scope)){fault(checker,return_expression,"cannot return local position","E0131");}
+                if(!function.result_readonly&&readonly_position(return_expression,scope)){fault(checker,return_expression,"writable position requires writable source");}
+            }
+        }
+        return;
+    }
+    if(node.kind=="while"||node.kind=="for"||node.kind=="each"){
+        checker.walk(checker,node.left,scope,loops,function);checker.walk(checker,node.right,scope,loops,function);
+        checker.walk(checker,node.condition,scope,loops,function);
+        v.Value loop_condition=checker.constant(checker,node.condition,scope);
+        if(loop_condition!=nil&&loop_condition.type=="bool"&&loop_condition.flag){fold(node.condition,loop_condition);}
+        checker.walk(checker,node.body,scope,loops+1,function);checker.walk(checker,node.step,scope,loops+1,function);return;
+    }
+    if(node.kind=="switch"){
+        checker.walk(checker,node.condition,scope,loops,function);str selector=checker.infer(checker,node.condition,scope);
+        if(!v.is_integer(selector)&&selector!="bool"&&selector!="char"){fault(checker,node,"switch requires integer, char or bool");}
+        v.Value[*] labels;
+        for(ast.Node arm:node.nodes){
+            for(ast.Node label:arm.args){
+                v.Value constant=checker.constant(checker,label,scope);if(constant==nil){fault(checker,label,"case requires compile-time constant");}
+                if(h.rank(constant.type,selector)>=1000000){fault(checker,label,"case type is not implicitly convertible to selector");}
+                constant=v.cast(constant,selector);
+                for(v.Value previous:labels){if(op.equal(previous,constant)){fault(checker,label,"duplicate case value");}}
+                labels.append(constant);fold(label,constant);
+            }
+            checker.walk(checker,arm.body,scope,loops,function);
+        }return;
+    }
+    for(ast.Node child:node.nodes){checker.walk(checker,child,scope,loops,function);}
+    for(ast.Node argument:node.args){checker.walk(checker,argument,scope,loops,function);}
+    checker.walk(checker,node.left,scope,loops,function);checker.walk(checker,node.right,scope,loops,function);
+    checker.walk(checker,node.condition,scope,loops,function);checker.walk(checker,node.body,scope,loops,function);
+    checker.walk(checker,node.other,scope,loops,function);checker.walk(checker,node.step,scope,loops,function);
+}
+fn create()Checker{return new Checker(constant:constant,normalize:normalize,layout:layout,infer:infer,walk:walk);}
+fn check(ast.Node root,Scope scope,bool extensions=true,const str source="<repl>"){
+    Checker checker=create();checker.extensions=extensions;checker.source=source;
+    checker.walk(checker,root,scope,0,nil);
+}

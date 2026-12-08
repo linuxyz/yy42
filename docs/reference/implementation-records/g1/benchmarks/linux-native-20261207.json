@@ -1,0 +1,216 @@
+{
+  "host_alias": "RTASCOS1B148",
+  "hostname": "c48vkwuuasc1b",
+  "platform": "Linux-5.14.0-611.30.1.el9_7.x86_64-x86_64-with-glibc2.34",
+  "compiler": "cc (GCC) 11.5.0 20240719 (Red Hat 11.5.0-11)",
+  "python": "3.9.25",
+  "source_sha256": {
+    "g1/compiler_main.y1": "477df432b92291207f14c146e343c49ff5579908cdd3466f616a5d8a20086996",
+    "g1/compiler/builtins.y1": "927523f2a2dd539f1a679bb476eaeca6bf2cf5b81891cb237db1d43d6d04dc1d",
+    "g1/compiler/model.y1": "f6bcdbb34ee7d6cca8c729d1c91e4b1d32c827c7b71b803d0b49b673114695e9",
+    "g1/compiler/qbe.y1": "7f530f2d223a455de5c5d112faabd1e5a6f4ed56ccd04fce0b6da4b0460ad7c9",
+    "g1/compiler/runtime.il": "460ee83e84e2091c7d8cefebdfe6dacf8af288885ae92e8c1630f85393235434"
+  },
+  "compiler_tests": [
+    {
+      "case": "math",
+      "passed": true
+    },
+    {
+      "case": "domain",
+      "passed": true
+    },
+    {
+      "case": "finite",
+      "passed": true
+    },
+    {
+      "case": "abs_overflow",
+      "passed": true
+    },
+    {
+      "case": "loop",
+      "passed": true
+    },
+    {
+      "case": "function",
+      "passed": true
+    },
+    {
+      "case": "native_driver",
+      "passed": true
+    },
+    {
+      "case": "modules",
+      "passed": true
+    },
+    {
+      "case": "array_copy",
+      "passed": true
+    },
+    {
+      "case": "matrix",
+      "passed": true
+    },
+    {
+      "case": "results",
+      "passed": true
+    },
+    {
+      "case": "bounds",
+      "passed": true
+    },
+    {
+      "case": "shape",
+      "passed": true
+    },
+    {
+      "case": "view_invalidated",
+      "passed": true
+    },
+    {
+      "case": "position_invalidated",
+      "passed": true
+    },
+    {
+      "case": "unsupported",
+      "passed": true
+    },
+    {
+      "case": "no_overload",
+      "passed": true
+    },
+    {
+      "case": "readonly",
+      "passed": true
+    },
+    {
+      "case": "dynamic_parameter",
+      "passed": true
+    }
+  ],
+  "benchmark_correctness": [
+    {
+      "benchmark": "fannkuch-redux",
+      "n": 1,
+      "passed": true,
+      "stdout": "0\nPfannkuchen(1) = 0\n",
+      "source_sha256": "913bf704df147785452fea19a1166b2f8fb62b4a6059d0e534cd407e86846ff5",
+      "native_sha256": "5b44c92db078db85c10628fe5568512742619aae08670220df4c58627cc733e5"
+    },
+    {
+      "benchmark": "fannkuch-redux",
+      "n": 5,
+      "passed": true,
+      "stdout": "11\nPfannkuchen(5) = 7\n",
+      "source_sha256": "913bf704df147785452fea19a1166b2f8fb62b4a6059d0e534cd407e86846ff5",
+      "native_sha256": "5b44c92db078db85c10628fe5568512742619aae08670220df4c58627cc733e5"
+    },
+    {
+      "benchmark": "fannkuch-redux",
+      "n": 7,
+      "passed": true,
+      "stdout": "228\nPfannkuchen(7) = 16\n",
+      "source_sha256": "913bf704df147785452fea19a1166b2f8fb62b4a6059d0e534cd407e86846ff5",
+      "native_sha256": "5b44c92db078db85c10628fe5568512742619aae08670220df4c58627cc733e5"
+    },
+    {
+      "benchmark": "fannkuch-redux-optimized",
+      "n": 1,
+      "passed": true,
+      "stdout": "0\nPfannkuchen(1) = 0\n",
+      "source_sha256": "a80e9fa22b03cfe1acab85f6f3370d24ac0b2421d19df9d829003bc6d1efa41f",
+      "native_sha256": "f13200983e13af0de545546d5a042ff95a58fc7f6ae95cc0dd11f791a76dc662"
+    },
+    {
+      "benchmark": "fannkuch-redux-optimized",
+      "n": 2,
+      "passed": true,
+      "stdout": "-1\nPfannkuchen(2) = 1\n",
+      "source_sha256": "a80e9fa22b03cfe1acab85f6f3370d24ac0b2421d19df9d829003bc6d1efa41f",
+      "native_sha256": "f13200983e13af0de545546d5a042ff95a58fc7f6ae95cc0dd11f791a76dc662"
+    },
+    {
+      "benchmark": "fannkuch-redux-optimized",
+      "n": 5,
+      "passed": true,
+      "stdout": "11\nPfannkuchen(5) = 7\n",
+      "source_sha256": "a80e9fa22b03cfe1acab85f6f3370d24ac0b2421d19df9d829003bc6d1efa41f",
+      "native_sha256": "f13200983e13af0de545546d5a042ff95a58fc7f6ae95cc0dd11f791a76dc662"
+    },
+    {
+      "benchmark": "fannkuch-redux-optimized",
+      "n": 7,
+      "passed": true,
+      "stdout": "228\nPfannkuchen(7) = 16\n",
+      "source_sha256": "a80e9fa22b03cfe1acab85f6f3370d24ac0b2421d19df9d829003bc6d1efa41f",
+      "native_sha256": "f13200983e13af0de545546d5a042ff95a58fc7f6ae95cc0dd11f791a76dc662"
+    },
+    {
+      "benchmark": "fannkuch-redux-optimized",
+      "n": 8,
+      "passed": true,
+      "stdout": "1616\nPfannkuchen(8) = 22\n",
+      "source_sha256": "a80e9fa22b03cfe1acab85f6f3370d24ac0b2421d19df9d829003bc6d1efa41f",
+      "native_sha256": "f13200983e13af0de545546d5a042ff95a58fc7f6ae95cc0dd11f791a76dc662"
+    },
+    {
+      "benchmark": "spectral-norm",
+      "n": 1,
+      "passed": true,
+      "stdout": "1.000000000\n",
+      "source_sha256": "fe5a95083f0bd0568d5ffc9cbb649be7ea77c16e4f15bbbce214d73fab250c22",
+      "native_sha256": "a9a93aa8b343585424046b802f51b71c30ca103c3bc6a64be0ac14df5bbc77ca"
+    },
+    {
+      "benchmark": "spectral-norm",
+      "n": 3,
+      "passed": true,
+      "stdout": "1.233644501\n",
+      "source_sha256": "fe5a95083f0bd0568d5ffc9cbb649be7ea77c16e4f15bbbce214d73fab250c22",
+      "native_sha256": "a9a93aa8b343585424046b802f51b71c30ca103c3bc6a64be0ac14df5bbc77ca"
+    },
+    {
+      "benchmark": "spectral-norm",
+      "n": 30,
+      "passed": true,
+      "stdout": "1.274097380\n",
+      "source_sha256": "fe5a95083f0bd0568d5ffc9cbb649be7ea77c16e4f15bbbce214d73fab250c22",
+      "native_sha256": "a9a93aa8b343585424046b802f51b71c30ca103c3bc6a64be0ac14df5bbc77ca"
+    },
+    {
+      "benchmark": "spectral-norm",
+      "n": 100,
+      "passed": true,
+      "stdout": "1.274219991\n",
+      "source_sha256": "fe5a95083f0bd0568d5ffc9cbb649be7ea77c16e4f15bbbce214d73fab250c22",
+      "native_sha256": "a9a93aa8b343585424046b802f51b71c30ca103c3bc6a64be0ac14df5bbc77ca"
+    },
+    {
+      "benchmark": "n-body",
+      "n": 0,
+      "passed": true,
+      "stdout": "-0.169075164\n-0.169075164\n",
+      "source_sha256": "29ebd118f021135143470fcbb3348358c7688dceb3261363917f708285b39919",
+      "native_sha256": "1f0429d055d90b6a90c10d457b9160d4bb7358aaeb36136d07aae45bc4617813"
+    },
+    {
+      "benchmark": "n-body",
+      "n": 1,
+      "passed": true,
+      "stdout": "-0.169075164\n-0.169074954\n",
+      "source_sha256": "29ebd118f021135143470fcbb3348358c7688dceb3261363917f708285b39919",
+      "native_sha256": "1f0429d055d90b6a90c10d457b9160d4bb7358aaeb36136d07aae45bc4617813"
+    },
+    {
+      "benchmark": "n-body",
+      "n": 1000,
+      "passed": true,
+      "stdout": "-0.169075164\n-0.169087605\n",
+      "source_sha256": "29ebd118f021135143470fcbb3348358c7688dceb3261363917f708285b39919",
+      "native_sha256": "1f0429d055d90b6a90c10d457b9160d4bb7358aaeb36136d07aae45bc4617813"
+    }
+  ],
+  "artifacts": "/data/codex/g1-linux-validation-20261207/build/g1/native",
+  "performance_comparison": "deferred: g0 native -O2 failed fannkuch correctness; g1 native compilation and correctness passed"
+}

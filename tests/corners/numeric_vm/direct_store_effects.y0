@@ -1,0 +1,15 @@
+// test: {"stdout":"ok\n"}
+f64 value=2.0;
+f64[2] values=[2.0,0.0];
+fn change() f64 { value=100.0;return 3.0; }
+fn changeElement() f64 { values[0]=100.0;return 3.0; }
+value+=change();assert(value==5.0);
+values[0]+=changeElement();assert(values[0]==5.0);
+fn identity(f32 x) f32 { return x; }
+f32 small=identity(1.5f32);small+=identity(0.25f32);assert(small==1.75f32);
+fn select(i32 _,f64 x,i32 _) f64 { return x*2.0; }
+assert(select(1,2.5,3)==5.0);
+i32 effects;
+fn bump() i32 { effects+=1;return effects; }
+assert(select(bump(),2.5,bump())==5.0 && effects==2);
+out("ok\n");

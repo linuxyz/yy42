@@ -1,0 +1,18 @@
+// test: {}
+fn compute(i32 n)i32 {
+    i32[8] values;
+    i32[8] second;
+    bool[2] flags;
+    u32[2] unsigneds;
+    flags[1]=true;
+    unsigneds[0]=u32(4294967295);
+    i32 i;
+    while(i<n){values[i]=i*3-7;second[i]=values[i]+2;i+=1;}
+    values[-1]=11;
+    i32 last=values[-1];
+    values[0]+=second[1];
+    if(flags[1]&&unsigneds[0]==u32(4294967295)){return values[0]+last+values[3];}
+    return -99;
+}
+assert(compute(8)==4);
+out("ok\n");

@@ -23,8 +23,12 @@ static bool eat(Y *y, const char *s) {
     return true;
 }
 static YToken need(Y *y, const char *s) {
-    if (!at(y, s))
-        y_fail(y, peek(y, 0)->loc, "expected '%s', got '%s'", s, peek(y, 0)->text.data);
+    if (!at(y, s)) {
+        YToken *token = peek(y, 0);
+        if (token->kind == YT_END)
+            y_fail(y, token->loc, "[E0001] expected '%s' before end of file", s);
+        y_fail(y, token->loc, "[E0001] expected '%s', got '%s'", s, token->text.data);
+    }
     return take(y);
 }
 static void lines(Y *y) {
@@ -42,7 +46,7 @@ static void ending(Y *y) {
     }
     if (at(y, "}") || peek(y, 0)->kind == YT_END)
         return;
-    y_fail(y, peek(y, 0)->loc, "expected statement end");
+    y_fail(y, peek(y, 0)->loc, "[E0001] expected statement end; insert ';' or a newline");
 }
 static const char *identifier(Y *y) {
     YToken t = take(y);

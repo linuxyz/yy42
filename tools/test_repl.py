@@ -33,6 +33,7 @@ def main():
         ('overload rollback', 'fn f(i32 x)i32{return x;}\nfn f(str x)i32{return missing;}\nf(7)\nfn f(str x)i32{return length(x);}\nf("abc")\n', '7\n3\n', 1, 'unknown name: missing'),
         ('scope rollback', 'struct Bad { missing x; };\ni32 x=4;\nx\n', '4\n', 1, 'unknown name: missing'),
         ('runtime recovery', 'i32 x=10;\nx=11; i32 crash=1/0;\nx\n', '11\n', 1, 'division by zero'),
+        ('numeric region recovery', 'f64[*] a=[1.0];\nfor(i32 i=0;i<2;i+=1){a[0]+=sqrt(4.0);a[2]=0.0;}\na\na=[10.0,20.0];\nfor(i32 j=0;j<2;j+=1){a[0]+=sqrt(9.0);}\na\n', '[3]\n[16, 20]\n', 1, 'array index out of bounds'),
         ('duplicate rejected', 'i32 x=1;\ni32 x=2;\nx\n', '1\n', 1, 'duplicate name: x'),
         ('link rollback', 'extern ("yy42_nonexistent_library_4242") {fn absent();}\ni32 absent=7;\nabsent\n', '7\n', 1, 'cannot load external library'),
         ('native cleanup after link error', 'extern {fn native_abs(i32 n)i32 as "abs";}\nclass R {~R(){out(native_abs(-7));}};\nR r=new();\nextern ("yy42_nonexistent_library_4242") {fn absent();}\n:quit\n', '7', 1, 'cannot load external library'),

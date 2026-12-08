@@ -1,0 +1,231 @@
+{
+  "purpose": "Diagnostic counts only; instrumentation changes optimization and execution time.",
+  "build_command": [
+    "/usr/bin/gcc",
+    "-std=c11",
+    "-O2",
+    "-D_GNU_SOURCE",
+    "-D_FILE_OFFSET_BITS=64",
+    "-fPIC",
+    "-pthread",
+    "-I/data/codex/yy42/build/final-typed-runtime-counts-20261207/count-source/g0/include",
+    "-I/data/codex/yy42/build/numeric-moves-20261207/third_party/libffi",
+    "/data/codex/yy42/build/final-typed-runtime-counts-20261207/count-source/g0/builtins/registry.c",
+    "/data/codex/yy42/build/final-typed-runtime-counts-20261207/count-source/g0/builtins/runtime_adapters.c",
+    "/data/codex/yy42/build/final-typed-runtime-counts-20261207/count-source/g0/compiler/driver.c",
+    "/data/codex/yy42/build/final-typed-runtime-counts-20261207/count-source/g0/compiler/emit_c.c",
+    "/data/codex/yy42/build/final-typed-runtime-counts-20261207/count-source/g0/compiler/libraries.c",
+    "/data/codex/yy42/build/final-typed-runtime-counts-20261207/count-source/g0/compiler/names.c",
+    "/data/codex/yy42/build/final-typed-runtime-counts-20261207/count-source/g0/compiler/stage.c",
+    "/data/codex/yy42/build/final-typed-runtime-counts-20261207/count-source/g0/core/integer.c",
+    "/data/codex/yy42/build/final-typed-runtime-counts-20261207/count-source/g0/core/memory.c",
+    "/data/codex/yy42/build/final-typed-runtime-counts-20261207/count-source/g0/frontend/builtins.c",
+    "/data/codex/yy42/build/final-typed-runtime-counts-20261207/count-source/g0/frontend/lexer.c",
+    "/data/codex/yy42/build/final-typed-runtime-counts-20261207/count-source/g0/frontend/module.c",
+    "/data/codex/yy42/build/final-typed-runtime-counts-20261207/count-source/g0/frontend/parser.c",
+    "/data/codex/yy42/build/final-typed-runtime-counts-20261207/count-source/g0/frontend/sema.c",
+    "/data/codex/yy42/build/final-typed-runtime-counts-20261207/count-source/g0/frontend/source.c",
+    "/data/codex/yy42/build/final-typed-runtime-counts-20261207/count-source/g0/main.c",
+    "/data/codex/yy42/build/final-typed-runtime-counts-20261207/count-source/g0/platform/system.c",
+    "/data/codex/yy42/build/final-typed-runtime-counts-20261207/count-source/g0/runtime/collect.c",
+    "/data/codex/yy42/build/final-typed-runtime-counts-20261207/count-source/g0/runtime/native.c",
+    "/data/codex/yy42/build/final-typed-runtime-counts-20261207/count-source/g0/runtime/shared/catalog.c",
+    "/data/codex/yy42/build/final-typed-runtime-counts-20261207/count-source/g0/runtime/shared/context.c",
+    "/data/codex/yy42/build/final-typed-runtime-counts-20261207/count-source/g0/runtime/shared/convert.c",
+    "/data/codex/yy42/build/final-typed-runtime-counts-20261207/count-source/g0/runtime/shared/file.c",
+    "/data/codex/yy42/build/final-typed-runtime-counts-20261207/count-source/g0/runtime/shared/format.c",
+    "/data/codex/yy42/build/final-typed-runtime-counts-20261207/count-source/g0/runtime/shared/fs.c",
+    "/data/codex/yy42/build/final-typed-runtime-counts-20261207/count-source/g0/runtime/shared/integer.c",
+    "/data/codex/yy42/build/final-typed-runtime-counts-20261207/count-source/g0/runtime/shared/io.c",
+    "/data/codex/yy42/build/final-typed-runtime-counts-20261207/count-source/g0/runtime/shared/math.c",
+    "/data/codex/yy42/build/final-typed-runtime-counts-20261207/count-source/g0/runtime/shared/os.c",
+    "/data/codex/yy42/build/final-typed-runtime-counts-20261207/count-source/g0/runtime/shared/process.c",
+    "/data/codex/yy42/build/final-typed-runtime-counts-20261207/count-source/g0/runtime/shared/process_posix.c",
+    "/data/codex/yy42/build/final-typed-runtime-counts-20261207/count-source/g0/runtime/shared/process_win.c",
+    "/data/codex/yy42/build/final-typed-runtime-counts-20261207/count-source/g0/runtime/shared/socket.c",
+    "/data/codex/yy42/build/final-typed-runtime-counts-20261207/count-source/g0/runtime/shared/std_api.c",
+    "/data/codex/yy42/build/final-typed-runtime-counts-20261207/count-source/g0/runtime/shared/strings.c",
+    "/data/codex/yy42/build/final-typed-runtime-counts-20261207/count-source/g0/runtime/shared/unicode.c",
+    "/data/codex/yy42/build/final-typed-runtime-counts-20261207/count-source/g0/runtime/storage.c",
+    "/data/codex/yy42/build/final-typed-runtime-counts-20261207/count-source/g0/runtime/types.c",
+    "/data/codex/yy42/build/final-typed-runtime-counts-20261207/count-source/g0/runtime/value.c",
+    "/data/codex/yy42/build/final-typed-runtime-counts-20261207/count-source/g0/runtime/vm.c",
+    "-lm",
+    "-ldl",
+    "-pthread",
+    "-o",
+    "/data/codex/yy42/build/final-typed-runtime-counts-20261207/y1-g0-counts"
+  ],
+  "sites": [
+    [
+      "runtime/vm.c",
+      "YValue y_eval(Y *y, YNode *n) {",
+      "y_eval"
+    ],
+    [
+      "runtime/vm.c",
+      "static YValue eval(Y *y, YNode *n) {",
+      "generic_eval"
+    ],
+    [
+      "runtime/vm.c",
+      "static YFlow execute(Y *y, YNode *n) {",
+      "generic_statement"
+    ],
+    [
+      "runtime/vm.c",
+      "YCell *y_locate(Y *y, YNode *n) {",
+      "y_locate"
+    ],
+    [
+      "runtime/vm.c",
+      "if (n->kind == YN_INDEX) {",
+      "generic_index_location"
+    ],
+    [
+      "runtime/vm.c",
+      "if (f->builtin) {",
+      "builtin_call"
+    ],
+    [
+      "runtime/numeric.inc",
+      "static double number_eval(Y *y, YNode *n, NumberFrame *f) {",
+      "number_eval"
+    ],
+    [
+      "runtime/numeric.inc",
+      "static YValue number_value(double x, YType *t) {",
+      "number_value"
+    ],
+    [
+      "runtime/scalar.inc",
+      "static int64_t scalar_eval(Y *y,YNode *node) {",
+      "scalar_eval"
+    ],
+    [
+      "runtime/scalar.inc",
+      "static YAggregate *scalar_array(Y *y,YNode *name,YLoc loc) {",
+      "scalar_array"
+    ],
+    [
+      "runtime/value.c",
+      "YValue y_copy(Y *y, YValue v) {",
+      "y_copy"
+    ],
+    [
+      "core/memory.c",
+      "void *y_alloc(Y *y, size_t n) {",
+      "y_alloc"
+    ],
+    [
+      "runtime/number_plan.inc",
+      "static double number_call_plan(Y *y, YNode *call, NumberFrame *caller) {",
+      "number_plan_call"
+    ],
+    [
+      "runtime/value.c",
+      "YCell *y_cell(Y *y, YValue v, bool readonly) {",
+      "y_cell"
+    ]
+  ],
+  "runs": [
+    {
+      "n": 0,
+      "stdout": "-0.169075164\n-0.169075164\n",
+      "sizeof_YValue": 144,
+      "sizeof_YCell": 96,
+      "calls": {
+        "y_eval": 104,
+        "generic_eval": 43,
+        "generic_statement": 164,
+        "y_locate": 10,
+        "generic_index_location": 1,
+        "builtin_call": 7,
+        "number_eval": 861,
+        "number_value": 38,
+        "scalar_eval": 732,
+        "scalar_array": 267,
+        "y_copy": 124,
+        "y_alloc": 9547,
+        "number_plan_call": 0,
+        "y_cell": 40
+      }
+    },
+    {
+      "n": 1000,
+      "stdout": "-0.169075164\n-0.169087605\n",
+      "sizeof_YValue": 144,
+      "sizeof_YCell": 96,
+      "calls": {
+        "y_eval": 104,
+        "generic_eval": 43,
+        "generic_statement": 88164,
+        "y_locate": 10,
+        "generic_index_location": 1,
+        "builtin_call": 7,
+        "number_eval": 581861,
+        "number_value": 38,
+        "scalar_eval": 456732,
+        "scalar_array": 190267,
+        "y_copy": 124,
+        "y_alloc": 9559,
+        "number_plan_call": 0,
+        "y_cell": 51
+      }
+    },
+    {
+      "n": 10000,
+      "stdout": "-0.169075164\n-0.169016441\n",
+      "sizeof_YValue": 144,
+      "sizeof_YCell": 96,
+      "calls": {
+        "y_eval": 104,
+        "generic_eval": 43,
+        "generic_statement": 880164,
+        "y_locate": 10,
+        "generic_index_location": 1,
+        "builtin_call": 7,
+        "number_eval": 5810861,
+        "number_value": 38,
+        "scalar_eval": 4560732,
+        "scalar_array": 1900267,
+        "y_copy": 124,
+        "y_alloc": 9559,
+        "number_plan_call": 0,
+        "y_cell": 51
+      }
+    }
+  ],
+  "per_step_delta": {
+    "y_eval": 0.0,
+    "generic_eval": 0.0,
+    "generic_statement": 88.0,
+    "y_locate": 0.0,
+    "generic_index_location": 0.0,
+    "builtin_call": 0.0,
+    "number_eval": 581.0,
+    "number_value": 0.0,
+    "scalar_eval": 456.0,
+    "scalar_array": 190.0,
+    "y_copy": 0.0,
+    "y_alloc": 0.012,
+    "number_plan_call": 0.0,
+    "y_cell": 0.011
+  },
+  "steady_state_calls_per_step": {
+    "y_eval": 0.0,
+    "generic_eval": 0.0,
+    "generic_statement": 88.0,
+    "y_locate": 0.0,
+    "generic_index_location": 0.0,
+    "builtin_call": 0.0,
+    "number_eval": 581.0,
+    "number_value": 0.0,
+    "scalar_eval": 456.0,
+    "scalar_array": 190.0,
+    "y_copy": 0.0,
+    "y_alloc": 0.0,
+    "number_plan_call": 0.0,
+    "y_cell": 0.0
+  }
+}

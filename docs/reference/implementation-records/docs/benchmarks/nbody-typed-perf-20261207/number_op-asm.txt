@@ -1,0 +1,129 @@
+ Percent |	Source code & Disassembly of y1-g0 for task-clock:u (487 samples, percent: local period)
+--------------------------------------------------------------------------------------------------------
+         :
+         :
+         :
+         : 3      Disassembly of section .text:
+         :
+         : 5      000000000041c8f0 <number_op>:
+    0.62 :   41c8f0: lea    -0xb(%rsi),%eax
+    4.52 :   41c8f3: cmp    $0x5,%al
+    0.00 :   41c8f5: ja     41c9b1 <number_op+0xc1>
+    0.00 :   41c8fb: lea    0x24fbe(%rip),%rdx        # 4418c0 <levels.0+0x17c0>
+    0.00 :   41c902: movzbl %al,%eax
+    0.00 :   41c905: movslq (%rdx,%rax,4),%rax
+    0.00 :   41c909: add    %rdx,%rax
+    0.00 :   41c90c: jmpq   *%rax
+    0.00 :   41c90e: xchg   %ax,%ax
+    0.00 :   41c910: cmpnltsd %xmm0,%xmm1
+    0.00 :   41c915: movsd  0x234fb(%rip),%xmm2        # 43fe18 <__dso_handle+0x2e10>
+    0.00 :   41c91d: movapd %xmm1,%xmm0
+    0.00 :   41c921: pxor   %xmm3,%xmm3
+    0.00 :   41c925: blendvpd %xmm0,%xmm3,%xmm2
+    0.00 :   41c92a: movapd %xmm2,%xmm0
+    0.00 :   41c92e: retq
+    0.00 :   41c92f: nop
+    0.00 :   41c930: cmpnlesd %xmm0,%xmm1
+    0.00 :   41c935: jmp    41c915 <number_op+0x25>
+    0.00 :   41c937: nopw   0x0(%rax,%rax,1)
+    0.00 :   41c940: ucomisd %xmm1,%xmm0
+    0.00 :   41c944: jp     41c950 <number_op+0x60>
+    0.00 :   41c946: movsd  0x234ca(%rip),%xmm0        # 43fe18 <__dso_handle+0x2e10>
+    0.00 :   41c94e: je     41c9b0 <number_op+0xc0>
+    0.00 :   41c950: pxor   %xmm0,%xmm0
+    0.00 :   41c954: retq
+    0.00 :   41c955: nopl   (%rax)
+    0.00 :   41c958: ucomisd %xmm1,%xmm0
+    0.00 :   41c95c: jp     41c964 <number_op+0x74>
+    0.00 :   41c95e: pxor   %xmm0,%xmm0
+    0.00 :   41c962: je     41c9b0 <number_op+0xc0>
+    0.00 :   41c964: movsd  0x234ac(%rip),%xmm0        # 43fe18 <__dso_handle+0x2e10>
+    0.00 :   41c96c: retq
+    0.00 :   41c96d: nopl   (%rax)
+    0.00 :   41c970: cmpnltsd %xmm1,%xmm0
+    0.00 :   41c975: movsd  0x2349b(%rip),%xmm1        # 43fe18 <__dso_handle+0x2e10>
+    0.00 :   41c97d: pxor   %xmm2,%xmm2
+    0.00 :   41c981: blendvpd %xmm0,%xmm2,%xmm1
+    0.00 :   41c986: movapd %xmm1,%xmm0
+    0.00 :   41c98a: retq
+    0.00 :   41c98b: nopl   0x0(%rax,%rax,1)
+    0.00 :   41c990: cmpnlesd %xmm1,%xmm0
+    0.00 :   41c995: movsd  0x2347b(%rip),%xmm1        # 43fe18 <__dso_handle+0x2e10>
+    0.00 :   41c99d: pxor   %xmm2,%xmm2
+    0.00 :   41c9a1: blendvpd %xmm0,%xmm2,%xmm1
+    0.00 :   41c9a6: movapd %xmm1,%xmm0
+    0.00 :   41c9aa: retq
+    0.00 :   41c9ab: nopl   0x0(%rax,%rax,1)
+    0.00 :   41c9b0: retq
+    1.44 :   41c9b1: sub    $0x8,%rsp
+    0.21 :   41c9b5: cmpl   $0x1,(%rdx)
+    6.98 :   41c9b8: mov    %rcx,%r10
+    1.03 :   41c9bb: mov    %r8,%r11
+    0.00 :   41c9be: je     41ca70 <number_op+0x180>
+    0.00 :   41c9c4: cmp    $0x4,%sil
+    0.00 :   41c9c8: jne    41c9e5 <number_op+0xf5>
+    0.00 :   41c9ca: ucomisd 0x253b6(%rip),%xmm1        # 441d88 <levels.0+0x1c88>
+    2.46 :   41c9d2: mov    $0x0,%ecx
+    0.00 :   41c9d7: setnp  %al
+    0.00 :   41c9da: cmovne %ecx,%eax
+    0.00 :   41c9dd: test   %al,%al
+    0.00 :   41c9df: jne    41caae <number_op+0x1be>
+    5.95 :   41c9e5: cmp    $0x1,%sil
+    0.00 :   41c9e9: je     41ca50 <number_op+0x160>
+    3.08 :   41c9eb: cmp    $0x2,%sil
+    0.00 :   41c9ef: je     41ca60 <number_op+0x170>
+    0.00 :   41c9f1: cmp    $0x3,%sil
+    0.00 :   41c9f5: je     41ca48 <number_op+0x158>
+    0.00 :   41c9f7: divsd  %xmm1,%xmm0
+   11.70 :   41c9fb: cmpl   $0x20,0x10(%rdx)
+    1.85 :   41c9ff: jne    41ca09 <number_op+0x119>
+    0.00 :   41ca01: cvtsd2ss %xmm0,%xmm0
+    0.00 :   41ca05: cvtss2sd %xmm0,%xmm0
+    8.21 :   41ca09: movsd  0x2335f(%rip),%xmm2        # 43fd70 <__dso_handle+0x2d68>
+    0.21 :   41ca11: movapd %xmm0,%xmm1
+    0.41 :   41ca15: andpd  0x23323(%rip),%xmm1        # 43fd40 <__dso_handle+0x2d38>
+    6.16 :   41ca1d: ucomisd %xmm1,%xmm2
+    9.65 :   41ca21: jb     41ca9a <number_op+0x1aa>
+    2.05 :   41ca23: pxor   %xmm4,%xmm4
+    0.00 :   41ca27: ucomisd %xmm4,%xmm0
+    0.00 :   41ca2b: jp     41ca40 <number_op+0x150>
+    7.39 :   41ca2d: movq   %xmm0,%rcx
+    1.85 :   41ca32: movq   %xmm4,%rax
+    0.00 :   41ca37: cmovne %rcx,%rax
+    0.21 :   41ca3b: movq   %rax,%xmm0
+    7.80 :   41ca40: pop    %rax
+    1.23 :   41ca41: retq
+    0.00 :   41ca42: nopw   0x0(%rax,%rax,1)
+    6.37 :   41ca48: mulsd  %xmm1,%xmm0
+    0.62 :   41ca4c: jmp    41c9fb <number_op+0x10b>
+    0.00 :   41ca4e: xchg   %ax,%ax
+    1.64 :   41ca50: addsd  %xmm1,%xmm0
+    0.21 :   41ca54: jmp    41c9fb <number_op+0x10b>
+    0.00 :   41ca56: nopw   %cs:0x0(%rax,%rax,1)
+    2.05 :   41ca60: subsd  %xmm1,%xmm0
+    1.64 :   41ca64: jmp    41c9fb <number_op+0x10b>
+    0.00 :   41ca66: nopw   %cs:0x0(%rax,%rax,1)
+    0.00 :   41ca70: cvttsd2si %xmm0,%r9
+    1.03 :   41ca75: push   %r8
+    0.00 :   41ca77: movzbl %sil,%esi
+    0.00 :   41ca7b: mov    %rdx,%r8
+    0.62 :   41ca7e: cvttsd2si %xmm1,%rcx
+    0.00 :   41ca83: push   %r10
+    0.00 :   41ca85: mov    %r9,%rdx
+    0.62 :   41ca88: callq  41c670 <scalar_operation>
+    0.00 :   41ca8d: pxor   %xmm0,%xmm0
+    0.00 :   41ca91: pop    %rdx
+    0.00 :   41ca92: pop    %rcx
+    0.00 :   41ca93: cvtsi2sd %rax,%xmm0
+    0.21 :   41ca98: pop    %rax
+    0.00 :   41ca99: retq
+    0.00 :   41ca9a: mov    %r10,%rsi
+    0.00 :   41ca9d: mov    %r11,%rdx
+    0.00 :   41caa0: lea    0x24a7c(%rip),%rcx        # 441523 <levels.0+0x1423>
+    0.00 :   41caa7: xor    %eax,%eax
+    0.00 :   41caa9: callq  40b610 <y_fail>
+    0.00 :   41caae: mov    %r10,%rsi
+    0.00 :   41cab1: lea    0x24a30(%rip),%rcx        # 4414e8 <levels.0+0x13e8>
+    0.00 :   41cab8: mov    %r8,%rdx
+    0.00 :   41cabb: xor    %eax,%eax
+    0.00 :   41cabd: callq  40b610 <y_fail>

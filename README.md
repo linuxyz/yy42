@@ -34,12 +34,12 @@ ctest --test-dir build/cmake-g0-c11 --output-on-failure
 
 ## 源码与接口
 
-实现结构及运行文件见 [C11 g0 实现](docs/IMPLEMENTATION.md)。`y1_core` 包含解释器；独立的 `y1_runtime` 提供静态库和动态库，默认静态链接。内建函数的 ID、模块、Y1 签名、运行符号、适配方式和副作用集中在 `g0/builtins/table.def`。公共接口与扩展共享方式见 [公共运行库](docs/RUNTIME.md)。
+实现结构及运行文件见 [g0 README](g0/README.md) 与 [实现说明](docs/IMPLEMENTATION.md)。`y1_core` 包含解释器；独立的 `y1_runtime` 提供静态库和动态库，默认静态链接。内建函数的 ID、模块、Y1 签名、运行符号、适配方式和副作用集中在 `g0/builtins/table.def`。公共接口与扩展共享方式见 [公共运行库](docs/RUNTIME.md)。
 
 - [增加内建函数](docs/ADDING_BUILTINS.md)
 - [已注册签名](docs/BUILTINS.md)
 - [Y1 → C11 编译器与优化模式](docs/C11-COMPILER.md)
-- [C11 生成逻辑审查与验证边界](docs/C11-REVIEW.md)
+- [C11 语义验证](docs/C11-REVIEW.md)
 - [示例说明](examples/README.md)
 - [边界测试说明](tests/corners/README.md)
 
@@ -48,7 +48,7 @@ build/g0/y1-g0.exe --list-builtins
 python tools/sync_builtins.py build/g0/y1-g0.exe --check
 ```
 
-C++17 参考实现及相关资料保存在 `docs/reference/c++17/`，不参与默认构建或 CMake 构建。
+参考实现、开发记录与阶段测量集中在 [参考目录](docs/reference/README.md)。
 
 ## 验证
 
@@ -72,11 +72,15 @@ build/g0/builtin_registry_test.exe
 当前支持 Y0 与 Y1 的解释器命名为 `y1-g0`：`y1` 表示支持的语言层级，`g0` 表示实现代际；Windows 加 `.exe`。当前默认产物是 `build/g0/y1-g0.exe`。每代的源码、执行文件、运行库和验证报告分别保存，已有命名快照不覆盖。
 
 ```powershell
-python tools/generations.py g0-c11-r1 --binary build/g0/y1-g0.exe
+python tools/generations.py my-g0-build --binary build/g0/y1-g0.exe
 ```
+
+g1 用 Y1 编写，通过固定的 g0 宿主运行。`y1-g1` 提供解释器，`y1-g1c` 按模块输出 QBE `.il`，并可调用 QBE 和本机工具链生成执行文件；LLVM 后端未实现。构建、用法与支持范围见 [g1 README](g1/README.md)，执行模型见 [架构说明](g1/ARCHITECTURE.md)。
 
 `build/g0/generation.json` 记录实现语言、执行文件及源码哈希。`g1/` 保存 Y1 编写的引导解释器，使用独立目录和固定的宿主文件。
 
 ## Vim 高亮
 
 语法文件位于 [editors/vim/syntax/y1.vim](editors/vim/syntax/y1.vim)，支持 `.y0` 和 `.y1`。安装说明见 [editors/vim/README.md](editors/vim/README.md)。
+
+编辑器可通过 `y1-lsp` 获得实时诊断。构建、启动与未保存文件的检查行为见 [Y1 语言服务器](docs/LSP.md)。

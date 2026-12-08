@@ -1,0 +1,109 @@
+ Percent |	Source code & Disassembly of y1-g0 for task-clock:u (1265 samples, percent: local period)
+---------------------------------------------------------------------------------------------------------
+         :
+         :
+         :
+         : 3      Disassembly of section .text:
+         :
+         : 5      00000000004200e0 <scalar_offset>:
+    1.66 :   4200e0: push   %r15
+    1.50 :   4200e2: mov    %rsi,%r15
+    0.00 :   4200e5: push   %r14
+    0.08 :   4200e7: push   %r13
+    0.79 :   4200e9: push   %r12
+    1.11 :   4200eb: push   %rbp
+    0.08 :   4200ec: push   %rbx
+    0.55 :   4200ed: sub    $0x28,%rsp
+    2.06 :   4200f1: mov    0x38(%rsi),%rax
+    0.00 :   4200f5: cmpb   $0x0,0x139(%rsi)
+    0.55 :   4200fc: mov    %rax,0x10(%rsp)
+    1.26 :   420101: mov    0x40(%rsi),%rax
+    0.95 :   420105: mov    %rax,0x18(%rsp)
+    0.08 :   42010a: jne    420208 <scalar_offset+0x128>
+    0.16 :   420110: mov    0x98(%rsi),%r12
+    1.42 :   420117: mov    %rdi,%r13
+    1.58 :   42011a: mov    %rdx,%r14
+    0.00 :   42011d: cmp    $0x1,%r12
+    0.00 :   420121: je     420218 <scalar_offset+0x138>
+    0.16 :   420127: mov    0x8(%rdx),%rbp
+    0.55 :   42012b: test   %r12,%r12
+    0.00 :   42012e: je     4201e2 <scalar_offset+0x102>
+    1.11 :   420134: xor    %ebx,%ebx
+    0.00 :   420136: xor    %r12d,%r12d
+    0.40 :   420139: jmp    42015d <scalar_offset+0x7d>
+    0.00 :   42013b: nopl   0x0(%rax,%rax,1)
+    0.00 :   420140: mov    0x8(%rsp),%rdx
+    0.00 :   420145: mov    (%rax,%rdx,1),%rbp
+    1.50 :   420149: imul   %rbp,%rcx
+    0.00 :   42014d: add    %rcx,%r12
+    0.08 :   420150: cmp    %rbx,0x98(%r15)
+    0.00 :   420157: jbe    4201e2 <scalar_offset+0x102>
+    2.37 :   42015d: lea    0x0(,%rbx,8),%rax
+    1.03 :   420165: mov    %r13,%rdi
+    0.00 :   420168: mov    %rax,0x8(%rsp)
+    2.29 :   42016d: mov    0x90(%r15),%rax
+    0.79 :   420174: mov    (%rax,%rbx,8),%rsi
+    1.98 :   420178: callq  41fd10 <scalar_eval>
+    0.55 :   42017d: mov    %rax,%rcx
+    1.58 :   420180: mov    0x18(%r14),%rax
+    0.40 :   420184: test   %rcx,%rcx
+    2.92 :   420187: mov    (%rax,%rbx,8),%rsi
+    0.87 :   42018b: lea    (%rcx,%rsi,1),%rax
+    1.03 :   42018f: cmovs  %rax,%rcx
+    0.71 :   420193: test   %rcx,%rcx
+    0.00 :   420196: js     42024b <scalar_offset+0x16b>
+    3.48 :   42019c: cmp    %rsi,%rcx
+    0.00 :   42019f: jge    42024b <scalar_offset+0x16b>
+    0.32 :   4201a5: mov    0x60(%r15),%rax
+    0.79 :   4201a9: add    $0x1,%rbx
+    0.32 :   4201ad: mov    0x108(%rax),%rax
+    3.24 :   4201b4: mov    0x28(%rax),%rax
+    1.34 :   4201b8: test   %rax,%rax
+    0.00 :   4201bb: jne    420140 <scalar_offset+0x60>
+    1.19 :   4201bd: cmp    %rbx,0x20(%r14)
+    0.00 :   4201c1: je     4201f8 <scalar_offset+0x118>
+    0.00 :   4201c3: mov    %rbp,%rax
+    1.82 :   4201c6: xor    %edx,%edx
+    0.08 :   4201c8: div    %rsi
+   43.40 :   4201cb: mov    %rax,%rbp
+    0.00 :   4201ce: imul   %rbp,%rcx
+    0.40 :   4201d2: add    %rcx,%r12
+    0.79 :   4201d5: cmp    %rbx,0x98(%r15)
+    0.00 :   4201dc: ja     42015d <scalar_offset+0x7d>
+    3.00 :   4201e2: add    $0x28,%rsp
+    0.00 :   4201e6: mov    %r12,%rax
+    0.00 :   4201e9: pop    %rbx
+    2.45 :   4201ea: pop    %rbp
+    0.00 :   4201eb: pop    %r12
+    0.00 :   4201ed: pop    %r13
+    0.08 :   4201ef: pop    %r14
+    2.29 :   4201f1: pop    %r15
+    0.00 :   4201f3: retq
+    0.00 :   4201f4: nopl   0x0(%rax)
+    0.47 :   4201f8: mov    $0x1,%ebp
+    0.40 :   4201fd: jmpq   420149 <scalar_offset+0x69>
+    0.00 :   420202: nopw   0x0(%rax,%rax,1)
+    0.00 :   420208: mov    0x140(%rsi),%r12
+    0.00 :   42020f: jmp    4201e2 <scalar_offset+0x102>
+    0.00 :   420211: nopl   0x0(%rax)
+    0.00 :   420218: mov    0x90(%rsi),%rax
+    0.00 :   42021f: mov    (%rax),%rsi
+    0.00 :   420222: callq  41fd10 <scalar_eval>
+    0.00 :   420227: mov    %rax,%r8
+    0.00 :   42022a: mov    0x18(%r14),%rax
+    0.00 :   42022e: test   %r8,%r8
+    0.00 :   420231: mov    (%rax),%rax
+    0.00 :   420234: lea    (%r8,%rax,1),%rdx
+    0.00 :   420238: cmovs  %rdx,%r8
+    0.00 :   42023c: test   %r8,%r8
+    0.00 :   42023f: js     42024b <scalar_offset+0x16b>
+    0.00 :   420241: cmp    %rax,%r8
+    0.00 :   420244: jge    42024b <scalar_offset+0x16b>
+    0.00 :   420246: mov    %r8,%r12
+    0.00 :   420249: jmp    4201e2 <scalar_offset+0x102>
+    0.00 :   42024b: mov    0x10(%rsp),%rsi
+    0.00 :   420250: mov    0x18(%rsp),%rdx
+    0.00 :   420255: mov    %r13,%rdi
+    0.00 :   420258: xor    %eax,%eax
+    0.00 :   42025a: lea    0x2132d(%rip),%rcx        # 44158e <levels.0+0x148e>
+    0.00 :   420261: callq  40b610 <y_fail>

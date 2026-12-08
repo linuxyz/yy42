@@ -1,0 +1,260 @@
+ Percent |	Source code & Disassembly of y1-g0 for task-clock:u (1196 samples, percent: local period)
+---------------------------------------------------------------------------------------------------------
+         :
+         :
+         :
+         : 3      Disassembly of section .text:
+         :
+         : 5      000000000041fd10 <scalar_eval>:
+    4.10 :   41fd10: push   %r15
+    0.84 :   41fd12: push   %r14
+    1.42 :   41fd14: push   %r13
+    1.92 :   41fd16: push   %r12
+    2.26 :   41fd18: mov    %rdi,%r12
+    1.34 :   41fd1b: push   %rbp
+    1.51 :   41fd1c: push   %rbx
+    1.09 :   41fd1d: sub    $0x8,%rsp
+    3.60 :   41fd21: cmpl   $0x9,0x18(%rsi)
+    7.02 :   41fd25: mov    0x38(%rsi),%r14
+    1.34 :   41fd29: mov    0x40(%rsi),%r15
+    4.26 :   41fd2d: ja     4200bc <scalar_eval+0x3ac>
+    1.34 :   41fd33: mov    0x18(%rsi),%eax
+    2.17 :   41fd36: lea    0x21c73(%rip),%rdx        # 4419b0 <levels.0+0x18b0>
+    1.09 :   41fd3d: mov    %rsi,%rbp
+    2.17 :   41fd40: movslq (%rdx,%rax,4),%rax
+    6.10 :   41fd44: add    %rdx,%rax
+    2.51 :   41fd47: jmpq   *%rax
+    0.00 :   41fd49: nopl   0x0(%rax)
+    0.17 :   41fd50: mov    0x60(%rsi),%rax
+    0.00 :   41fd54: mov    %r14,%rdx
+    0.00 :   41fd57: mov    %r15,%rcx
+    0.00 :   41fd5a: mov    0x178(%rax),%rsi
+    0.59 :   41fd61: callq  41de20 <scalar_array.isra.0>
+    0.00 :   41fd66: mov    %rbp,%rsi
+    0.33 :   41fd69: mov    %r12,%rdi
+    0.00 :   41fd6c: mov    %rax,%rdx
+    0.00 :   41fd6f: mov    %rax,%r13
+    0.00 :   41fd72: callq  4200e0 <scalar_offset>
+    0.00 :   41fd77: mov    %r13,%rdi
+    0.00 :   41fd7a: mov    %rax,%rsi
+    0.08 :   41fd7d: add    $0x8,%rsp
+    0.00 :   41fd81: pop    %rbx
+    0.00 :   41fd82: pop    %rbp
+    0.08 :   41fd83: pop    %r12
+    0.00 :   41fd85: pop    %r13
+    0.00 :   41fd87: pop    %r14
+    0.00 :   41fd89: pop    %r15
+    0.42 :   41fd8b: jmpq   41f2f0 <y_item_integer>
+    0.50 :   41fd90: mov    0x108(%rsi),%rax
+    1.76 :   41fd97: cmpl   $0x3,(%rax)
+    0.67 :   41fd9a: je     41ff90 <scalar_eval+0x280>
+    0.33 :   41fda0: mov    0x118(%rsi),%rax
+    1.17 :   41fda7: cmpb   $0x0,0x48(%rax)
+    6.35 :   41fdab: mov    0x8(%rax),%r13d
+    1.42 :   41fdaf: je     41fe5b <scalar_eval+0x14b>
+    0.00 :   41fdb5: neg    %r13
+    0.00 :   41fdb8: jmpq   41fe5b <scalar_eval+0x14b>
+    0.00 :   41fdbd: nopl   (%rax)
+    1.25 :   41fdc0: mov    0x128(%rdi),%rdx
+    0.00 :   41fdc7: mov    0x118(%rdi),%rcx
+    0.59 :   41fdce: mov    0x178(%rsi),%rax
+    0.67 :   41fdd5: test   %rdx,%rdx
+    0.00 :   41fdd8: je     41fde8 <scalar_eval+0xd8>
+    1.09 :   41fdda: mov    0x50(%rdx),%rdx
+    0.42 :   41fdde: cmp    %rdx,0x48(%rax)
+    0.00 :   41fde2: je     42004d <scalar_eval+0x33d>
+    0.75 :   41fde8: mov    0x18(%rax),%rbx
+    4.43 :   41fdec: mov    %r15,%r13
+    0.25 :   41fdef: jmp    41fdfb <scalar_eval+0xeb>
+    0.00 :   41fdf1: nopl   0x0(%rax)
+    0.00 :   41fdf8: mov    %rax,%rbx
+    0.25 :   41fdfb: mov    %rbx,%rdi
+    0.17 :   41fdfe: callq  4178b0 <y_cell_alive>
+    2.42 :   41fe03: test   %al,%al
+    0.00 :   41fe05: je     4200a7 <scalar_eval+0x397>
+    0.00 :   41fe0b: mov    0x8(%rbx),%rax
+    1.34 :   41fe0f: test   %rax,%rax
+    0.00 :   41fe12: jne    41fdf8 <scalar_eval+0xe8>
+    2.34 :   41fe14: mov    0x48(%rbx),%rdi
+    0.42 :   41fe18: test   %rdi,%rdi
+    0.00 :   41fe1b: je     41fe27 <scalar_eval+0x117>
+    0.00 :   41fe1d: cmpb   $0x0,0x3(%rbx)
+    0.00 :   41fe21: je     420020 <scalar_eval+0x310>
+    0.67 :   41fe27: mov    0x10(%rbx),%r13
+    0.33 :   41fe2b: jmp    41fe5b <scalar_eval+0x14b>
+    0.00 :   41fe2d: nopl   (%rax)
+    0.00 :   41fe30: mov    0x60(%rsi),%rsi
+    0.00 :   41fe34: callq  41fd10 <scalar_eval>
+    0.00 :   41fe39: mov    %rax,%r13
+    0.00 :   41fe3c: mov    0x50(%rbp),%rax
+    0.00 :   41fe40: movzbl (%rax),%eax
+    0.00 :   41fe43: cmp    $0x21,%al
+    0.00 :   41fe45: je     42005e <scalar_eval+0x34e>
+    0.00 :   41fe4b: cmp    $0x2d,%al
+    0.00 :   41fe4d: je     41ffb4 <scalar_eval+0x2a4>
+    0.00 :   41fe53: cmp    $0x7e,%al
+    0.00 :   41fe55: je     42006e <scalar_eval+0x35e>
+    4.26 :   41fe5b: add    $0x8,%rsp
+    0.50 :   41fe5f: mov    %r13,%rax
+    1.25 :   41fe62: pop    %rbx
+    0.50 :   41fe63: pop    %rbp
+    3.68 :   41fe64: pop    %r12
+    0.92 :   41fe66: pop    %r13
+    1.25 :   41fe68: pop    %r14
+    0.59 :   41fe6a: pop    %r15
+    3.26 :   41fe6c: retq
+    0.00 :   41fe6d: nopl   (%rax)
+    0.25 :   41fe70: mov    0x60(%rsi),%rsi
+    0.00 :   41fe74: callq  41fd10 <scalar_eval>
+    0.00 :   41fe79: mov    %rax,%r13
+    0.00 :   41fe7c: movzbl 0x121(%rbp),%eax
+    0.00 :   41fe83: cmp    $0x11,%al
+    0.00 :   41fe85: je     420029 <scalar_eval+0x319>
+    0.17 :   41fe8b: cmp    $0x12,%al
+    0.00 :   41fe8d: je     41ffa0 <scalar_eval+0x290>
+    0.00 :   41fe93: mov    0x68(%rbp),%rsi
+    0.00 :   41fe97: mov    %r12,%rdi
+    0.00 :   41fe9a: mov    0x108(%rbp),%rbx
+    0.17 :   41fea1: callq  41fd10 <scalar_eval>
+    0.00 :   41fea6: mov    %r13,%rdx
+    0.08 :   41fea9: mov    %rbx,%r8
+    0.08 :   41feac: mov    %r12,%rdi
+    0.17 :   41feaf: movzbl 0x121(%rbp),%esi
+    0.00 :   41feb6: push   %r15
+    0.00 :   41feb8: mov    %rax,%rcx
+    0.00 :   41febb: push   %r14
+    0.00 :   41febd: callq  41c670 <scalar_operation>
+    0.00 :   41fec2: pop    %rdx
+    0.00 :   41fec3: pop    %rcx
+    0.00 :   41fec4: mov    %rax,%r13
+    0.08 :   41fec7: jmp    41fe5b <scalar_eval+0x14b>
+    0.00 :   41fec9: nopl   0x0(%rax)
+    0.00 :   41fed0: mov    0x108(%rsi),%rbx
+    0.00 :   41fed7: mov    0x60(%rsi),%rsi
+    0.00 :   41fedb: callq  41fd10 <scalar_eval>
+    0.00 :   41fee0: mov    0x70(%rbp),%rsi
+    0.00 :   41fee4: test   %rax,%rax
+    0.00 :   41fee7: cmovne 0x68(%rbp),%rsi
+    0.00 :   41feec: mov    %r12,%rdi
+    0.00 :   41feef: callq  41fd10 <scalar_eval>
+    0.00 :   41fef4: cmpl   $0x3,(%rbx)
+    0.00 :   41fef7: mov    %rax,%r13
+    0.00 :   41fefa: je     41ff80 <scalar_eval+0x270>
+    0.00 :   41ff00: mov    0x10(%rbx),%edx
+    0.00 :   41ff03: movzbl 0x14(%rbx),%esi
+    0.00 :   41ff07: mov    $0x1,%eax
+    0.00 :   41ff0c: mov    %rax,%rdi
+    0.00 :   41ff0f: mov    %edx,%ecx
+    0.00 :   41ff11: sub    %esi,%ecx
+    0.00 :   41ff13: shl    %cl,%rdi
+    0.00 :   41ff16: xor    %ecx,%ecx
+    0.00 :   41ff18: test   %sil,%sil
+    0.00 :   41ff1b: je     41ff29 <scalar_eval+0x219>
+    0.00 :   41ff1d: lea    -0x1(%rdx),%ecx
+    0.00 :   41ff20: shl    %cl,%rax
+    0.00 :   41ff23: neg    %rax
+    0.00 :   41ff26: mov    %rax,%rcx
+    0.00 :   41ff29: cmp    %rcx,%r13
+    0.00 :   41ff2c: jl     420001 <scalar_eval+0x2f1>
+    0.00 :   41ff32: cmp    %rdi,%r13
+    0.00 :   41ff35: jl     41fe5b <scalar_eval+0x14b>
+    0.00 :   41ff3b: jmpq   420001 <scalar_eval+0x2f1>
+    0.00 :   41ff40: mov    0x90(%rsi),%rax
+    0.00 :   41ff47: mov    0x108(%rsi),%rbx
+    0.00 :   41ff4e: mov    (%rax),%rsi
+    0.00 :   41ff51: jmp    41feec <scalar_eval+0x1dc>
+    0.00 :   41ff53: nopl   0x0(%rax,%rax,1)
+    0.00 :   41ff58: mov    0x60(%rsi),%rax
+    0.00 :   41ff5c: mov    %r14,%rdx
+    0.00 :   41ff5f: mov    %r15,%rcx
+    0.00 :   41ff62: mov    0x178(%rax),%rsi
+    0.00 :   41ff69: callq  41de20 <scalar_array.isra.0>
+    0.00 :   41ff6e: mov    0x8(%rax),%r13
+    0.00 :   41ff72: jmpq   41fe5b <scalar_eval+0x14b>
+    0.00 :   41ff77: nopw   0x0(%rax,%rax,1)
+    0.00 :   41ff80: test   %rax,%rax
+    0.00 :   41ff83: setne  %r13b
+    0.00 :   41ff87: movzbl %r13b,%r13d
+    0.00 :   41ff8b: jmpq   41fe5b <scalar_eval+0x14b>
+    0.00 :   41ff90: movzbl 0x121(%rsi),%r13d
+    0.00 :   41ff98: jmpq   41fe5b <scalar_eval+0x14b>
+    0.00 :   41ff9d: nopl   (%rax)
+    0.00 :   41ffa0: test   %r13,%r13
+    0.00 :   41ffa3: je     420032 <scalar_eval+0x322>
+    0.00 :   41ffa9: mov    $0x1,%r13d
+    0.00 :   41ffaf: jmpq   41fe5b <scalar_eval+0x14b>
+    0.00 :   41ffb4: mov    0x108(%rbp),%rdx
+    0.00 :   41ffbb: mov    %r13,%rax
+    0.00 :   41ffbe: neg    %rax
+    0.00 :   41ffc1: cmpl   $0x3,(%rdx)
+    0.00 :   41ffc4: je     420083 <scalar_eval+0x373>
+    0.00 :   41ffca: mov    0x10(%rdx),%esi
+    0.00 :   41ffcd: movzbl 0x14(%rdx),%edi
+    0.00 :   41ffd1: mov    $0x1,%edx
+    0.00 :   41ffd6: mov    %rdx,%r8
+    0.00 :   41ffd9: mov    %esi,%ecx
+    0.00 :   41ffdb: sub    %edi,%ecx
+    0.00 :   41ffdd: shl    %cl,%r8
+    0.00 :   41ffe0: xor    %ecx,%ecx
+    0.00 :   41ffe2: test   %dil,%dil
+    0.00 :   41ffe5: je     41fff3 <scalar_eval+0x2e3>
+    0.00 :   41ffe7: lea    -0x1(%rsi),%ecx
+    0.00 :   41ffea: shl    %cl,%rdx
+    0.00 :   41ffed: mov    %rdx,%rcx
+    0.00 :   41fff0: neg    %rcx
+    0.00 :   41fff3: cmp    %rcx,%rax
+    0.00 :   41fff6: jl     420001 <scalar_eval+0x2f1>
+    0.00 :   41fff8: cmp    %r8,%rax
+    0.00 :   41fffb: jl     41fec4 <scalar_eval+0x1b4>
+    0.00 :   420001: mov    %r14,%rsi
+    0.00 :   420004: mov    %r15,%rdx
+    0.00 :   420007: lea    0x213f2(%rip),%rcx        # 441400 <levels.0+0x1300>
+    0.00 :   42000e: mov    %r12,%rdi
+    0.00 :   420011: xor    %eax,%eax
+    0.00 :   420013: callq  40b610 <y_fail>
+    0.00 :   420018: nopl   0x0(%rax,%rax,1)
+    0.00 :   420020: mov    0x50(%rbx),%rsi
+    0.00 :   420024: jmpq   41fd7d <scalar_eval+0x6d>
+    0.00 :   420029: test   %r13,%r13
+    0.00 :   42002c: je     41fe5b <scalar_eval+0x14b>
+    0.00 :   420032: mov    0x68(%rbp),%rsi
+    0.00 :   420036: mov    %r12,%rdi
+    0.00 :   420039: xor    %r13d,%r13d
+    0.00 :   42003c: callq  41fd10 <scalar_eval>
+    0.00 :   420041: test   %rax,%rax
+    0.00 :   420044: setne  %r13b
+    0.00 :   420048: jmpq   41fe5b <scalar_eval+0x14b>
+    1.51 :   42004d: mov    0x50(%rax),%rdx
+    1.09 :   420051: mov    0x8(%rcx),%rax
+    1.34 :   420055: mov    (%rax,%rdx,8),%rax
+    1.51 :   420059: jmpq   41fde8 <scalar_eval+0xd8>
+    0.00 :   42005e: test   %r13,%r13
+    0.00 :   420061: sete   %r13b
+    0.00 :   420065: movzbl %r13b,%r13d
+    0.00 :   420069: jmpq   41fe5b <scalar_eval+0x14b>
+    0.00 :   42006e: mov    0x108(%rbp),%rax
+    0.00 :   420075: cmpb   $0x0,0x14(%rax)
+    0.00 :   420079: je     420090 <scalar_eval+0x380>
+    0.00 :   42007b: not    %r13
+    0.00 :   42007e: jmpq   41fe5b <scalar_eval+0x14b>
+    0.00 :   420083: xor    %eax,%eax
+    0.00 :   420085: test   %r13,%r13
+    0.00 :   420088: setne  %al
+    0.00 :   42008b: jmpq   41fec4 <scalar_eval+0x1b4>
+    0.00 :   420090: mov    0x10(%rax),%ecx
+    0.00 :   420093: mov    $0x1,%eax
+    0.00 :   420098: shl    %cl,%rax
+    0.00 :   42009b: sub    $0x1,%rax
+    0.00 :   42009f: xor    %rax,%r13
+    0.00 :   4200a2: jmpq   41fe5b <scalar_eval+0x14b>
+    0.00 :   4200a7: lea    0x21231(%rip),%rcx        # 4412df <levels.0+0x11df>
+    0.00 :   4200ae: mov    %r14,%rsi
+    0.00 :   4200b1: mov    %r13,%rdx
+    0.00 :   4200b4: mov    %r12,%rdi
+    0.00 :   4200b7: callq  40b610 <y_fail>
+    0.00 :   4200bc: mov    %r14,%rsi
+    0.00 :   4200bf: mov    %r15,%rdx
+    0.00 :   4200c2: lea    0x214ab(%rip),%rcx        # 441574 <levels.0+0x1474>
+    0.00 :   4200c9: mov    %r12,%rdi
+    0.00 :   4200cc: xor    %eax,%eax
+    0.00 :   4200ce: callq  40b610 <y_fail>

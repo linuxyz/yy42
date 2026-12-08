@@ -1,0 +1,473 @@
+{
+  "host": "c48vkwuuasc1b",
+  "cpu": 0,
+  "warmups": 1,
+  "repeats": 5,
+  "source_sha256": "a80e9fa22b03cfe1acab85f6f3370d24ac0b2421d19df9d829003bc6d1efa41f",
+  "before_sha256": "0775d2d3e9d7b72d040c7e929a4a7b881f74ebbe30259dec764d39ba68ebabd2",
+  "after_sha256": "55aa6fd1cbe15b1de1614e79b02089117b2d9c13196e4e9fbad78e955f1d10d6",
+  "samples": [
+    {
+      "command": [
+        "/data/codex/yy42/build/interp-storage-20261207/source/build/g0/y1-g0",
+        "/data/codex/yy42/build/interp-storage-20261207/source/examples/benchmarks/fannkuch-redux-optimized.y1",
+        "9"
+      ],
+      "exit": 0,
+      "timeout": false,
+      "wall_seconds": 0.8652320569381118,
+      "cpu_seconds": 0.8321129999999999,
+      "peak_rss_kib": 10536,
+      "stdout": "8629\nPfannkuchen(9) = 30\n",
+      "stderr": "",
+      "n": 9,
+      "implementation": "after",
+      "iteration": -1,
+      "warmup": true
+    },
+    {
+      "command": [
+        "/data/codex/yy42/build/o2-packed-20261207/sdk/y1-g0",
+        "/data/codex/yy42/build/interp-storage-20261207/source/examples/benchmarks/fannkuch-redux-optimized.y1",
+        "9"
+      ],
+      "exit": 0,
+      "timeout": false,
+      "wall_seconds": 1.0202894920948893,
+      "cpu_seconds": 1.004071,
+      "peak_rss_kib": 10412,
+      "stdout": "8629\nPfannkuchen(9) = 30\n",
+      "stderr": "",
+      "n": 9,
+      "implementation": "before",
+      "iteration": -1,
+      "warmup": true
+    },
+    {
+      "command": [
+        "/data/codex/yy42/build/o2-packed-20261207/sdk/y1-g0",
+        "/data/codex/yy42/build/interp-storage-20261207/source/examples/benchmarks/fannkuch-redux-optimized.y1",
+        "9"
+      ],
+      "exit": 0,
+      "timeout": false,
+      "wall_seconds": 1.0239483669865876,
+      "cpu_seconds": 1.0162849999999999,
+      "peak_rss_kib": 10412,
+      "stdout": "8629\nPfannkuchen(9) = 30\n",
+      "stderr": "",
+      "n": 9,
+      "implementation": "before",
+      "iteration": 0,
+      "warmup": false
+    },
+    {
+      "command": [
+        "/data/codex/yy42/build/interp-storage-20261207/source/build/g0/y1-g0",
+        "/data/codex/yy42/build/interp-storage-20261207/source/examples/benchmarks/fannkuch-redux-optimized.y1",
+        "9"
+      ],
+      "exit": 0,
+      "timeout": false,
+      "wall_seconds": 0.8490845581982285,
+      "cpu_seconds": 0.838896,
+      "peak_rss_kib": 10412,
+      "stdout": "8629\nPfannkuchen(9) = 30\n",
+      "stderr": "",
+      "n": 9,
+      "implementation": "after",
+      "iteration": 0,
+      "warmup": false
+    },
+    {
+      "command": [
+        "/data/codex/yy42/build/interp-storage-20261207/source/build/g0/y1-g0",
+        "/data/codex/yy42/build/interp-storage-20261207/source/examples/benchmarks/fannkuch-redux-optimized.y1",
+        "9"
+      ],
+      "exit": 0,
+      "timeout": false,
+      "wall_seconds": 0.8644086690619588,
+      "cpu_seconds": 0.8568,
+      "peak_rss_kib": 10540,
+      "stdout": "8629\nPfannkuchen(9) = 30\n",
+      "stderr": "",
+      "n": 9,
+      "implementation": "after",
+      "iteration": 1,
+      "warmup": false
+    },
+    {
+      "command": [
+        "/data/codex/yy42/build/o2-packed-20261207/sdk/y1-g0",
+        "/data/codex/yy42/build/interp-storage-20261207/source/examples/benchmarks/fannkuch-redux-optimized.y1",
+        "9"
+      ],
+      "exit": 0,
+      "timeout": false,
+      "wall_seconds": 1.018703973852098,
+      "cpu_seconds": 1.011138,
+      "peak_rss_kib": 10540,
+      "stdout": "8629\nPfannkuchen(9) = 30\n",
+      "stderr": "",
+      "n": 9,
+      "implementation": "before",
+      "iteration": 1,
+      "warmup": false
+    },
+    {
+      "command": [
+        "/data/codex/yy42/build/o2-packed-20261207/sdk/y1-g0",
+        "/data/codex/yy42/build/interp-storage-20261207/source/examples/benchmarks/fannkuch-redux-optimized.y1",
+        "9"
+      ],
+      "exit": 0,
+      "timeout": false,
+      "wall_seconds": 1.0013858280144632,
+      "cpu_seconds": 0.9949549999999999,
+      "peak_rss_kib": 10412,
+      "stdout": "8629\nPfannkuchen(9) = 30\n",
+      "stderr": "",
+      "n": 9,
+      "implementation": "before",
+      "iteration": 2,
+      "warmup": false
+    },
+    {
+      "command": [
+        "/data/codex/yy42/build/interp-storage-20261207/source/build/g0/y1-g0",
+        "/data/codex/yy42/build/interp-storage-20261207/source/examples/benchmarks/fannkuch-redux-optimized.y1",
+        "9"
+      ],
+      "exit": 0,
+      "timeout": false,
+      "wall_seconds": 0.8090092688798904,
+      "cpu_seconds": 0.8038609999999999,
+      "peak_rss_kib": 10412,
+      "stdout": "8629\nPfannkuchen(9) = 30\n",
+      "stderr": "",
+      "n": 9,
+      "implementation": "after",
+      "iteration": 2,
+      "warmup": false
+    },
+    {
+      "command": [
+        "/data/codex/yy42/build/interp-storage-20261207/source/build/g0/y1-g0",
+        "/data/codex/yy42/build/interp-storage-20261207/source/examples/benchmarks/fannkuch-redux-optimized.y1",
+        "9"
+      ],
+      "exit": 0,
+      "timeout": false,
+      "wall_seconds": 0.8121838129591197,
+      "cpu_seconds": 0.7995859999999999,
+      "peak_rss_kib": 10412,
+      "stdout": "8629\nPfannkuchen(9) = 30\n",
+      "stderr": "",
+      "n": 9,
+      "implementation": "after",
+      "iteration": 3,
+      "warmup": false
+    },
+    {
+      "command": [
+        "/data/codex/yy42/build/o2-packed-20261207/sdk/y1-g0",
+        "/data/codex/yy42/build/interp-storage-20261207/source/examples/benchmarks/fannkuch-redux-optimized.y1",
+        "9"
+      ],
+      "exit": 0,
+      "timeout": false,
+      "wall_seconds": 1.0488434759899974,
+      "cpu_seconds": 1.034052,
+      "peak_rss_kib": 10412,
+      "stdout": "8629\nPfannkuchen(9) = 30\n",
+      "stderr": "",
+      "n": 9,
+      "implementation": "before",
+      "iteration": 3,
+      "warmup": false
+    },
+    {
+      "command": [
+        "/data/codex/yy42/build/o2-packed-20261207/sdk/y1-g0",
+        "/data/codex/yy42/build/interp-storage-20261207/source/examples/benchmarks/fannkuch-redux-optimized.y1",
+        "9"
+      ],
+      "exit": 0,
+      "timeout": false,
+      "wall_seconds": 1.0269642488565296,
+      "cpu_seconds": 1.018529,
+      "peak_rss_kib": 10412,
+      "stdout": "8629\nPfannkuchen(9) = 30\n",
+      "stderr": "",
+      "n": 9,
+      "implementation": "before",
+      "iteration": 4,
+      "warmup": false
+    },
+    {
+      "command": [
+        "/data/codex/yy42/build/interp-storage-20261207/source/build/g0/y1-g0",
+        "/data/codex/yy42/build/interp-storage-20261207/source/examples/benchmarks/fannkuch-redux-optimized.y1",
+        "9"
+      ],
+      "exit": 0,
+      "timeout": false,
+      "wall_seconds": 0.7935524890199304,
+      "cpu_seconds": 0.787683,
+      "peak_rss_kib": 10412,
+      "stdout": "8629\nPfannkuchen(9) = 30\n",
+      "stderr": "",
+      "n": 9,
+      "implementation": "after",
+      "iteration": 4,
+      "warmup": false
+    },
+    {
+      "command": [
+        "/data/codex/yy42/build/interp-storage-20261207/source/build/g0/y1-g0",
+        "/data/codex/yy42/build/interp-storage-20261207/source/examples/benchmarks/fannkuch-redux-optimized.y1",
+        "10"
+      ],
+      "exit": 0,
+      "timeout": false,
+      "wall_seconds": 9.776488594943658,
+      "cpu_seconds": 9.723175999999999,
+      "peak_rss_kib": 10412,
+      "stdout": "73196\nPfannkuchen(10) = 38\n",
+      "stderr": "",
+      "n": 10,
+      "implementation": "after",
+      "iteration": -1,
+      "warmup": true
+    },
+    {
+      "command": [
+        "/data/codex/yy42/build/o2-packed-20261207/sdk/y1-g0",
+        "/data/codex/yy42/build/interp-storage-20261207/source/examples/benchmarks/fannkuch-redux-optimized.y1",
+        "10"
+      ],
+      "exit": 0,
+      "timeout": false,
+      "wall_seconds": 12.293041497003287,
+      "cpu_seconds": 12.237189,
+      "peak_rss_kib": 10412,
+      "stdout": "73196\nPfannkuchen(10) = 38\n",
+      "stderr": "",
+      "n": 10,
+      "implementation": "before",
+      "iteration": -1,
+      "warmup": true
+    },
+    {
+      "command": [
+        "/data/codex/yy42/build/o2-packed-20261207/sdk/y1-g0",
+        "/data/codex/yy42/build/interp-storage-20261207/source/examples/benchmarks/fannkuch-redux-optimized.y1",
+        "10"
+      ],
+      "exit": 0,
+      "timeout": false,
+      "wall_seconds": 12.34420585189946,
+      "cpu_seconds": 12.282577,
+      "peak_rss_kib": 10412,
+      "stdout": "73196\nPfannkuchen(10) = 38\n",
+      "stderr": "",
+      "n": 10,
+      "implementation": "before",
+      "iteration": 0,
+      "warmup": false
+    },
+    {
+      "command": [
+        "/data/codex/yy42/build/interp-storage-20261207/source/build/g0/y1-g0",
+        "/data/codex/yy42/build/interp-storage-20261207/source/examples/benchmarks/fannkuch-redux-optimized.y1",
+        "10"
+      ],
+      "exit": 0,
+      "timeout": false,
+      "wall_seconds": 9.851178004872054,
+      "cpu_seconds": 9.802541,
+      "peak_rss_kib": 10416,
+      "stdout": "73196\nPfannkuchen(10) = 38\n",
+      "stderr": "",
+      "n": 10,
+      "implementation": "after",
+      "iteration": 0,
+      "warmup": false
+    },
+    {
+      "command": [
+        "/data/codex/yy42/build/interp-storage-20261207/source/build/g0/y1-g0",
+        "/data/codex/yy42/build/interp-storage-20261207/source/examples/benchmarks/fannkuch-redux-optimized.y1",
+        "10"
+      ],
+      "exit": 0,
+      "timeout": false,
+      "wall_seconds": 9.8946970209945,
+      "cpu_seconds": 9.831608000000001,
+      "peak_rss_kib": 10416,
+      "stdout": "73196\nPfannkuchen(10) = 38\n",
+      "stderr": "",
+      "n": 10,
+      "implementation": "after",
+      "iteration": 1,
+      "warmup": false
+    },
+    {
+      "command": [
+        "/data/codex/yy42/build/o2-packed-20261207/sdk/y1-g0",
+        "/data/codex/yy42/build/interp-storage-20261207/source/examples/benchmarks/fannkuch-redux-optimized.y1",
+        "10"
+      ],
+      "exit": 0,
+      "timeout": false,
+      "wall_seconds": 12.234554120106623,
+      "cpu_seconds": 12.173365,
+      "peak_rss_kib": 10416,
+      "stdout": "73196\nPfannkuchen(10) = 38\n",
+      "stderr": "",
+      "n": 10,
+      "implementation": "before",
+      "iteration": 1,
+      "warmup": false
+    },
+    {
+      "command": [
+        "/data/codex/yy42/build/o2-packed-20261207/sdk/y1-g0",
+        "/data/codex/yy42/build/interp-storage-20261207/source/examples/benchmarks/fannkuch-redux-optimized.y1",
+        "10"
+      ],
+      "exit": 0,
+      "timeout": false,
+      "wall_seconds": 12.236122055910528,
+      "cpu_seconds": 12.157926999999999,
+      "peak_rss_kib": 10416,
+      "stdout": "73196\nPfannkuchen(10) = 38\n",
+      "stderr": "",
+      "n": 10,
+      "implementation": "before",
+      "iteration": 2,
+      "warmup": false
+    },
+    {
+      "command": [
+        "/data/codex/yy42/build/interp-storage-20261207/source/build/g0/y1-g0",
+        "/data/codex/yy42/build/interp-storage-20261207/source/examples/benchmarks/fannkuch-redux-optimized.y1",
+        "10"
+      ],
+      "exit": 0,
+      "timeout": false,
+      "wall_seconds": 10.004373929928988,
+      "cpu_seconds": 9.934154,
+      "peak_rss_kib": 10544,
+      "stdout": "73196\nPfannkuchen(10) = 38\n",
+      "stderr": "",
+      "n": 10,
+      "implementation": "after",
+      "iteration": 2,
+      "warmup": false
+    },
+    {
+      "command": [
+        "/data/codex/yy42/build/interp-storage-20261207/source/build/g0/y1-g0",
+        "/data/codex/yy42/build/interp-storage-20261207/source/examples/benchmarks/fannkuch-redux-optimized.y1",
+        "10"
+      ],
+      "exit": 0,
+      "timeout": false,
+      "wall_seconds": 9.870677594095469,
+      "cpu_seconds": 9.804882,
+      "peak_rss_kib": 10416,
+      "stdout": "73196\nPfannkuchen(10) = 38\n",
+      "stderr": "",
+      "n": 10,
+      "implementation": "after",
+      "iteration": 3,
+      "warmup": false
+    },
+    {
+      "command": [
+        "/data/codex/yy42/build/o2-packed-20261207/sdk/y1-g0",
+        "/data/codex/yy42/build/interp-storage-20261207/source/examples/benchmarks/fannkuch-redux-optimized.y1",
+        "10"
+      ],
+      "exit": 0,
+      "timeout": false,
+      "wall_seconds": 12.348604370839894,
+      "cpu_seconds": 12.274353,
+      "peak_rss_kib": 10416,
+      "stdout": "73196\nPfannkuchen(10) = 38\n",
+      "stderr": "",
+      "n": 10,
+      "implementation": "before",
+      "iteration": 3,
+      "warmup": false
+    },
+    {
+      "command": [
+        "/data/codex/yy42/build/o2-packed-20261207/sdk/y1-g0",
+        "/data/codex/yy42/build/interp-storage-20261207/source/examples/benchmarks/fannkuch-redux-optimized.y1",
+        "10"
+      ],
+      "exit": 0,
+      "timeout": false,
+      "wall_seconds": 12.319230028195307,
+      "cpu_seconds": 12.216895,
+      "peak_rss_kib": 10416,
+      "stdout": "73196\nPfannkuchen(10) = 38\n",
+      "stderr": "",
+      "n": 10,
+      "implementation": "before",
+      "iteration": 4,
+      "warmup": false
+    },
+    {
+      "command": [
+        "/data/codex/yy42/build/interp-storage-20261207/source/build/g0/y1-g0",
+        "/data/codex/yy42/build/interp-storage-20261207/source/examples/benchmarks/fannkuch-redux-optimized.y1",
+        "10"
+      ],
+      "exit": 0,
+      "timeout": false,
+      "wall_seconds": 9.874067650176585,
+      "cpu_seconds": 9.819222,
+      "peak_rss_kib": 10416,
+      "stdout": "73196\nPfannkuchen(10) = 38\n",
+      "stderr": "",
+      "n": 10,
+      "implementation": "after",
+      "iteration": 4,
+      "warmup": false
+    }
+  ],
+  "summary": [
+    {
+      "n": 9,
+      "before": {
+        "wall_seconds": 1.0239483669865876,
+        "cpu_seconds": 1.0162849999999999,
+        "peak_rss_kib": 10412
+      },
+      "after": {
+        "wall_seconds": 0.8121838129591197,
+        "cpu_seconds": 0.8038609999999999,
+        "peak_rss_kib": 10412
+      },
+      "speedup": 1.2607347630531105
+    },
+    {
+      "n": 10,
+      "before": {
+        "wall_seconds": 12.319230028195307,
+        "cpu_seconds": 12.216895,
+        "peak_rss_kib": 10416
+      },
+      "after": {
+        "wall_seconds": 9.874067650176585,
+        "cpu_seconds": 9.819222,
+        "peak_rss_kib": 10416
+      },
+      "speedup": 1.2476347605310354
+    }
+  ]
+}

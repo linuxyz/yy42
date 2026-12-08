@@ -1,0 +1,51 @@
+# To display the perf.data header info, please use --header/--header-only options.
+#
+#
+# Total Lost Samples: 0
+#
+# Samples: 20K of event 'task-clock:u'
+# Event count (approx.): 40206412504
+#
+# Overhead  Symbol                         IPC   [IPC Coverage]
+# ........  .............................  ....................
+#
+    17.48%  [.] y_eval                     -      -            
+     8.43%  [.] execute.constprop.0        -      -            
+     8.26%  [.] number_eval                -      -            
+     7.74%  [.] scalar_eval                -      -            
+     7.18%  [.] y_locate.part.0            -      -            
+     5.75%  [.] eval                       -      -            
+     4.75%  [.] scalar_element             -      -            
+     4.49%  [.] number_value               -      -            
+     3.86%  [.] __strcmp_evex              -      -            
+     3.66%  [.] y_exec                     -      -            
+     3.64%  [.] y1_int_fits                -      -            
+     3.36%  [.] number_get                 -      -            
+     2.75%  [.] scalar_array.isra.0        -      -            
+     2.45%  [.] binding                    -      -            
+     2.41%  [.] scalar_execute             -      -            
+     2.29%  [.] number_op                  -      -            
+     1.85%  [.] y_convert                  -      -            
+     1.57%  [.] read_cell                  -      -            
+     1.29%  [.] y_builtin_call             -      -            
+     0.79%  [.] y_int_fits                 -      -            
+     0.72%  [.] y_locate                   -      -            
+     0.70%  [.] y_type                     -      -            
+     0.69%  [.] y_call                     -      -            
+     0.57%  [.] number_store               -      -            
+     0.47%  [.] y_result_f64               -      -            
+     0.46%  [.] y_push                     -      -            
+     0.44%  [.] number_element             -      -            
+     0.41%  [.] number_convert             -      -            
+     0.40%  [.] scalar_tree                -      -            
+     0.23%  [.] scalar_operation           -      -            
+     0.22%  [.] y_result                   -      -            
+     0.14%  [.] y1_math_sqrt               -      -            
+     0.13%  [.] y_adapter_global_sqrt_f64  -      -            
+     0.12%  [.] y_arguments_begin          -      -            
+     0.11%  [.] scalar_checked             -      -            
+
+
+#
+# (Tip: To trace only single function with Processor Trace use perf record --filter 'filter func @ program' -e intel_pt//u ./program ; perf script --insn-trace)
+#

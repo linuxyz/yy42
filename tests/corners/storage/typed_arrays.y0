@@ -1,0 +1,19 @@
+// coding: utf-8
+// test: {"phase":"run"}
+i256 low=i256(-1);u256 high=u256(1);
+for(i32 bit=0;bit<255;bit+=1){low*=i256(2);high*=u256(2);}
+high+=high-u256(1);
+i256[2] signed_values=[low,i256(-7)];
+u256[2] unsigned_values=[high,u256(7)];
+i256[2] signed_copy=signed_values;u256[2] unsigned_copy=unsigned_values;
+assert(signed_copy==signed_values&&unsigned_copy==unsigned_values);
+signed_copy[0]=i256(1);unsigned_copy[0]=u256(1);
+assert(signed_values[0]==low&&unsigned_values[0]==high);
+f32[2,2] small=[[f32(1.25),f32(-2.5)],[f32(3.75),f32(4.0)]];
+fn update(f32[,] input){input[1,0]+=f32(0.25);}
+update(small);assert(small[1,0]==f32(4.0));
+char[2] chars;assert(chars[0]=='');chars[1]='中';assert(chars[1]=='中');
+str[*] strings=["甲","乙"];strings.append("丙");assert(strings.pop()=="丙");
+class Node{i32 value;};Node first=new Node();Node[2] handles=[first,first];
+handles[0].value=9;assert(handles[1].value==9);
+out("ok\n");

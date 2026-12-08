@@ -30,3 +30,14 @@ and Isaac Gouy. Node.js #8 contributed by Isaac Gouy from Rex Kerr's Scala progr
 Source: https://benchmarksgame-team.pages.debian.net/benchmarksgame/license.html
 
 Node.js #5 contributed by Andrey Filatkin, based on Oleg Mazurov's Go source.
+
+Spectral-norm Python3 #6 contributed by Sebastien Loisel; fixed by Isaac Gouy;
+sped up by Josh Goldfoot and Simon Descarpentries; list comprehension by
+Vadim Zelenin; 2to3. spectral-norm.y1 and spectral-norm.js are ports of this
+single-process Python kernel.
+Source: https://benchmarksgame-team.pages.debian.net/benchmarksgame/program/spectralnorm-python3-6.html
+
+N-body Python3 #2 originally by Kevin Carson; modified by Tupteq, Fredrik
+Johansson, Daniel Nanz, Maciej Fijalkowski; 2to3; modified by Andriy Misyura.
+n-body.y1 and n-body.js are ports of this serial Python kernel.
+Source: https://benchmarksgame-team.pages.debian.net/benchmarksgame/program/nbody-python3-2.html

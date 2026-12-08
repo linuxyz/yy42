@@ -1,0 +1,5 @@
+// test: {"phase":"compile"}
+fn append(i32[*] values) { values.append(1); }
+
+out("must not execute\n");
+fn(const i32[*]) invalid = append;

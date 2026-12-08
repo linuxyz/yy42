@@ -1,0 +1,57 @@
+{
+  "windows_interpreter_sha256": "104747adbd975b2595dfd605a091628bce0a0ea387bc0f7f1aed58fc3836c0f8",
+  "windows_compiler_sha256": "7c80865ed8e27cddd388e63e3b9f9ef93badc83a57cd3d14f9ad377b02a0aa0a",
+  "linux_interpreter_sha256": "215dfcc818d499c4ec8d039f64ce5b5ddfc46513f5c1739cd3c10b31667aeb1f",
+  "source_archive_sha256": "a89f75be3f3f010e204ccb8ed000759534024f0a54fe570904ae92c0239c5039",
+  "verified_source_matches_archive": true,
+  "verified_benchmark_sources": true,
+  "linux_nbody_correctness_checks": 22,
+  "linux_nbody_measurements": 48,
+  "linux_fannkuch_measurements": 24,
+  "linux_native_checks": 6,
+  "private_aot_abi": 8,
+  "reports": [
+    {
+      "file": "build/reports/numeric-ir-final-tests.json",
+      "sha256": "8b42de4f2b43b4c066d1f04164c7736515b9229c43531bfe9542b5a7a09e862a",
+      "total": 269,
+      "passed": 269
+    },
+    {
+      "file": "build/reports/numeric-ir-final-corners.json",
+      "sha256": "bd7273a84158afade333293435d60712c29ea95338eb7f1252a4419654d6e138",
+      "total": 595,
+      "passed": 595
+    },
+    {
+      "file": "build/reports/numeric-ir-final-native.json",
+      "sha256": "eadfb9402875e9f426a84652ae23b9a3231975cb6efd07ebcc62b67e65c19f86",
+      "total": 33,
+      "passed": 33,
+      "skipped": 5
+    },
+    {
+      "file": "build/reports/numeric-ir-final-modules.json",
+      "sha256": "01cb82b82f01a6af6a11a90988147e8fbc6a7223ff0690d91e0f169980ced546",
+      "passed": 47
+    },
+    {
+      "file": "build/reports/numeric-ir-scalar.json",
+      "sha256": "70e69ff45fbfcad03f8e847cf65573f2816f14b8f113fc02b455927fb5954819",
+      "total": 28,
+      "passed": 28
+    },
+    {
+      "file": "build/reports/y1-g0-repl.json",
+      "sha256": "11430345abf51532281f78caea6fc7232b6a255acacf19d3f00f68b177a5975c",
+      "total": 66,
+      "passed": 66
+    },
+    {
+      "file": "build/reports/vm-integers.json",
+      "sha256": "51d70102524dcd6a7292e571435d306cb2656aeb64ac65783ab7d1733c00aa44",
+      "valid_checks": 9969,
+      "rejection_cases": 17
+    }
+  ]
+}

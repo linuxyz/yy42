@@ -1,0 +1,16 @@
+// coding: utf-8
+// test: {"phase":"run"}
+f64[*] values=[1.0];
+fn replace(){values=[10.0,20.0];}
+fn work(f64[] x) {
+    for(i32 i=0;i<3;i+=1){x[0]+=sqrt(4.0);}
+    replace();
+    for(i32 j=0;j<3;j+=1){values[-1]+=sqrt(9.0);}
+}
+work(values);assert(values==[10.0,29.0]);
+f64[2,2] matrix;
+fn touch(f64[,] first,f64[,] second) {
+    for(i32 i=0;i<10;i+=1){first[1,0]+=1.0;second[1,1]=first[1,0]*2.0;}
+}
+touch(matrix,matrix);assert(matrix[1,0]==10.0 && matrix[1,1]==20.0);
+out("ok\n");

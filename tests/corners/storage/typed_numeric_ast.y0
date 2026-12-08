@@ -1,0 +1,15 @@
+// coding: utf-8
+// test: {"phase":"run"}
+f64 root=sqrt(9.0)+sqrt(16.0);assert(root==7.0);
+assert(!(false && sqrt(-1.0)==0.0));
+assert(true || sqrt(-1.0)==0.0);
+i32 count;while(sqrt(4.0)>1.0 && count<3){count+=1;}assert(count==3);
+i32 order;
+fn mark(i32 value)f64{order=order*10+value;return f64(value);}
+f64 angle=atan2(mark(1),mark(2));assert(order==12&&angle>0.0);
+using Op=fn(f64)f64;Op operation=sin;operation=cos;assert(operation(0.0)==1.0);
+f32 narrow=f32(0.25);assert(sqrt(f64(narrow))==0.5);
+i32[1] shared=[1];
+fn change_shared()i32{shared[0]=20;return 2;}
+shared[0]+=change_shared();assert(shared[0]==3);
+out("ok\n");

@@ -1,0 +1,4 @@
+// coding: utf-8
+// test: {"phase":"runtime","stdout":"","error":"division by zero"}
+f64[2] a;f64 total;
+for(i32 i=0;i<2;i+=1){a[i]=sqrt(4.0);total+=a[i];a[i]=total/(1.0-f64(i));}

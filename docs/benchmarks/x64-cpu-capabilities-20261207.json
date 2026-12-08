@@ -1,0 +1,59 @@
+{
+  "date": "2026-12-07",
+  "method": "CPUID leaves 1 and 7 plus XGETBV(XCR0); local C probe compiled by LLVM-MinGW; remote by GCC. CPUID brand strings describe exposed CPUs, not assigned physical core counts.",
+  "local": {
+    "brand": "AMD EPYC 7763 64-Core Processor",
+    "visible_logical_processors": 4,
+    "xcr0": "0x7",
+    "sse2": true,
+    "sse4_2": true,
+    "avx": true,
+    "avx2": true,
+    "fma": true,
+    "f16c": true,
+    "bmi2": true,
+    "adx": true,
+    "avx512f": false,
+    "avx512dq": false,
+    "avx512bw": false,
+    "avx512vl": false,
+    "avx512_fp16": false
+  },
+  "RTASCOS1B148": {
+    "hostname": "c48vkwuuasc1b",
+    "brand": "Intel(R) Xeon(R) Gold 6148 CPU @ 2.40GHz",
+    "visible_logical_processors": 4,
+    "hypervisor": "VMware",
+    "xcr0": "0x2e7",
+    "sse2": true,
+    "sse4_2": true,
+    "avx": true,
+    "avx2": true,
+    "fma": true,
+    "f16c": true,
+    "bmi2": true,
+    "adx": true,
+    "avx512f": true,
+    "avx512dq": true,
+    "avx512bw": true,
+    "avx512vl": true,
+    "avx512cd": true,
+    "avx512_fp16": false
+  },
+  "scope": {
+    "common_simd": "AVX2",
+    "native_scalar_integer_bits": [
+      8,
+      16,
+      32,
+      64
+    ],
+    "native_scalar_float_bits": [
+      32,
+      64
+    ],
+    "fp16_arithmetic": "deferred: F16C conversion only; neither CPU exposes AVX512-FP16",
+    "wide_integer_arithmetic": "retain existing multiword implementation; no native scalar i128/i256 arithmetic",
+    "call_storage": "reuse fixed-size slots for all existing builtin scalar value types regardless of native arithmetic width"
+  }
+}

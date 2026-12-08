@@ -1,6 +1,6 @@
 # Y1 公共运行库
 
-`y1_core` 包含前端、VM、值与绑定、内建适配器及 C ABI 调用。`y1_runtime` 提供解释器和 C11 程序共用的运行服务。公共头文件为 `g0/include/y1_runtime.h`；实现位于 `g0/runtime/shared/`，不依赖 AST、VM、`YValue` 或解释器的错误跳转。基础服务声明在 `y1_runtime.h`，标准服务声明在 `y1_std.h`，目前共同构建为一个运行库。
+`y1_core` 包含前端、VM、值与绑定、内建适配器及 C ABI 调用。`y1_runtime` 提供解释器、C11 程序和 g1 QBE 程序共用的运行服务。公共头文件为 `g0/include/y1_runtime.h`；实现位于 `g0/runtime/shared/`，不依赖 AST、VM、`YValue` 或解释器的错误跳转。基础服务声明在 `y1_runtime.h`，标准服务声明在 `y1_std.h`，目前共同构建为一个运行库。
 
 默认构建同时生成静态库和动态库，`y1-g0` 默认静态链接。Windows 动态库为 `y1_runtime.dll`，导入库为 `liby1_runtime.dll.a`；Linux 为 `liby1_runtime.so`。两种平台的静态库为 `liby1_runtime.a`。解释器库为 `liby1_core.a`。编译程序应按需链接公共运行库。
 
@@ -29,7 +29,7 @@ Y_RUNTIME(global_length_str, "", "fn length(const str text) i32;",
 
 字段依次为显式重载 ID、模块、Y1 声明、适配方式、类型化运行符号及副作用。ID 与表中顺序无关；注册后修改参数名无需改变 ID。每个重载须有唯一 ID。
 
-`Y_RUNTIME` 经 C 宏生成解释器适配器及描述信息；适配器负责值转换、补齐缺省参数、结果封装和可写参数更新。实际语义在类型化函数中实现。可写形参继续通过 `y_assign` 写入原绑定，数组视图保持原有别名和形状规则。
+`Y_RUNTIME` 经 C 宏生成解释器适配器及描述信息；适配器负责值转换、补齐缺省参数、结果封装和可写参数更新。实际语义在类型化函数中实现。可写形参通过 `y_assign` 写入原绑定，数组视图保持别名和形状规则。
 
 当前注册的全部 144 个重载均使用 `Y_RUNTIME`。解释器与 C11 后端共用内建适配器。`Y_BUILTIN` 扩展点可供专用 C 处理函数使用；处理函数应只依赖运行服务，避免依赖前端。对象、数组位置、用户函数调用、析构及循环回收在 `liby1_native.a` 中复用，原生构建排除解析器、检查器及 AST 解释执行路径。
 
@@ -59,13 +59,13 @@ python tools/test_runtime.py build/g0
 
 CMake 使用 `-DY1_RUNTIME_LINKAGE=static` 或 `shared` 选择解释器的链接方式；两种运行库均构建。`runtime_static`、`runtime_shared`、`runtime_std_static`、`runtime_std_shared` 四项 CTest 分别运行独立客户端。客户端仅包含公共头文件、链接公共运行库，并加载不链接 runtime 的测试扩展；不链接 `y1_core`。
 
-`y1-g0c` 已接入 C11 代码生成。编译程序链接 `liby1_native.a` 及静态或动态公共运行库；前者使用随 SDK 发布的私有语言对象接口，后者继续使用本文的公共服务接口。语言对象接口尚未作为稳定扩展 ABI 发布。`tools/test_compiler.py` 比较编译执行的语言结果与错误，`tools/test_compiler_modes.py` 验证静态／动态链接及检查配置。
+`y1-g0c` 接入 C11 代码生成。编译程序链接 `liby1_native.a` 及静态或动态公共运行库；前者使用随 SDK 发布的私有语言对象接口，后者继续使用本文的公共服务接口。语言对象接口尚未作为稳定扩展 ABI 发布。`tools/test_compiler.py` 比较编译执行的语言结果与错误，`tools/test_compiler_modes.py` 验证静态／动态链接及检查配置。
 
 ## 标准服务上下文
 
 `y1_context_set_args` 复制 Y1 程序参数；解释器排除自身选项后设置它，native 启动代码执行同样的初始化。`y1_process_args` 返回借用视图，保持有效直到下一次设置参数或销毁上下文。解释器将其内容复制为独立的 Y1 返回值。
 
-`y1_context_set_streams` 设置输入、输出、错误输出回调；传空指针恢复控制台服务。读回调的结果须由传入上下文分配，写回调借用输入文本。宿主用 `y1_error_set` 报告回调失败；标准库保留原状态。Windows native 启动程序应按语言的字节流规则初始化 CRT 标准流，解释器已完成该初始化。
+`y1_context_set_streams` 设置输入、输出、错误输出回调；传空指针恢复控制台服务。读回调的结果须由传入上下文分配，写回调借用输入文本。宿主用 `y1_error_set` 报告回调失败；标准库保留原状态。Windows native 启动程序应按语言的字节流规则初始化 CRT 标准流，解释器启动时完成该初始化。
 
 文件、目录、socket 具有共同资源头，`y1_resource_close` 关闭具体资源，重复关闭返回 false。句柄存储保留到上下文销毁，禁止将句柄交给 `y1_free`。目录使用排序后的名称快照，关闭时释放快照；读出的字符串是独立分配。socket 包装 OS 句柄及地址族，Windows 的 Winsock 初始化按上下文配对清理。
 

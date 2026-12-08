@@ -1,0 +1,40 @@
+ Percent |	Source code & Disassembly of y1-g0 for task-clock:u (410 samples, percent: local period)
+--------------------------------------------------------------------------------------------------------
+         :
+         :
+         :
+         : 3      Disassembly of section .text:
+         :
+         : 5      000000000041ceb0 <binding>:
+   18.29 :   41ceb0: cmpl   $0x8,0x18(%rsi)
+    2.68 :   41ceb4: mov    0x178(%rsi),%rax
+    8.29 :   41cebb: je     41ced8 <binding+0x28>
+    0.49 :   41cebd: test   %rax,%rax
+   11.46 :   41cec0: je     41cef8 <binding+0x48>
+    3.90 :   41cec2: mov    0x128(%rdi),%rdx
+    0.00 :   41cec9: test   %rdx,%rdx
+    0.00 :   41cecc: je     41ced8 <binding+0x28>
+    0.73 :   41cece: mov    0x50(%rdx),%rcx
+   10.98 :   41ced2: cmp    %rcx,0x48(%rax)
+    0.00 :   41ced6: je     41cee0 <binding+0x30>
+    0.00 :   41ced8: retq
+    0.00 :   41ced9: nopl   0x0(%rax)
+   18.54 :   41cee0: mov    0x118(%rdi),%rcx
+    0.00 :   41cee7: mov    0x50(%rax),%rdx
+    1.46 :   41ceeb: mov    0x8(%rcx),%rax
+    8.29 :   41ceef: mov    (%rax,%rdx,8),%rax
+   14.88 :   41cef3: retq
+    0.00 :   41cef4: nopl   0x0(%rax)
+    0.00 :   41cef8: push   %rbx
+    0.00 :   41cef9: mov    %rsi,%rbx
+    0.00 :   41cefc: mov    0x118(%rdi),%rdi
+    0.00 :   41cf03: mov    0x48(%rsi),%rsi
+    0.00 :   41cf07: callq  4185b0 <y_find>
+    0.00 :   41cf0c: test   %rax,%rax
+    0.00 :   41cf0f: je     41cf18 <binding+0x68>
+    0.00 :   41cf11: pop    %rbx
+    0.00 :   41cf12: retq
+    0.00 :   41cf13: nopl   0x0(%rax,%rax,1)
+    0.00 :   41cf18: mov    0x178(%rbx),%rax
+    0.00 :   41cf1f: pop    %rbx
+    0.00 :   41cf20: retq

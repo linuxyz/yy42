@@ -1,0 +1,56 @@
+{
+  "sdk": "/data/codex/yy42/build/prepared-ast-20261207/sdk",
+  "checks": [
+    {
+      "mode": "0",
+      "n": 0,
+      "exit": 0,
+      "stdout": "-0.169075164\n-0.169075164\n",
+      "stderr": "",
+      "correct": true
+    },
+    {
+      "mode": "0",
+      "n": 1000,
+      "exit": 0,
+      "stdout": "-0.169075164\n-0.169087605\n",
+      "stderr": "",
+      "correct": true
+    },
+    {
+      "mode": "2",
+      "n": 0,
+      "exit": 0,
+      "stdout": "-0.169075164\n-0.169075164\n",
+      "stderr": "",
+      "correct": true
+    },
+    {
+      "mode": "2",
+      "n": 1000,
+      "exit": 0,
+      "stdout": "-0.169075164\n-0.169087605\n",
+      "stderr": "",
+      "correct": true
+    },
+    {
+      "mode": "x",
+      "n": 0,
+      "exit": 0,
+      "stdout": "-0.169075164\n-0.169075164\n",
+      "stderr": "",
+      "correct": true
+    },
+    {
+      "mode": "x",
+      "n": 1000,
+      "exit": 0,
+      "stdout": "-0.169075164\n-0.169087605\n",
+      "stderr": "",
+      "correct": true
+    }
+  ],
+  "0_sha256": "71387661d61bce720f8c8a216536d9fb485b3a928c6e46c380f25baf76ae02c5",
+  "2_sha256": "1605716ddad527e82a8e6f66984c63685b8b8f5e6c2a42be6200625febbc46a7",
+  "x_sha256": "0f14df178404a56504fc9188b3f1a5c2c36504aff18e7db400b2bfb1c3706e57"
+}

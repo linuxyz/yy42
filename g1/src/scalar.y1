@@ -25,7 +25,7 @@ class Scope {
 // MOVE=1, BINARY=2, UNARY=3, LOAD=4, CHECK=5, STORE=6,
 // GET=7, LOCATE=8, PUT=9, LENGTH=10, JUMP=11, ZERO=12,
 // INIT=13, READ=14, RESET=15, RETURN=16, BASE=17, OLD=18.
-class Instruction {i32 code; i32 op; i32 out; i32 a; i32 b; i32 target; Scope scope;};
+class Instruction {i32 code; i32 op; i32 out; i32 a; i32 b; i32 target; Scope scope;ast.Node declaration;};
 class Loop {Loop parent;i32[*] breaks;i32[*] continues;};
 class Plan {
     Instruction[*] code;
@@ -36,6 +36,7 @@ class Plan {
     i32[*] external_registers;
     i32[*] returned;
     bool failed;
+    i32 local_count;
 };
 class Builder {
     Plan plan;Types types;Loop loop;v.Value[*] literals;
@@ -136,7 +137,8 @@ fn statement(Builder b,Scope scope,ast.Node node){
         else {initial=b.expression(b,scope,node.right);}
         if(b.plan.types[initial]!=node.type){b.plan.failed=true;}
         i32 declared_register=reg(b,node.type);scope.names.append(node.text);scope.registers.append(declared_register);
-        emit(b,13,declared_register,initial,0,node.constant?1:0);return;
+        i32 init=emit(b,13,declared_register,initial,0,node.constant?1:0);
+        b.plan.code[init].declaration=node;b.plan.local_count+=1;return;
     }
     if(node.kind=="assignment"){
         if(node.args.len!=1||node.nodes.len!=1){b.plan.failed=true;return;}
@@ -189,64 +191,89 @@ fn compile(ast.Node node,Types types,const v.Value[] literals)Plan {
 
 class Result {bool used;bool returned;i32 offset;i32 count;v.Value[*] values;};
 class Machine {
+    v.Environment scope;
     Plan plan;i32[*] values;bool[*] valid;bool[*] readonly;
-    bool[*] checked;v.Cell[*] cells;v.Value[*] arrays;i32 epoch;
+    bool[*] checked;v.Cell[*] cells;v.Value[*] arrays;
+    v.Numbers numbers;v.Cell[*] cached;
+    i32[*] slots;i32[*] starts;i32[*] lengths;i32[*] elements;bool[*] element_constants;
+    i32 cached_count;i32 element_count;
 };
-i32 _epoch;
-fn calculate(i32 op,i32 a,i32 b)i32 {
-    if(op==1){return a+b;}if(op==2){return a-b;}if(op==3){return a*b;}
-    if(op==4){return a/b;}if(op==5){return a%b;}if(op==6){return a<<b;}if(op==7){return a>>b;}
-    if(op==8){return a&b;}if(op==9){return a|b;}if(op==10){return a^b;}
-    if(op==11){return a==b?1:0;}if(op==12){return a!=b?1:0;}if(op==13){return a<b?1:0;}
-    if(op==14){return a<=b?1:0;}if(op==15){return a>b?1:0;}assert(op==16,"invalid scalar opcode");return a>=b?1:0;
-}
 fn number(v.Value value)i32{return value.type=="bool"?(value.flag?1:0):value.small_integer;}
-fn store(Machine m,v.Cell cell,i32 value){
-    assert(cell!=nil&&cell.alive,"invalidated binding");assert(!cell.constant,"write through const binding");
-    if(cell.scalar_epoch!=m.epoch){
-        cell.value=cell.value.type=="bool"?v.boolean(value!=0):v.small_number(value);cell.scalar_epoch=m.epoch;return;
-    }
-    if(cell.value.type=="bool"){cell.value.flag=value!=0;}
-    else {cell.value.small_integer=value;cell.value.integer=i256(value);}
+fn cache(Machine m,v.Cell cell)i32{
+    if(cell.numbers==m.numbers){return cell.number_index;}
+    i32 current=v.scalar_value(cell);i32 slot=m.cached_count;m.cached_count+=1;m.numbers.values[slot]=current;
+    cell.numbers=m.numbers;cell.number_index=slot;m.cached[slot]=cell;return slot;
 }
-fn execute_code(Machine m,i32[] values,bool[] valid,bool[] readonly,bool[] checked,v.Cell[] cells,const v.Value[] arrays,const Instruction[] instructions)Result {
+fn prepare_array(Machine m,i32 slot){
+    if(m.checked[slot]){return;}
+    v.Value array=m.arrays[slot];v.check_value(array);
+    m.starts[slot]=m.element_count;m.lengths[slot]=array.items.len;
+    for(v.Cell cell:array.items){
+        assert(cell.alive,"invalidated binding");i32 element=m.element_count;m.element_count+=1;
+        m.elements[element]=cache(m,cell);m.element_constants[element]=cell.constant;
+    }
+    m.checked[slot]=true;
+}
+fn execute_code(Machine m,i32[] values,bool[] valid,bool[] readonly,bool[] checked,
+                i32[] dense,i32[] slots,i32[] starts,i32[] lengths,const i32[] elements,const bool[] element_constants,
+                const Instruction[] instructions)Result {
     Result result=new(used:true);i32 pc;
     while(pc<instructions.len){
         Instruction instruction=instructions[pc];pc+=1;i32 code=instruction.code;i32 out=instruction.out;i32 a=instruction.a;i32 b=instruction.b;
         if(code==1){values[out]=values[a];}
-        else if(code==2){values[out]=calculate(instruction.op,values[a],values[b]);}
+        else if(code==2){
+            // Keep primitive arithmetic in this loop: a host function frame
+            // per guest arithmetic instruction defeats the register plan.
+            i32 operation=instruction.op;i32 left=values[a];i32 right=values[b];
+            if(operation==1){values[out]=left+right;}else if(operation==2){values[out]=left-right;}
+            else if(operation==3){values[out]=left*right;}else if(operation==4){values[out]=left/right;}
+            else if(operation==5){values[out]=left%right;}else if(operation==6){values[out]=left<<right;}
+            else if(operation==7){values[out]=left>>right;}else if(operation==8){values[out]=left&right;}
+            else if(operation==9){values[out]=left|right;}else if(operation==10){values[out]=left^right;}
+            else if(operation==11){values[out]=left==right?1:0;}else if(operation==12){values[out]=left!=right?1:0;}
+            else if(operation==13){values[out]=left<right?1:0;}else if(operation==14){values[out]=left<=right?1:0;}
+            else if(operation==15){values[out]=left>right?1:0;}else {assert(operation==16,"invalid scalar opcode");values[out]=left>=right?1:0;}
+        }
         else if(code==3){i32 input=values[a];i32 op=instruction.op;values[out]=op==19?(input==0?1:0):op==20?~input:op==2?-input:input;}
         else if(code==4){
             if(instruction.op==1){values[out]=values[a];}
-            else {v.Cell loaded=cells[a];assert(loaded.alive,"invalidated binding");values[out]=loaded.value.type=="bool"?(loaded.value.flag?1:0):loaded.value.small_integer;}
+            else {values[out]=dense[slots[a]];}
         }
         else if(code==5){assert(valid[a],"unknown or uninitialized variable");assert(!readonly[a],"write through const binding");}
-        else if(code==6){if(instruction.op==1){values[out]=values[a];}else {store(m,cells[out],values[a]);}}
+        else if(code==6){if(instruction.op==1){values[out]=values[a];if(m.cells[out]!=nil){dense[slots[out]]=values[a];}}else {dense[slots[out]]=values[a];}}
         else if(code==7||code==8){
-            v.Value array=arrays[a];i32 index=values[b];if(index<0){index+=array.items.len;}
-            assert(index>=0&&index<array.items.len,"array index out of bounds");v.Cell cell=array.items[index];
-            if(code==7){values[out]=cell.value.small_integer;}
-            else {assert(!readonly[a]&&!cell.constant,"write through const binding");cells[out]=cell;}
+            i32 index=values[b];if(index<0){index+=lengths[a];}
+            assert(index>=0&&index<lengths[a],"array index out of bounds");i32 element=starts[a]+index;i32 slot=elements[element];
+            if(code==7){values[out]=dense[slot];}
+            else {assert(!readonly[a]&&!element_constants[element],"write through const binding");slots[out]=slot;}
         }
-        else if(code==9){store(m,cells[out],values[a]);}
-        else if(code==10){if(!checked[a]){v.check_value(arrays[a]);checked[a]=true;}values[out]=arrays[a].items.len;}
+        else if(code==9){dense[slots[out]]=values[a];}
+        else if(code==10){if(!checked[a]){prepare_array(m,a);}values[out]=lengths[a];}
         else if(code==11){pc=instruction.target;}
         else if(code==12){if(values[a]==0){pc=instruction.target;}}
-        else if(code==13){values[out]=values[a];valid[out]=true;readonly[out]=instruction.op!=0;}
+        else if(code==13){
+            ast.Node declaration=instruction.declaration;
+            if(m.cells[out]==nil){
+                v.Value initial=m.plan.types[out]=="bool"?v.boolean(false):v.small_number(0);
+                v.Place binding=v.declare(m.scope,declaration.text,initial,declaration.constant,declaration.declaration_id);
+                m.cells[out]=binding.slot;slots[out]=cache(m,binding.slot);
+            }
+            values[out]=values[a];dense[slots[out]]=values[a];valid[out]=true;readonly[out]=instruction.op!=0;
+        }
         else if(code==14){assert(valid[a],"unknown or uninitialized variable");}
         else if(code==15){for(i32 local:instruction.scope.registers){valid[local]=false;readonly[local]=false;}}
         else if(code==16){
             result.returned=true;result.offset=a;result.count=b;return result;
         }
-        else if(code==17){if(!checked[a]){v.check_value(arrays[a]);checked[a]=true;}}
-        else {assert(code==18,"invalid scalar instruction");values[out]=cells[a].value.small_integer;}
+        else if(code==17){if(!checked[a]){prepare_array(m,a);}}
+        else {assert(code==18,"invalid scalar instruction");values[out]=dense[slots[a]];}
     }
     return result;
 }
 
 fn run(Plan plan,v.Environment scope)Result {
-    Result result=new();Machine m=new(plan:plan);
-    for(i32 i=0;i<plan.types.len;i+=1){m.values.append(plan.constants[i]);m.valid.append(plan.constant[i]);m.readonly.append(false);m.checked.append(false);m.cells.append(nil);m.arrays.append(nil);}
+    Result result=new();Machine m=new(plan:plan,numbers:new v.Numbers(),scope:scope);
+    for(i32 i=0;i<plan.types.len;i+=1){m.values.append(plan.constants[i]);m.valid.append(plan.constant[i]);m.readonly.append(false);m.checked.append(false);m.cells.append(nil);m.arrays.append(nil);m.slots.append(-1);m.starts.append(0);m.lengths.append(0);}
     // Guard all assumptions before effects. Unsupported bindings use the AST path.
     for(i32 binding_index=0;binding_index<plan.external_names.len;binding_index+=1){
         v.Place place=scope.find(plan.external_names[binding_index]);if(place==nil||!place.slot.alive){return result;}
@@ -256,8 +283,17 @@ fn run(Plan plan,v.Environment scope)Result {
         m.cells[binding_slot]=place.slot;m.readonly[binding_slot]=place.constant||place.slot.constant;m.valid[binding_slot]=true;
         if(array_type(expected)){m.arrays[binding_slot]=value;}
     }
-    _epoch+=1;m.epoch=_epoch;
-    Result executed=execute_code(m,m.values,m.valid,m.readonly,m.checked,m.cells,m.arrays,plan.code);
+    // Reserve storage without reading or validating array elements. Actual
+    // validation stays at the first executed BASE/LENGTH instruction.
+    i64 capacity=i64(plan.external_registers.len)+i64(plan.local_count);i64 elements;
+    for(i32 array_slot:plan.external_registers){if(array_type(plan.types[array_slot])){elements+=i64(m.arrays[array_slot].items.len);}}
+    capacity+=elements;if(capacity>i64(65536)){return result;}
+    for(i32 reserved=0;reserved<i32(capacity);reserved+=1){m.numbers.values.append(0);m.cached.append(nil);}
+    for(i32 element=0;element<i32(elements);element+=1){m.elements.append(0);m.element_constants.append(false);}
+    for(i32 scalar_slot:plan.external_registers){if(scalar_type(plan.types[scalar_slot])){m.slots[scalar_slot]=cache(m,m.cells[scalar_slot]);}}
+    Result executed=execute_code(m,m.values,m.valid,m.readonly,m.checked,m.numbers.values,m.slots,m.starts,m.lengths,m.elements,m.element_constants,
+                                 plan.code);
+    for(i32 changed=0;changed<m.cached_count;changed+=1){v.Cell cell=m.cached[changed];v.materialize(cell);cell.numbers=nil;}
     if(executed.returned){
         for(i32 result_index=0;result_index<executed.count;result_index+=1){
             i32 slot=plan.returned[executed.offset+result_index];

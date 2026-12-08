@@ -1,0 +1,55 @@
+{
+  "sdk": "/data/codex/yy42/build/final-typed-runtime-20261207/sdk",
+  "checks": [
+    {
+      "mode": "0",
+      "n": 0,
+      "exit": 0,
+      "stdout": "-0.169075164\n-0.169075164\n",
+      "stderr": "",
+      "correct": true
+    },
+    {
+      "mode": "0",
+      "n": 1000,
+      "exit": 0,
+      "stdout": "-0.169075164\n-0.169087605\n",
+      "stderr": "",
+      "correct": true
+    },
+    {
+      "mode": "2",
+      "n": 0,
+      "exit": 0,
+      "stdout": "-0.169075164\n-0.169075164\n",
+      "stderr": "",
+      "correct": true
+    },
+    {
+      "mode": "2",
+      "n": 1000,
+      "exit": 0,
+      "stdout": "-0.169075164\n-0.169087605\n",
+      "stderr": "",
+      "correct": true
+    },
+    {
+      "mode": "x",
+      "n": 0,
+      "exit": 0,
+      "stdout": "-0.169075164\n-0.169075164\n",
+      "stderr": "",
+      "correct": true
+    },
+    {
+      "mode": "x",
+      "n": 1000,
+      "exit": 0,
+      "stdout": "-0.169075164\n-0.169087605\n",
+      "stderr": "",
+      "correct": true
+    }
+  ],
+  "interpreter_sha256": "84b49028a8ad363a4cd89c4249355b6d666f5792ceb02074fbf5fdb9a8237661",
+  "compiler_sha256": "dfcad4342a6b29f75f4a6db952579c1ee1da446abb67d2441d483816d983620d"
+}

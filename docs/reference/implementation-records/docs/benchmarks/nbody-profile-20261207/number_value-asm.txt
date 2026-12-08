@@ -1,0 +1,81 @@
+ Percent |	Source code & Disassembly of y1-g0 for task-clock:u (901 samples, percent: local period)
+--------------------------------------------------------------------------------------------------------
+         :
+         :
+         :
+         : 3      Disassembly of section .text:
+         :
+         : 5      0000000000431200 <number_value>:
+    0.55 :   431200: sub    $0x20,%rsp
+    0.67 :   431204: xor    %eax,%eax
+    0.00 :   431206: mov    %rdi,%r8
+    0.11 :   431209: mov    $0x11,%ecx
+    0.00 :   43120e: lea    -0x70(%rsp),%rdi
+   29.52 :   431213: rep stos %rax,%es:(%rdi)
+   10.10 :   431216: mov    (%rsi),%eax
+    0.33 :   431218: cmp    $0x2,%eax
+    0.00 :   43121b: je     4312f0 <number_value+0xf0>
+    0.00 :   431221: pxor   %xmm1,%xmm1
+    0.00 :   431225: cmp    $0x3,%eax
+    0.00 :   431228: je     4312d0 <number_value+0xd0>
+    0.00 :   43122e: comisd %xmm0,%xmm1
+    0.00 :   431232: ja     431320 <number_value+0x120>
+    0.00 :   431238: cvttsd2si %xmm0,%rcx
+    0.00 :   43123d: xor    %eax,%eax
+    0.00 :   43123f: movapd %xmm1,%xmm0
+    0.00 :   431243: xor    %edx,%edx
+    1.55 :   431245: movdqa -0x68(%rsp),%xmm3
+    0.11 :   43124b: mov    %rsi,-0x78(%rsp)
+    0.11 :   431250: movdqa -0x58(%rsp),%xmm4
+    0.33 :   431256: movdqa -0x48(%rsp),%xmm5
+    1.55 :   43125c: mov    %ecx,-0x70(%rsp)
+    0.11 :   431260: movdqa -0x78(%rsp),%xmm2
+   17.65 :   431266: movdqa -0x18(%rsp),%xmm1
+    0.00 :   43126c: mov    %al,-0x20(%rsp)
+    0.00 :   431270: mov    %r8,%rax
+    0.00 :   431273: mov    %dl,-0x30(%rsp)
+    1.89 :   431277: movdqa -0x38(%rsp),%xmm6
+   15.09 :   43127d: movsd  %xmm0,-0x28(%rsp)
+    0.11 :   431283: movdqa -0x28(%rsp),%xmm7
+   13.76 :   431289: movups %xmm2,(%r8)
+    0.00 :   43128d: movdqa -0x8(%rsp),%xmm2
+    0.00 :   431293: movups %xmm3,0x10(%r8)
+    0.00 :   431298: movdqa 0x8(%rsp),%xmm3
+    1.33 :   43129e: movups %xmm4,0x20(%r8)
+    0.00 :   4312a3: movups %xmm5,0x30(%r8)
+    0.00 :   4312a8: movups %xmm6,0x40(%r8)
+    0.00 :   4312ad: movups %xmm7,0x50(%r8)
+    0.78 :   4312b2: movups %xmm1,0x60(%r8)
+    0.00 :   4312b7: movups %xmm2,0x70(%r8)
+    0.00 :   4312bc: movups %xmm3,0x80(%r8)
+    0.00 :   4312c4: add    $0x20,%rsp
+    1.00 :   4312c8: retq
+    0.00 :   4312c9: nopl   0x0(%rax)
+    0.00 :   4312d0: ucomisd %xmm1,%xmm0
+    0.00 :   4312d4: mov    $0x1,%edx
+    0.00 :   4312d9: movapd %xmm1,%xmm0
+    0.00 :   4312dd: setp   %al
+    0.00 :   4312e0: cmovne %edx,%eax
+    0.00 :   4312e3: xor    %edx,%edx
+    0.00 :   4312e5: xor    %ecx,%ecx
+    0.00 :   4312e7: jmpq   431245 <number_value+0x45>
+    0.00 :   4312ec: nopl   0x0(%rax)
+    0.00 :   4312f0: pxor   %xmm4,%xmm4
+    1.55 :   4312f4: xor    %eax,%eax
+    0.00 :   4312f6: ucomisd %xmm4,%xmm0
+    0.33 :   4312fa: jp     431310 <number_value+0x110>
+    0.00 :   4312fc: jne    431310 <number_value+0x110>
+    0.00 :   4312fe: pxor   %xmm0,%xmm0
+    0.00 :   431302: xor    %edx,%edx
+    0.00 :   431304: jmpq   431245 <number_value+0x45>
+    0.00 :   431309: nopl   0x0(%rax)
+    1.11 :   431310: xor    %edx,%edx
+    0.00 :   431312: xor    %ecx,%ecx
+    0.33 :   431314: jmpq   431245 <number_value+0x45>
+    0.00 :   431319: nopl   0x0(%rax)
+    0.00 :   431320: xorpd  0x20b48(%rip),%xmm0        # 451e70 <levels.0+0x1730>
+    0.00 :   431328: xor    %eax,%eax
+    0.00 :   43132a: mov    $0x1,%edx
+    0.00 :   43132f: cvttsd2si %xmm0,%rcx
+    0.00 :   431334: movapd %xmm1,%xmm0
+    0.00 :   431338: jmpq   431245 <number_value+0x45>

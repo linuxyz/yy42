@@ -1,0 +1,122 @@
+ Percent |	Source code & Disassembly of y1-g0 for task-clock:u (627 samples, percent: local period)
+--------------------------------------------------------------------------------------------------------
+         :
+         :
+         :
+         : 3      Disassembly of section .text:
+         :
+         : 5      0000000000427320 <y_exec>:
+    3.19 :   427320: push   %r14
+    0.64 :   427322: push   %r13
+    0.64 :   427324: mov    %rdi,%r13
+    0.48 :   427327: push   %r12
+    3.03 :   427329: mov    %rdx,%r12
+    0.64 :   42732c: push   %rbp
+    1.59 :   42732d: push   %rbx
+    0.48 :   42732e: mov    %rsi,%rbx
+    3.83 :   427331: sub    $0x60,%rsp
+    1.12 :   427335: cmpb   $0x0,0x662(%rsi)
+    1.12 :   42733c: mov    0xc0(%rsi),%r14
+    3.99 :   427343: jne    427353 <y_exec+0x33>
+    0.64 :   427345: cmpq   $0x0,0x90(%rsi)
+    1.28 :   42734d: jne    427400 <y_exec+0xe0>
+    0.16 :   427353: pxor   %xmm0,%xmm0
+    2.39 :   427357: movzbl 0x663(%rbx),%ebp
+    0.00 :   42735e: movq   $0x0,0x50(%rsp)
+    1.12 :   427367: movaps %xmm0,0x30(%rsp)
+    0.48 :   42736c: movaps %xmm0,0x40(%rsp)
+    3.03 :   427371: test   %r12,%r12
+    0.00 :   427374: je     42744d <y_exec+0x12d>
+    0.64 :   42737a: mov    0x10(%r12),%rax
+   10.69 :   42737f: test   %rax,%rax
+    0.00 :   427382: je     427430 <y_exec+0x110>
+    1.28 :   427388: movb   $0x0,0x663(%rbx)
+    0.80 :   42738f: mov    %rsp,%rdi
+    0.32 :   427392: mov    %r12,%rdx
+    0.64 :   427395: mov    %rbx,%rsi
+    1.44 :   427398: callq  *%rax
+    1.91 :   42739a: mov    0x20(%rsp),%rax
+    0.16 :   42739f: movdqu (%rsp),%xmm3
+    0.96 :   4273a4: movdqu 0x10(%rsp),%xmm4
+    0.48 :   4273aa: mov    %rax,0x50(%rsp)
+    0.16 :   4273af: movaps %xmm3,0x30(%rsp)
+    0.16 :   4273b4: movaps %xmm4,0x40(%rsp)
+    0.80 :   4273b9: mov    0x50(%rsp),%rax
+    1.75 :   4273be: movdqa 0x30(%rsp),%xmm1
+    7.97 :   4273c4: mov    %bpl,0x663(%rbx)
+    2.07 :   4273cb: movdqa 0x40(%rsp),%xmm2
+    2.07 :   4273d1: mov    %r14,0xc0(%rbx)
+    0.96 :   4273d8: mov    %rax,0x20(%r13)
+    1.91 :   4273dc: mov    %r13,%rax
+    1.59 :   4273df: movups %xmm1,0x0(%r13)
+    1.91 :   4273e4: movups %xmm2,0x10(%r13)
+    1.59 :   4273e9: add    $0x60,%rsp
+    0.64 :   4273ed: pop    %rbx
+    0.48 :   4273ee: pop    %rbp
+    0.96 :   4273ef: pop    %r12
+    2.23 :   4273f1: pop    %r13
+    0.48 :   4273f3: pop    %r14
+    1.28 :   4273f5: retq
+    0.00 :   4273f6: nopw   %cs:0x0(%rax,%rax,1)
+    0.00 :   427400: mov    0xb60(%rsi),%rax
+    0.00 :   427407: cmp    0xb70(%rsi),%rax
+    0.00 :   42740e: jb     427353 <y_exec+0x33>
+    0.00 :   427414: sub    $0xffffffffffffff80,%rax
+    0.00 :   427418: mov    %rbx,%rdi
+    0.00 :   42741b: mov    %rax,0xb70(%rsi)
+    0.00 :   427422: xor    %esi,%esi
+    0.00 :   427424: callq  414d40 <y_collect>
+    0.00 :   427429: jmpq   427353 <y_exec+0x33>
+    0.00 :   42742e: xchg   %ax,%ax
+    0.48 :   427430: mov    0x128(%rbx),%rax
+    3.19 :   427437: test   %rax,%rax
+    0.00 :   42743a: je     427442 <y_exec+0x122>
+    0.32 :   42743c: cmpb   $0x0,0x72(%rax)
+    0.48 :   427440: jne    42744d <y_exec+0x12d>
+    0.96 :   427442: cmpb   $0x2,0x122(%r12)
+    2.07 :   42744b: je     427490 <y_exec+0x170>
+    0.48 :   42744d: movb   $0x0,0x663(%rbx)
+    0.48 :   427454: mov    %rsp,%rdi
+    0.48 :   427457: mov    %r12,%rdx
+    1.12 :   42745a: mov    %rbx,%rsi
+    0.16 :   42745d: callq  42cbd0 <execute.constprop.0>
+    0.48 :   427462: movdqu (%rsp),%xmm5
+    0.80 :   427467: movdqu 0x10(%rsp),%xmm6
+    1.75 :   42746d: mov    0x20(%rsp),%rax
+    2.07 :   427472: movaps %xmm5,0x30(%rsp)
+    0.80 :   427477: mov    %rax,0x50(%rsp)
+    0.80 :   42747c: movaps %xmm6,0x40(%rsp)
+    1.59 :   427481: jmpq   4273b9 <y_exec+0x99>
+    0.00 :   427486: nopw   %cs:0x0(%rax,%rax,1)
+    0.48 :   427490: mov    0x148(%r12),%rsi
+    0.00 :   427498: addq   $0x1,0x670(%rbx)
+    0.16 :   4274a0: movb   $0x1,0x663(%rbx)
+    0.16 :   4274a7: mov    0x90(%rbx),%rax
+    0.00 :   4274ae: test   %rsi,%rsi
+    0.00 :   4274b1: je     4274f0 <y_exec+0x1d0>
+    0.00 :   4274b3: test   %rax,%rax
+    0.00 :   4274b6: jne    4274d0 <y_exec+0x1b0>
+    0.00 :   4274b8: mov    0xb68(%rbx),%rax
+    0.00 :   4274bf: cmp    $0xffffffffffffffff,%rax
+    0.00 :   4274c3: je     427503 <y_exec+0x1e3>
+    0.00 :   4274c5: xor    %ecx,%ecx
+    0.16 :   4274c7: cmp    $0xffffffffffffffff,%rax
+    0.16 :   4274cb: setne  %cl
+    0.00 :   4274ce: jmp    4274d5 <y_exec+0x1b5>
+    0.00 :   4274d0: mov    $0x1,%ecx
+    0.00 :   4274d5: lea    0x30(%rsp),%rdx
+    0.00 :   4274da: mov    %r12,%rsi
+    0.32 :   4274dd: mov    %rbx,%rdi
+    0.00 :   4274e0: callq  420790 <scalar_execute>
+    0.00 :   4274e5: mov    %eax,0x30(%rsp)
+    0.96 :   4274e9: jmpq   4273b9 <y_exec+0x99>
+    0.00 :   4274ee: xchg   %ax,%ax
+    0.00 :   4274f0: mov    $0x1,%ecx
+    0.64 :   4274f5: test   %rax,%rax
+    0.00 :   4274f8: jne    4274d5 <y_exec+0x1b5>
+    0.32 :   4274fa: mov    0xb68(%rbx),%rax
+    0.00 :   427501: jmp    4274c5 <y_exec+0x1a5>
+    0.00 :   427503: lea    0x30(%rsp),%rdx
+    0.00 :   427508: mov    %rbx,%rdi
+    0.00 :   42750b: callq  420f80 <scalar_run_plan.constprop.0>
+    0.00 :   427510: jmpq   4273b9 <y_exec+0x99>

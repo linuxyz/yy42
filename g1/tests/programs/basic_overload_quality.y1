@@ -1,0 +1,18 @@
+// test: {"stdout":"ok\n"}
+fn cross(i16 a,i16 b)i32{return 1;}
+fn cross(i8 a,i64 b)i32{return 2;}
+fn defaults(i16 a,i16 b,i32 extra=0)i32{return 3;}
+fn defaults(i8 a,i64 b)i32{return 4;}
+fn equal(i8 a,i32 extra=0)i32{return 5;}
+fn equal(i8 a)i32{return 6;}
+fn dominant(i8 a,i64 b)i32{return 7;}
+fn dominant(i16 a,i8 b)i32{return 8;}
+fn dominant(i8 a,i8 b)i32{return 9;}
+i8 x=i8(1);
+assert(cross(x,x)==1&&defaults(x,x)==3&&equal(x)==6&&dominant(x,x)==9);
+class Receiver {
+    fn pick(i16 a,i16 b)i32{return 10;}
+    fn pick(i8 a,i64 b)i32{return 11;}
+}
+Receiver receiver=new();assert(receiver.pick(x,x)==10);
+out("ok\n");

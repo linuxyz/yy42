@@ -1,0 +1,13 @@
+fn choose(const i32[] items) i32 { return items.len; }
+fn choose(i32[*] items) i32 { return 100; }
+fn answer(i32 value) i32 { return value; }
+fn answer(i32 value) bool { return value == 42; }
+
+i32[*] items = [1, 2];
+const i32[*] readonly_items = [3, 4, 5];
+assert(choose(items) == 100);
+assert(choose(readonly_items) == 3);
+i32 number = answer(42);
+bool flag = answer(6 * 7);
+assert(number == 42 && flag);
+out("ok\n");

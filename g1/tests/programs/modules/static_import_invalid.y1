@@ -1,0 +1,3 @@
+fn append(i32[*] items) { items.append(2); }
+const i32[*] values = [1];
+if (false) { append(values); }

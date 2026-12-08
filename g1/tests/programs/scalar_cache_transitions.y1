@@ -1,0 +1,9 @@
+// test: {}
+i32[3] values=[1,2,3];i32 pass;
+while(pass<3){values[0]+=values[1];pass+=1;}
+i32 snapshot=values[0];values[0]=40;pass=0;
+while(pass<2){values[0]+=1;pass+=1;}
+assert(snapshot==7&&values[0]==42);
+fn overlap(i32[] a,const i32[] b){i32 n;while(n<3){a[n]+=b[2-n];n+=1;}}
+overlap(values,values);assert(values==[45,4,48]);
+out("ok\n");

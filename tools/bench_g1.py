@@ -8,6 +8,8 @@ import platform
 import statistics
 import subprocess
 import time
+import tempfile
+import uuid
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -27,9 +29,14 @@ def main():
     parser.add_argument('--repeats', type=int, default=3)
     parser.add_argument('--warmups', type=int, default=1)
     parser.add_argument('--timeout', type=int, default=120)
+    parser.add_argument('--cpu',type=int,help='Pin runner and child processes to this Linux CPU')
     parser.add_argument('--fannkuch', action='store_true', help='Also compare the Node #5 serial kernel at n=5')
     parser.add_argument('--report', type=Path, default=ROOT/'build/reports/g1-performance.json')
     args = parser.parse_args()
+    if args.cpu is not None:
+        if not hasattr(os,'sched_setaffinity') or args.cpu not in os.sched_getaffinity(0):
+            parser.error('--cpu requires an allowed Linux CPU')
+        os.sched_setaffinity(0,{args.cpu})
     if not 1 <= args.iterations <= 10000 or args.repeats < 1 or args.warmups < 0:
         parser.error('invalid iteration/repeat count')
     host = args.host.resolve(strict=True)
@@ -37,7 +44,7 @@ def main():
                {'before': args.before.resolve(strict=True), 'after': args.after.resolve(strict=True)})
     count = args.iterations
     expected = count*(count-1)//2
-    work = ROOT/'build/bench-g1'
+    work = Path(tempfile.gettempdir())/('yy42-bench-g1-'+uuid.uuid4().hex)
     work.mkdir(parents=True, exist_ok=True)
     programs = {
         'integer_loop': f'i32 total;for(i32 i=0;i<{count};i+=1){{total+=i;}}assert(total=={expected});out("ok\\n");',
@@ -47,7 +54,7 @@ def main():
         programs = {'startup': 'out("ok\\n");', **programs}
     if args.fannkuch:
         programs['fannkuch'] = (ROOT/'examples/benchmarks/fannkuch-redux-optimized.y1').read_text(encoding='utf-8')
-    report = dict(platform=platform.platform(), host=str(host), host_sha256=digest(host),
+    report = dict(platform=platform.platform(), affinity_cpu=args.cpu,host=str(host), host_sha256=digest(host),
                   entries={key: str(value) if value else None for key, value in entries.items()},
                   sources={}, iterations=count, repeats=args.repeats, warmups=args.warmups,
                   methodology='Same g0 executable, fresh processes, alternating order, startup included; median wall time.',

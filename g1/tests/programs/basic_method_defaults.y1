@@ -1,0 +1,14 @@
+// test: {"stdout":"ok\n"}
+i32 base=7;
+class Calculator {
+    fn sum(i32 x=base,i32 y=2)i32{return x+y;}
+    fn pick(i32 n)i32{return n+1;}
+    fn pick(str s)i32{return length(s);}
+}
+Calculator calculator=new();
+assert(calculator.sum()==9&&calculator.sum(3)==5&&calculator.sum(3,4)==7);
+assert(calculator.pick(2)==3&&calculator.pick("hello")==5);
+base=11;assert(calculator.sum()==13);
+struct Counter {i32 value;fn add(i32 n=3)i32{value+=n;return value;}}
+Counter counter=Counter{};assert(counter.add()==3&&counter.add(2)==5);
+out("ok\n");

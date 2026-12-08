@@ -1,0 +1,2 @@
+[ perf record: Woken up 2 times to write data ]
+[ perf record: Captured and wrote 0.394 MB /data/codex/yy42/build/nbody-typed-perf-20261207/g0-repeat.data (10277 samples) ]

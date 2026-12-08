@@ -1,0 +1,6 @@
+// test: {"phase":"runtime","error":"inexact","stdout":"before\n"}
+out("before\n");
+i32 source=16777217;
+f32 value;
+i32 count;
+while(count<1){value=f32(source);count+=1;}

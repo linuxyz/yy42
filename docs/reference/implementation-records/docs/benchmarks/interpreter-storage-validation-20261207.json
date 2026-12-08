@@ -1,0 +1,84 @@
+{
+  "date": "2026-12-07",
+  "aot_abi": 4,
+  "platforms": {
+    "linux": {
+      "g0-corners-final.json": {
+        "total": 555,
+        "passed": 555,
+        "report_sha256": "7e08f72dbb59010fe7e06b6c6ea1312ea99daa4c4f5a2c6a2ffdcfb6a8f4df02"
+      },
+      "g0-conformance-final.json": {
+        "total": 266,
+        "passed": 266,
+        "report_sha256": "cae928a45edb3ba2b7c36d8619faec8cd52ffa01d9e0824920af1010bf4aa71c"
+      },
+      "g1-all-pinned.json": {
+        "total": 240,
+        "passed": 240,
+        "scalar_state": {
+          "passed": true,
+          "stdout": "2/2 g1 scalar error-state checks passed\n",
+          "stderr": ""
+        },
+        "report_sha256": "608a5112185e809446ee6bf44c9a31064abdda7217cc09175da53a3ff84a42e2",
+        "units": {
+          "total": 6,
+          "passed": 6
+        }
+      },
+      "aot-full-final.json": {
+        "total": 563,
+        "passed": 563,
+        "skipped": 0,
+        "report_sha256": "8f1f00f7d55bee248390e1093ab1fdd889aa6c98556ece778c2e62e2b52a4d48"
+      },
+      "aot-writeback-final.json": {
+        "total": 6,
+        "passed": 6,
+        "report_sha256": "b8bcb2b1fdfef3b2168a022376865a5e56643290ee6ce58e2f302b5e172e217e"
+      }
+    },
+    "windows-llvm": {
+      "g0-corners.json": {
+        "total": 555,
+        "passed": 555,
+        "report_sha256": "dbd39423cfb9152a4ece54f14cd6c993c5d4740fc15ce23df77e5869f7565ef8"
+      },
+      "g0-conformance.json": {
+        "total": 267,
+        "passed": 267,
+        "report_sha256": "6ff87982328d54d9bd59c3339313cb4511bc792e563548438763d9aad3fd84fe"
+      },
+      "g1-windows.json": {
+        "total": 7,
+        "passed": 7,
+        "scalar_state": {
+          "passed": true,
+          "stdout": "2/2 g1 scalar error-state checks passed\n",
+          "stderr": ""
+        },
+        "report_sha256": "90060aefb1b0240429370179e4ff4874c66c83cd82381c4bcce6810e9189dd5a",
+        "units": {
+          "total": 6,
+          "passed": 6
+        }
+      },
+      "g1-error-state.json": {
+        "total": 2,
+        "passed": 2,
+        "report_sha256": "36d1d255d06cd4b0b52f390033aded2033b3cb2fba403cef25c641712facdf79"
+      },
+      "aot-writeback.json": {
+        "total": 6,
+        "passed": 6,
+        "report_sha256": "496f320b7c18e7f50bd3d61d2a197d1e5f3aacae9c5314776c94eb7a024cf404"
+      },
+      "y1-g0-repl.json": {
+        "total": 64,
+        "passed": 64,
+        "report_sha256": "50ef594ba0c1bb01121b59424d2fb285f27db59711ce1758ed980892bc7fe7e2"
+      }
+    }
+  }
+}

@@ -1,0 +1,8 @@
+struct Number { const i32[1] first = [9]; i32[1] second = [2]; i32 value = 3; }
+fn update(i32[] items) { items[0] = 7; }
+
+Number number;
+update(number);
+assert(number.first[0] == 9 && number.second[0] == 7);
+assert(1 + number == 4);
+out("ok\n");

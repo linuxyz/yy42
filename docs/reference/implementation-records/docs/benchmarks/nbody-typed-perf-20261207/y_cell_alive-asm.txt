@@ -1,0 +1,51 @@
+ Percent |	Source code & Disassembly of y1-g0 for task-clock:u (576 samples, percent: local period)
+--------------------------------------------------------------------------------------------------------
+         :
+         :
+         :
+         : 3      Disassembly of section .text:
+         :
+         : 5      00000000004178b0 <y_cell_alive>:
+   19.44 :   4178b0: test   %rdi,%rdi
+    0.00 :   4178b3: je     4178e8 <y_cell_alive+0x38>
+    0.00 :   4178b5: push   %rbx
+    8.51 :   4178b6: movzbl (%rdi),%eax
+   39.93 :   4178b9: mov    %rdi,%rbx
+    4.34 :   4178bc: test   %al,%al
+    0.00 :   4178be: je     4178e0 <y_cell_alive+0x30>
+   11.28 :   4178c0: mov    0x48(%rdi),%rdi
+    1.74 :   4178c4: test   %rdi,%rdi
+    0.00 :   4178c7: je     4178e2 <y_cell_alive+0x32>
+    0.00 :   4178c9: callq  417860 <y_storage_alive>
+    0.00 :   4178ce: test   %al,%al
+    0.00 :   4178d0: je     4178e0 <y_cell_alive+0x30>
+    0.00 :   4178d2: mov    0x48(%rbx),%rdx
+    0.00 :   4178d6: mov    0x50(%rbx),%rcx
+    0.00 :   4178da: cmp    0x8(%rdx),%rcx
+    0.00 :   4178de: jb     4178f0 <y_cell_alive+0x40>
+    0.00 :   4178e0: xor    %eax,%eax
+    8.51 :   4178e2: pop    %rbx
+    6.25 :   4178e3: retq
+    0.00 :   4178e4: nopl   0x0(%rax)
+    0.00 :   4178e8: xor    %eax,%eax
+    0.00 :   4178ea: retq
+    0.00 :   4178eb: nopl   0x0(%rax,%rax,1)
+    0.00 :   4178f0: mov    0x58(%rdx),%rax
+    0.00 :   4178f4: mov    0x58(%rbx),%rsi
+    0.00 :   4178f8: test   %rax,%rax
+    0.00 :   4178fb: je     417910 <y_cell_alive+0x60>
+    0.00 :   4178fd: nopl   (%rax)
+    0.00 :   417900: add    0x78(%rdx),%rcx
+    0.00 :   417904: mov    %rax,%rdx
+    0.00 :   417907: mov    0x58(%rax),%rax
+    0.00 :   41790b: test   %rax,%rax
+    0.00 :   41790e: jne    417900 <y_cell_alive+0x50>
+    0.00 :   417910: mov    0x98(%rdx),%rdx
+    0.00 :   417917: xor    %eax,%eax
+    0.00 :   417919: test   %rdx,%rdx
+    0.00 :   41791c: je     417922 <y_cell_alive+0x72>
+    0.00 :   41791e: mov    (%rdx,%rcx,8),%rax
+    0.00 :   417922: cmp    %rax,%rsi
+    0.00 :   417925: pop    %rbx
+    0.00 :   417926: sete   %al
+    0.00 :   417929: retq

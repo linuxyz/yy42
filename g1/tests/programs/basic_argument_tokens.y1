@@ -1,0 +1,18 @@
+// test: {"stdout":"ok\n","args":["hello"]}
+assert($#==1&&$1=="hello"&&$2=="");
+str entry=$0;
+fn combine(i32 x,i32 _)i32{
+    assert($0=="combine"&&$#==2);
+    x+=1;
+    return $1+$2;
+}
+assert(combine(3,4)==8);
+fn change(i32[] values){assert($#==1);values[0]+=7;assert($1[0]==8);}
+i32[1] values=[1];change(values);
+class Reader {
+    fn read(i32 x)i32{assert($0=="read"&&$#==1);return $1;}
+}
+Reader reader=new();assert(reader.read(5)==5);
+fn script(str arg=$1)str{return arg;}
+assert(script()=="hello"&&$0==entry);
+out("ok\n");

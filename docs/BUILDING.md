@@ -98,6 +98,8 @@ Actions 为每组保存独立的测试报告与构建产物，保留 14 天。�
 
 同时生成 `y1-g0c`、`liby1_native.a`、私有头文件和 `compiler.path`。编译器使用同目录 SDK，不链接前端到生成程序。用独立目录切换 GCC 和 Clang，可以保证运行库、头文件和工具链匹配。
 
+构建脚本先将两个可执行文件链接到各自的候选文件，再发布到标准文件名。Windows 上若进程占用目标文件，脚本会短暂重试；仍无法替换时会报告候选文件路径。需要保留运行中的进程时，可用 `--build-dir` 生成独立产物。
+
 ```powershell
 build/g0/y1-g0c.exe -O2 examples/algorithms/classic/quick_sort.y1 -o build/quick.exe
 build/quick.exe
@@ -120,4 +122,4 @@ python tools/build.py --runtime-linkage shared --build-dir build/g0-shared
 python tools/test_runtime.py build/g0-shared
 ```
 
-CMake 对应选项为 `-DY1_RUNTIME_LINKAGE=shared`，缺省 `static`。CTest 包含 `runtime_static`、`runtime_shared`、`runtime_std_static`、`runtime_std_shared` 四项独立客户端测试，以及生成的宿主函数表检查。Python 构建自动执行两种公共库链接测试。接口和当前迁移范围见 [公共运行库](RUNTIME.md)。
+CMake 对应选项为 `-DY1_RUNTIME_LINKAGE=shared`，缺省 `static`。CTest 包含 `runtime_static`、`runtime_shared`、`runtime_std_static`、`runtime_std_shared` 四项独立客户端测试，以及生成的宿主函数表检查。Python 构建自动执行两种公共库链接测试。接口和服务范围见 [公共运行库](RUNTIME.md)。

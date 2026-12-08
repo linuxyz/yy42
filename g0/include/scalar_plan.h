@@ -17,9 +17,17 @@ struct YScalarPlan {
     size_t count, capacity, registers;
     YVec symbols, constants, returns;
     bool failed;
+    bool *private_scalars;
+    size_t *packed_sizes, packed_total;
 };
+/* Private fixed arrays created inside a call-free native region can use dense
+   C storage. The context keeps it visible to error unwinding until writeback. */
+struct YCPacked { YAggregate *storage; int64_t *values; size_t size; };
+struct YCNumber { YCell *cell; int64_t *value; };
 typedef struct YCScalar {
     Y *y;YScalarPlan *plan;int64_t *values;YCell **cells,**locations;YBinding **bindings;YAggregate **arrays;
     YVec *dirty;struct YCScalar *parent;
+    YCPacked *packed;size_t packed_count;
+    YCNumber *numbers;size_t number_count;
 } YCScalar;
 #endif

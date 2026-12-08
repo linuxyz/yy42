@@ -178,7 +178,7 @@ fn binary(const str operation, v.Value a, v.Value b) v.Value {
     else if (operation == "^") { integer = left.integer ^ right.integer; }
     else {
         assert(operation == "<<" || operation == ">>", "invalid integer operation");
-        assert(right.integer >= i256(0) && right.integer < i256(v.width(a.type)), "invalid shift count");
+        assert(right.integer >= i256(0) && right.integer < i256(v.width(type)), "invalid shift count");
         integer = operation == "<<" ? left.integer << i32(right.integer) : left.integer >> i32(right.integer);
     }
     return v.cast(v.number(integer, "i256"), type);

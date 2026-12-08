@@ -1,0 +1,9 @@
+// test: {}
+fn compute()i32{
+    i32 i;
+    i32 result;
+    while(i<4){const i8 value=i8(i+1);result+=value;i+=1;}
+    return result;
+}
+assert(compute()==10);
+out("ok\n");

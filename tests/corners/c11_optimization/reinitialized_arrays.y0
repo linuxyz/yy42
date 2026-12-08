@@ -1,0 +1,16 @@
+// test: {}
+fn compute()i32{
+    i32 total;
+    i32 iteration;
+    while(iteration<5){
+        i32[4] data;
+        total+=data[0];
+        data[0]=iteration;
+        data[-1]=iteration+2;
+        total+=data[0]+data[-1];
+        iteration+=1;
+    }
+    return total;
+}
+assert(compute()==30);
+out("ok\n");

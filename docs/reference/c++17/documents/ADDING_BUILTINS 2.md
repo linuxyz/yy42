@@ -90,4 +90,4 @@ python tools/test.py
 python tools/test_repl.py
 ```
 
-构建自动同步系统模块声明、[签名清单](BUILTINS.md) 和 Vim 名称表；这些生成文件不手工维护。`--list-builtins` 输出 JSON，可供后续 Y1 编译器及工具读取。`--emit-builtin-modules DIRECTORY` 可单独生成一套系统模块声明。
+构建自动同步系统模块声明、[签名清单](../../../BUILTINS.md) 和 Vim 名称表；这些生成文件不手工维护。`--list-builtins` 输出 JSON，可供后续 Y1 编译器及工具读取。`--emit-builtin-modules DIRECTORY` 可单独生成一套系统模块声明。

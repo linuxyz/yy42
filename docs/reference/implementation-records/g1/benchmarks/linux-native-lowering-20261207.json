@@ -1,0 +1,1750 @@
+{
+  "host_alias": "RTASCOS1B148",
+  "platform": "Linux-5.14.0-611.30.1.el9_7.x86_64-x86_64-with-glibc2.34",
+  "compiler": "cc (GCC) 11.5.0 20240719 (Red Hat 11.5.0-11)",
+  "source_sha256": {
+    "g0/compiler/driver.c": "c8ff851a0e0afdcd4d35f8b9fd2407d8683224150538d1baaa3833eba54a05c6",
+    "g0/compiler/emit_c.c": "45bf33447df67754ad844731055a040673d5cebc8cd3425b5245d144d66ea5ab",
+    "g0/compiler/emit_numeric.inc": "dc97e64974b797982fc9ad4eebe2648be8ad65ab5cde4f5780bd347870cfaf3e",
+    "g0/compiler/libraries.c": "2a33a8e321188ec275689d7f45b961e928529674e843fd4581f967a36fd4b5f1",
+    "g0/compiler/modules.inc": "fb2ddcb82495fc473ed7e2ff48e464068530b4cd0693b1f2ff38798562861b99",
+    "g0/compiler/names.c": "3a283f32a72b7030f14ea01aaa3170f5b7200bd70a70c4cd24eeada3ac0f6a59",
+    "g0/compiler/stage.c": "04ed12f31a5d65b8b42951f2ce8fd054622a24f96d5f6eb7ff53c7520621de2e",
+    "g0/compiler/templates.inc": "3b2f3bf031fc281fd874c9c54315f31002bfac8a0aa32b8436e46e3e5045a45f",
+    "g0/include/y1_aot.h": "196b4706badd9ade5a3aa8f2b869a378d616b1866c334b02bd890cb6cb9c5550",
+    "g1/compiler/qbe.y1": "10beb693c332ec065e4a3677c314a6a57bb78a7ff28202226e12ddfafd48bcfd",
+    "g1/compiler/runtime.il": "460ee83e84e2091c7d8cefebdfe6dacf8af288885ae92e8c1630f85393235434"
+  },
+  "c11": {
+    "compiler": "/data/codex/g1-linux-validation-20261207/build/g0/y1-g0c",
+    "compiler_sha256": "be94be5121dbf800f6fee8e4bb622cd81381fa2bd305a102424d62c8b50681e4",
+    "total": 72,
+    "passed": 72,
+    "skipped": 4,
+    "observations": [
+      {
+        "file": "tests/corners/c11_optimization/array_aliases.y0",
+        "mode": "0",
+        "level": "y0",
+        "sha256": "ce146cf705c2aafa0e92aed8d404e640da470c56976787562566fad45f5d659a",
+        "passed": true,
+        "compile": {
+          "exit": 0,
+          "stdout": "",
+          "stderr": ""
+        },
+        "run": {
+          "exit": 0,
+          "stdout": "ok\n",
+          "stderr": ""
+        },
+        "seconds": 0.7596802869811654
+      },
+      {
+        "file": "tests/corners/c11_optimization/array_aliases.y0",
+        "mode": "2",
+        "level": "y0",
+        "sha256": "ce146cf705c2aafa0e92aed8d404e640da470c56976787562566fad45f5d659a",
+        "passed": true,
+        "compile": {
+          "exit": 0,
+          "stdout": "",
+          "stderr": ""
+        },
+        "run": {
+          "exit": 0,
+          "stdout": "ok\n",
+          "stderr": ""
+        },
+        "seconds": 1.79543367610313
+      },
+      {
+        "file": "tests/corners/c11_optimization/array_aliases.y0",
+        "mode": "x",
+        "level": "y0",
+        "sha256": "ce146cf705c2aafa0e92aed8d404e640da470c56976787562566fad45f5d659a",
+        "passed": true,
+        "compile": {
+          "exit": 0,
+          "stdout": "",
+          "stderr": ""
+        },
+        "run": {
+          "exit": 0,
+          "stdout": "ok\n",
+          "stderr": ""
+        },
+        "seconds": 2.726160791935399
+      },
+      {
+        "file": "tests/corners/c11_optimization/array_aliases.y0",
+        "mode": "0",
+        "level": "y1",
+        "sha256": "ce146cf705c2aafa0e92aed8d404e640da470c56976787562566fad45f5d659a",
+        "passed": true,
+        "compile": {
+          "exit": 0,
+          "stdout": "",
+          "stderr": ""
+        },
+        "run": {
+          "exit": 0,
+          "stdout": "ok\n",
+          "stderr": ""
+        },
+        "seconds": 0.8214360009878874
+      },
+      {
+        "file": "tests/corners/c11_optimization/array_aliases.y0",
+        "mode": "2",
+        "level": "y1",
+        "sha256": "ce146cf705c2aafa0e92aed8d404e640da470c56976787562566fad45f5d659a",
+        "passed": true,
+        "compile": {
+          "exit": 0,
+          "stdout": "",
+          "stderr": ""
+        },
+        "run": {
+          "exit": 0,
+          "stdout": "ok\n",
+          "stderr": ""
+        },
+        "seconds": 1.8276505519170314
+      },
+      {
+        "file": "tests/corners/c11_optimization/array_aliases.y0",
+        "mode": "x",
+        "level": "y1",
+        "sha256": "ce146cf705c2aafa0e92aed8d404e640da470c56976787562566fad45f5d659a",
+        "passed": true,
+        "compile": {
+          "exit": 0,
+          "stdout": "",
+          "stderr": ""
+        },
+        "run": {
+          "exit": 0,
+          "stdout": "ok\n",
+          "stderr": ""
+        },
+        "seconds": 2.7726438271347433
+      },
+      {
+        "file": "tests/corners/c11_optimization/array_chain_writeback.y0",
+        "mode": "0",
+        "level": "y0",
+        "sha256": "e68064f214f98363b478c05db22d30443bc74b52748cc6f3c36087ff6c11fd30",
+        "passed": true,
+        "compile": {
+          "exit": 0,
+          "stdout": "",
+          "stderr": ""
+        },
+        "run": {
+          "exit": 0,
+          "stdout": "ok\n",
+          "stderr": ""
+        },
+        "seconds": 0.5588544940110296
+      },
+      {
+        "file": "tests/corners/c11_optimization/array_chain_writeback.y0",
+        "mode": "2",
+        "level": "y0",
+        "sha256": "e68064f214f98363b478c05db22d30443bc74b52748cc6f3c36087ff6c11fd30",
+        "passed": true,
+        "compile": {
+          "exit": 0,
+          "stdout": "",
+          "stderr": ""
+        },
+        "run": {
+          "exit": 0,
+          "stdout": "ok\n",
+          "stderr": ""
+        },
+        "seconds": 1.3145022308453918
+      },
+      {
+        "file": "tests/corners/c11_optimization/array_chain_writeback.y0",
+        "mode": "x",
+        "level": "y0",
+        "sha256": "e68064f214f98363b478c05db22d30443bc74b52748cc6f3c36087ff6c11fd30",
+        "passed": true,
+        "compile": {
+          "exit": 0,
+          "stdout": "",
+          "stderr": ""
+        },
+        "run": {
+          "exit": 0,
+          "stdout": "ok\n",
+          "stderr": ""
+        },
+        "seconds": 1.6955842121969908
+      },
+      {
+        "file": "tests/corners/c11_optimization/array_chain_writeback.y0",
+        "mode": "0",
+        "level": "y1",
+        "sha256": "e68064f214f98363b478c05db22d30443bc74b52748cc6f3c36087ff6c11fd30",
+        "passed": true,
+        "compile": {
+          "exit": 0,
+          "stdout": "",
+          "stderr": ""
+        },
+        "run": {
+          "exit": 0,
+          "stdout": "ok\n",
+          "stderr": ""
+        },
+        "seconds": 0.5612555069383234
+      },
+      {
+        "file": "tests/corners/c11_optimization/array_chain_writeback.y0",
+        "mode": "2",
+        "level": "y1",
+        "sha256": "e68064f214f98363b478c05db22d30443bc74b52748cc6f3c36087ff6c11fd30",
+        "passed": true,
+        "compile": {
+          "exit": 0,
+          "stdout": "",
+          "stderr": ""
+        },
+        "run": {
+          "exit": 0,
+          "stdout": "ok\n",
+          "stderr": ""
+        },
+        "seconds": 1.1906699892133474
+      },
+      {
+        "file": "tests/corners/c11_optimization/array_chain_writeback.y0",
+        "mode": "x",
+        "level": "y1",
+        "sha256": "e68064f214f98363b478c05db22d30443bc74b52748cc6f3c36087ff6c11fd30",
+        "passed": true,
+        "compile": {
+          "exit": 0,
+          "stdout": "",
+          "stderr": ""
+        },
+        "run": {
+          "exit": 0,
+          "stdout": "ok\n",
+          "stderr": ""
+        },
+        "seconds": 1.5823995168320835
+      },
+      {
+        "file": "tests/corners/c11_optimization/array_view_alias_writeback.y0",
+        "mode": "0",
+        "level": "y0",
+        "sha256": "a3065706ab4f5a5c37d23087e87dfcb07845b69efe00961893a005ebd0593aae",
+        "passed": true,
+        "compile": {
+          "exit": 0,
+          "stdout": "",
+          "stderr": ""
+        },
+        "run": {
+          "exit": 0,
+          "stdout": "ok\n",
+          "stderr": ""
+        },
+        "seconds": 0.6879263091832399
+      },
+      {
+        "file": "tests/corners/c11_optimization/array_view_alias_writeback.y0",
+        "mode": "2",
+        "level": "y0",
+        "sha256": "a3065706ab4f5a5c37d23087e87dfcb07845b69efe00961893a005ebd0593aae",
+        "passed": true,
+        "compile": {
+          "exit": 0,
+          "stdout": "",
+          "stderr": ""
+        },
+        "run": {
+          "exit": 0,
+          "stdout": "ok\n",
+          "stderr": ""
+        },
+        "seconds": 1.4402061698492616
+      },
+      {
+        "file": "tests/corners/c11_optimization/array_view_alias_writeback.y0",
+        "mode": "x",
+        "level": "y0",
+        "sha256": "a3065706ab4f5a5c37d23087e87dfcb07845b69efe00961893a005ebd0593aae",
+        "passed": true,
+        "compile": {
+          "exit": 0,
+          "stdout": "",
+          "stderr": ""
+        },
+        "run": {
+          "exit": 0,
+          "stdout": "ok\n",
+          "stderr": ""
+        },
+        "seconds": 2.025129158049822
+      },
+      {
+        "file": "tests/corners/c11_optimization/array_view_alias_writeback.y0",
+        "mode": "0",
+        "level": "y1",
+        "sha256": "a3065706ab4f5a5c37d23087e87dfcb07845b69efe00961893a005ebd0593aae",
+        "passed": true,
+        "compile": {
+          "exit": 0,
+          "stdout": "",
+          "stderr": ""
+        },
+        "run": {
+          "exit": 0,
+          "stdout": "ok\n",
+          "stderr": ""
+        },
+        "seconds": 0.5630145359318703
+      },
+      {
+        "file": "tests/corners/c11_optimization/array_view_alias_writeback.y0",
+        "mode": "2",
+        "level": "y1",
+        "sha256": "a3065706ab4f5a5c37d23087e87dfcb07845b69efe00961893a005ebd0593aae",
+        "passed": true,
+        "compile": {
+          "exit": 0,
+          "stdout": "",
+          "stderr": ""
+        },
+        "run": {
+          "exit": 0,
+          "stdout": "ok\n",
+          "stderr": ""
+        },
+        "seconds": 1.2966176259797066
+      },
+      {
+        "file": "tests/corners/c11_optimization/array_view_alias_writeback.y0",
+        "mode": "x",
+        "level": "y1",
+        "sha256": "a3065706ab4f5a5c37d23087e87dfcb07845b69efe00961893a005ebd0593aae",
+        "passed": true,
+        "compile": {
+          "exit": 0,
+          "stdout": "",
+          "stderr": ""
+        },
+        "run": {
+          "exit": 0,
+          "stdout": "ok\n",
+          "stderr": ""
+        },
+        "seconds": 1.7611156681086868
+      },
+      {
+        "file": "tests/corners/c11_optimization/const_reinitialization.y0",
+        "mode": "0",
+        "level": "y0",
+        "sha256": "2fec40297ac8b21ea346410b1e3fea26f485322a41f16c2f0f2ae99c63c7f7c3",
+        "passed": true,
+        "compile": {
+          "exit": 0,
+          "stdout": "",
+          "stderr": ""
+        },
+        "run": {
+          "exit": 0,
+          "stdout": "ok\n",
+          "stderr": ""
+        },
+        "seconds": 0.5441605357918888
+      },
+      {
+        "file": "tests/corners/c11_optimization/const_reinitialization.y0",
+        "mode": "2",
+        "level": "y0",
+        "sha256": "2fec40297ac8b21ea346410b1e3fea26f485322a41f16c2f0f2ae99c63c7f7c3",
+        "passed": true,
+        "compile": {
+          "exit": 0,
+          "stdout": "",
+          "stderr": ""
+        },
+        "run": {
+          "exit": 0,
+          "stdout": "ok\n",
+          "stderr": ""
+        },
+        "seconds": 1.2470701520796865
+      },
+      {
+        "file": "tests/corners/c11_optimization/const_reinitialization.y0",
+        "mode": "x",
+        "level": "y0",
+        "sha256": "2fec40297ac8b21ea346410b1e3fea26f485322a41f16c2f0f2ae99c63c7f7c3",
+        "passed": true,
+        "compile": {
+          "exit": 0,
+          "stdout": "",
+          "stderr": ""
+        },
+        "run": {
+          "exit": 0,
+          "stdout": "ok\n",
+          "stderr": ""
+        },
+        "seconds": 1.4553803910966963
+      },
+      {
+        "file": "tests/corners/c11_optimization/const_reinitialization.y0",
+        "mode": "0",
+        "level": "y1",
+        "sha256": "2fec40297ac8b21ea346410b1e3fea26f485322a41f16c2f0f2ae99c63c7f7c3",
+        "passed": true,
+        "compile": {
+          "exit": 0,
+          "stdout": "",
+          "stderr": ""
+        },
+        "run": {
+          "exit": 0,
+          "stdout": "ok\n",
+          "stderr": ""
+        },
+        "seconds": 0.5338804768398404
+      },
+      {
+        "file": "tests/corners/c11_optimization/const_reinitialization.y0",
+        "mode": "2",
+        "level": "y1",
+        "sha256": "2fec40297ac8b21ea346410b1e3fea26f485322a41f16c2f0f2ae99c63c7f7c3",
+        "passed": true,
+        "compile": {
+          "exit": 0,
+          "stdout": "",
+          "stderr": ""
+        },
+        "run": {
+          "exit": 0,
+          "stdout": "ok\n",
+          "stderr": ""
+        },
+        "seconds": 1.1497982710134238
+      },
+      {
+        "file": "tests/corners/c11_optimization/const_reinitialization.y0",
+        "mode": "x",
+        "level": "y1",
+        "sha256": "2fec40297ac8b21ea346410b1e3fea26f485322a41f16c2f0f2ae99c63c7f7c3",
+        "passed": true,
+        "compile": {
+          "exit": 0,
+          "stdout": "",
+          "stderr": ""
+        },
+        "run": {
+          "exit": 0,
+          "stdout": "ok\n",
+          "stderr": ""
+        },
+        "seconds": 1.5234087561257184
+      },
+      {
+        "file": "tests/corners/c11_optimization/matrix_index_writeback.y0",
+        "mode": "0",
+        "level": "y0",
+        "sha256": "c9a43c334cf87ac9bddfb4b96eab6537a92543ee806e0adb67cc902994c66a06",
+        "passed": true,
+        "compile": {
+          "exit": 0,
+          "stdout": "",
+          "stderr": ""
+        },
+        "run": {
+          "exit": 0,
+          "stdout": "ok\n",
+          "stderr": ""
+        },
+        "seconds": 0.687122352886945
+      },
+      {
+        "file": "tests/corners/c11_optimization/matrix_index_writeback.y0",
+        "mode": "2",
+        "level": "y0",
+        "sha256": "c9a43c334cf87ac9bddfb4b96eab6537a92543ee806e0adb67cc902994c66a06",
+        "passed": true,
+        "compile": {
+          "exit": 0,
+          "stdout": "",
+          "stderr": ""
+        },
+        "run": {
+          "exit": 0,
+          "stdout": "ok\n",
+          "stderr": ""
+        },
+        "seconds": 1.420439642854035
+      },
+      {
+        "file": "tests/corners/c11_optimization/matrix_index_writeback.y0",
+        "mode": "x",
+        "level": "y0",
+        "sha256": "c9a43c334cf87ac9bddfb4b96eab6537a92543ee806e0adb67cc902994c66a06",
+        "passed": true,
+        "compile": {
+          "exit": 0,
+          "stdout": "",
+          "stderr": ""
+        },
+        "run": {
+          "exit": 0,
+          "stdout": "ok\n",
+          "stderr": ""
+        },
+        "seconds": 1.8614364489912987
+      },
+      {
+        "file": "tests/corners/c11_optimization/matrix_index_writeback.y0",
+        "mode": "0",
+        "level": "y1",
+        "sha256": "c9a43c334cf87ac9bddfb4b96eab6537a92543ee806e0adb67cc902994c66a06",
+        "passed": true,
+        "compile": {
+          "exit": 0,
+          "stdout": "",
+          "stderr": ""
+        },
+        "run": {
+          "exit": 0,
+          "stdout": "ok\n",
+          "stderr": ""
+        },
+        "seconds": 0.6864271799568087
+      },
+      {
+        "file": "tests/corners/c11_optimization/matrix_index_writeback.y0",
+        "mode": "2",
+        "level": "y1",
+        "sha256": "c9a43c334cf87ac9bddfb4b96eab6537a92543ee806e0adb67cc902994c66a06",
+        "passed": true,
+        "compile": {
+          "exit": 0,
+          "stdout": "",
+          "stderr": ""
+        },
+        "run": {
+          "exit": 0,
+          "stdout": "ok\n",
+          "stderr": ""
+        },
+        "seconds": 1.400967733003199
+      },
+      {
+        "file": "tests/corners/c11_optimization/matrix_index_writeback.y0",
+        "mode": "x",
+        "level": "y1",
+        "sha256": "c9a43c334cf87ac9bddfb4b96eab6537a92543ee806e0adb67cc902994c66a06",
+        "passed": true,
+        "compile": {
+          "exit": 0,
+          "stdout": "",
+          "stderr": ""
+        },
+        "run": {
+          "exit": 0,
+          "stdout": "ok\n",
+          "stderr": ""
+        },
+        "seconds": 1.9923913090024143
+      },
+      {
+        "file": "tests/corners/c11_optimization/packed_bounds_before_rhs.y0",
+        "mode": "0",
+        "level": "y0",
+        "sha256": "7c5408afa135c1b07250ea4e28d5ae0ea76a57b046f397cae56e5fdfcdb89390",
+        "passed": true,
+        "compile": {
+          "exit": 0,
+          "stdout": "",
+          "stderr": ""
+        },
+        "run": {
+          "exit": 1,
+          "stdout": "",
+          "stderr": "/tmp/yy42-compiler-tests-f1bef47b2e794044b27541e3f875f713/30/entry.y0:5:23: error: array index out of bounds\n"
+        },
+        "seconds": 0.425940286135301
+      },
+      {
+        "file": "tests/corners/c11_optimization/packed_bounds_before_rhs.y0",
+        "mode": "2",
+        "level": "y0",
+        "sha256": "7c5408afa135c1b07250ea4e28d5ae0ea76a57b046f397cae56e5fdfcdb89390",
+        "passed": true,
+        "compile": {
+          "exit": 0,
+          "stdout": "",
+          "stderr": ""
+        },
+        "run": {
+          "exit": 1,
+          "stdout": "",
+          "stderr": "/tmp/yy42-compiler-tests-f1bef47b2e794044b27541e3f875f713/31/entry.y0:5:23: error: array index out of bounds\n"
+        },
+        "seconds": 1.0256315700244159
+      },
+      {
+        "file": "tests/corners/c11_optimization/packed_bounds_before_rhs.y0",
+        "mode": "x",
+        "skipped": true,
+        "passed": true
+      },
+      {
+        "file": "tests/corners/c11_optimization/packed_bounds_before_rhs.y0",
+        "mode": "0",
+        "level": "y1",
+        "sha256": "7c5408afa135c1b07250ea4e28d5ae0ea76a57b046f397cae56e5fdfcdb89390",
+        "passed": true,
+        "compile": {
+          "exit": 0,
+          "stdout": "",
+          "stderr": ""
+        },
+        "run": {
+          "exit": 1,
+          "stdout": "",
+          "stderr": "/tmp/yy42-compiler-tests-f1bef47b2e794044b27541e3f875f713/33/entry.y1:5:23: error: array index out of bounds\n"
+        },
+        "seconds": 0.4226628039032221
+      },
+      {
+        "file": "tests/corners/c11_optimization/packed_bounds_before_rhs.y0",
+        "mode": "2",
+        "level": "y1",
+        "sha256": "7c5408afa135c1b07250ea4e28d5ae0ea76a57b046f397cae56e5fdfcdb89390",
+        "passed": true,
+        "compile": {
+          "exit": 0,
+          "stdout": "",
+          "stderr": ""
+        },
+        "run": {
+          "exit": 1,
+          "stdout": "",
+          "stderr": "/tmp/yy42-compiler-tests-f1bef47b2e794044b27541e3f875f713/34/entry.y1:5:23: error: array index out of bounds\n"
+        },
+        "seconds": 0.957814821973443
+      },
+      {
+        "file": "tests/corners/c11_optimization/packed_bounds_before_rhs.y0",
+        "mode": "x",
+        "skipped": true,
+        "passed": true
+      },
+      {
+        "file": "tests/corners/c11_optimization/packed_narrow_overflow.y0",
+        "mode": "0",
+        "level": "y0",
+        "sha256": "1b56fe337139e768c3a1bbecf2ebdd69a71aec04ef47f28410efc309e7d833c4",
+        "passed": true,
+        "compile": {
+          "exit": 0,
+          "stdout": "",
+          "stderr": ""
+        },
+        "run": {
+          "exit": 1,
+          "stdout": "",
+          "stderr": "/tmp/yy42-compiler-tests-f1bef47b2e794044b27541e3f875f713/36/entry.y0:6:24: error: integer overflow or conversion outside target range\n"
+        },
+        "seconds": 0.5177123809698969
+      },
+      {
+        "file": "tests/corners/c11_optimization/packed_narrow_overflow.y0",
+        "mode": "2",
+        "level": "y0",
+        "sha256": "1b56fe337139e768c3a1bbecf2ebdd69a71aec04ef47f28410efc309e7d833c4",
+        "passed": true,
+        "compile": {
+          "exit": 0,
+          "stdout": "",
+          "stderr": ""
+        },
+        "run": {
+          "exit": 1,
+          "stdout": "",
+          "stderr": "/tmp/yy42-compiler-tests-f1bef47b2e794044b27541e3f875f713/37/entry.y0:6:30: error: integer overflow or conversion outside target range\n"
+        },
+        "seconds": 1.2764911348931491
+      },
+      {
+        "file": "tests/corners/c11_optimization/packed_narrow_overflow.y0",
+        "mode": "x",
+        "skipped": true,
+        "passed": true
+      },
+      {
+        "file": "tests/corners/c11_optimization/packed_narrow_overflow.y0",
+        "mode": "0",
+        "level": "y1",
+        "sha256": "1b56fe337139e768c3a1bbecf2ebdd69a71aec04ef47f28410efc309e7d833c4",
+        "passed": true,
+        "compile": {
+          "exit": 0,
+          "stdout": "",
+          "stderr": ""
+        },
+        "run": {
+          "exit": 1,
+          "stdout": "",
+          "stderr": "/tmp/yy42-compiler-tests-f1bef47b2e794044b27541e3f875f713/39/entry.y1:6:24: error: integer overflow or conversion outside target range\n"
+        },
+        "seconds": 0.5190042790491134
+      },
+      {
+        "file": "tests/corners/c11_optimization/packed_narrow_overflow.y0",
+        "mode": "2",
+        "level": "y1",
+        "sha256": "1b56fe337139e768c3a1bbecf2ebdd69a71aec04ef47f28410efc309e7d833c4",
+        "passed": true,
+        "compile": {
+          "exit": 0,
+          "stdout": "",
+          "stderr": ""
+        },
+        "run": {
+          "exit": 1,
+          "stdout": "",
+          "stderr": "/tmp/yy42-compiler-tests-f1bef47b2e794044b27541e3f875f713/40/entry.y1:6:30: error: integer overflow or conversion outside target range\n"
+        },
+        "seconds": 1.1059334899764508
+      },
+      {
+        "file": "tests/corners/c11_optimization/packed_narrow_overflow.y0",
+        "mode": "x",
+        "skipped": true,
+        "passed": true
+      },
+      {
+        "file": "tests/corners/c11_optimization/packed_short_circuit.y0",
+        "mode": "0",
+        "level": "y0",
+        "sha256": "e04fab29838a14b1f78baa44632e5704a77f44960a0798825d7c28d562155893",
+        "passed": true,
+        "compile": {
+          "exit": 0,
+          "stdout": "",
+          "stderr": ""
+        },
+        "run": {
+          "exit": 0,
+          "stdout": "ok\n",
+          "stderr": ""
+        },
+        "seconds": 0.5751176229678094
+      },
+      {
+        "file": "tests/corners/c11_optimization/packed_short_circuit.y0",
+        "mode": "2",
+        "level": "y0",
+        "sha256": "e04fab29838a14b1f78baa44632e5704a77f44960a0798825d7c28d562155893",
+        "passed": true,
+        "compile": {
+          "exit": 0,
+          "stdout": "",
+          "stderr": ""
+        },
+        "run": {
+          "exit": 0,
+          "stdout": "ok\n",
+          "stderr": ""
+        },
+        "seconds": 1.1427753989119083
+      },
+      {
+        "file": "tests/corners/c11_optimization/packed_short_circuit.y0",
+        "mode": "x",
+        "level": "y0",
+        "sha256": "e04fab29838a14b1f78baa44632e5704a77f44960a0798825d7c28d562155893",
+        "passed": true,
+        "compile": {
+          "exit": 0,
+          "stdout": "",
+          "stderr": ""
+        },
+        "run": {
+          "exit": 0,
+          "stdout": "ok\n",
+          "stderr": ""
+        },
+        "seconds": 1.4851578560192138
+      },
+      {
+        "file": "tests/corners/c11_optimization/packed_short_circuit.y0",
+        "mode": "0",
+        "level": "y1",
+        "sha256": "e04fab29838a14b1f78baa44632e5704a77f44960a0798825d7c28d562155893",
+        "passed": true,
+        "compile": {
+          "exit": 0,
+          "stdout": "",
+          "stderr": ""
+        },
+        "run": {
+          "exit": 0,
+          "stdout": "ok\n",
+          "stderr": ""
+        },
+        "seconds": 0.5567558859474957
+      },
+      {
+        "file": "tests/corners/c11_optimization/packed_short_circuit.y0",
+        "mode": "2",
+        "level": "y1",
+        "sha256": "e04fab29838a14b1f78baa44632e5704a77f44960a0798825d7c28d562155893",
+        "passed": true,
+        "compile": {
+          "exit": 0,
+          "stdout": "",
+          "stderr": ""
+        },
+        "run": {
+          "exit": 0,
+          "stdout": "ok\n",
+          "stderr": ""
+        },
+        "seconds": 1.3761735821608454
+      },
+      {
+        "file": "tests/corners/c11_optimization/packed_short_circuit.y0",
+        "mode": "x",
+        "level": "y1",
+        "sha256": "e04fab29838a14b1f78baa44632e5704a77f44960a0798825d7c28d562155893",
+        "passed": true,
+        "compile": {
+          "exit": 0,
+          "stdout": "",
+          "stderr": ""
+        },
+        "run": {
+          "exit": 0,
+          "stdout": "ok\n",
+          "stderr": ""
+        },
+        "seconds": 1.667980857891962
+      },
+      {
+        "file": "tests/corners/c11_optimization/private_arrays.y0",
+        "mode": "0",
+        "level": "y0",
+        "sha256": "06925467fa9b31469a4ddf2e5636d11dac5c08969f31e49715c6f6153428955d",
+        "passed": true,
+        "compile": {
+          "exit": 0,
+          "stdout": "",
+          "stderr": ""
+        },
+        "run": {
+          "exit": 0,
+          "stdout": "ok\n",
+          "stderr": ""
+        },
+        "seconds": 0.8803529851138592
+      },
+      {
+        "file": "tests/corners/c11_optimization/private_arrays.y0",
+        "mode": "2",
+        "level": "y0",
+        "sha256": "06925467fa9b31469a4ddf2e5636d11dac5c08969f31e49715c6f6153428955d",
+        "passed": true,
+        "compile": {
+          "exit": 0,
+          "stdout": "",
+          "stderr": ""
+        },
+        "run": {
+          "exit": 0,
+          "stdout": "ok\n",
+          "stderr": ""
+        },
+        "seconds": 1.9289548269007355
+      },
+      {
+        "file": "tests/corners/c11_optimization/private_arrays.y0",
+        "mode": "x",
+        "level": "y0",
+        "sha256": "06925467fa9b31469a4ddf2e5636d11dac5c08969f31e49715c6f6153428955d",
+        "passed": true,
+        "compile": {
+          "exit": 0,
+          "stdout": "",
+          "stderr": ""
+        },
+        "run": {
+          "exit": 0,
+          "stdout": "ok\n",
+          "stderr": ""
+        },
+        "seconds": 2.790419280063361
+      },
+      {
+        "file": "tests/corners/c11_optimization/private_arrays.y0",
+        "mode": "0",
+        "level": "y1",
+        "sha256": "06925467fa9b31469a4ddf2e5636d11dac5c08969f31e49715c6f6153428955d",
+        "passed": true,
+        "compile": {
+          "exit": 0,
+          "stdout": "",
+          "stderr": ""
+        },
+        "run": {
+          "exit": 0,
+          "stdout": "ok\n",
+          "stderr": ""
+        },
+        "seconds": 0.9499674260150641
+      },
+      {
+        "file": "tests/corners/c11_optimization/private_arrays.y0",
+        "mode": "2",
+        "level": "y1",
+        "sha256": "06925467fa9b31469a4ddf2e5636d11dac5c08969f31e49715c6f6153428955d",
+        "passed": true,
+        "compile": {
+          "exit": 0,
+          "stdout": "",
+          "stderr": ""
+        },
+        "run": {
+          "exit": 0,
+          "stdout": "ok\n",
+          "stderr": ""
+        },
+        "seconds": 1.8609475290868431
+      },
+      {
+        "file": "tests/corners/c11_optimization/private_arrays.y0",
+        "mode": "x",
+        "level": "y1",
+        "sha256": "06925467fa9b31469a4ddf2e5636d11dac5c08969f31e49715c6f6153428955d",
+        "passed": true,
+        "compile": {
+          "exit": 0,
+          "stdout": "",
+          "stderr": ""
+        },
+        "run": {
+          "exit": 0,
+          "stdout": "ok\n",
+          "stderr": ""
+        },
+        "seconds": 2.969147266121581
+      },
+      {
+        "file": "tests/corners/c11_optimization/reinitialized_arrays.y0",
+        "mode": "0",
+        "level": "y0",
+        "sha256": "6a28a5352b0f989b9adb97322437ded619a8b4963bca05d9f3bc48db92b3a54a",
+        "passed": true,
+        "compile": {
+          "exit": 0,
+          "stdout": "",
+          "stderr": ""
+        },
+        "run": {
+          "exit": 0,
+          "stdout": "ok\n",
+          "stderr": ""
+        },
+        "seconds": 0.7155916399788111
+      },
+      {
+        "file": "tests/corners/c11_optimization/reinitialized_arrays.y0",
+        "mode": "2",
+        "level": "y0",
+        "sha256": "6a28a5352b0f989b9adb97322437ded619a8b4963bca05d9f3bc48db92b3a54a",
+        "passed": true,
+        "compile": {
+          "exit": 0,
+          "stdout": "",
+          "stderr": ""
+        },
+        "run": {
+          "exit": 0,
+          "stdout": "ok\n",
+          "stderr": ""
+        },
+        "seconds": 1.500813198974356
+      },
+      {
+        "file": "tests/corners/c11_optimization/reinitialized_arrays.y0",
+        "mode": "x",
+        "level": "y0",
+        "sha256": "6a28a5352b0f989b9adb97322437ded619a8b4963bca05d9f3bc48db92b3a54a",
+        "passed": true,
+        "compile": {
+          "exit": 0,
+          "stdout": "",
+          "stderr": ""
+        },
+        "run": {
+          "exit": 0,
+          "stdout": "ok\n",
+          "stderr": ""
+        },
+        "seconds": 1.9996742259245366
+      },
+      {
+        "file": "tests/corners/c11_optimization/reinitialized_arrays.y0",
+        "mode": "0",
+        "level": "y1",
+        "sha256": "6a28a5352b0f989b9adb97322437ded619a8b4963bca05d9f3bc48db92b3a54a",
+        "passed": true,
+        "compile": {
+          "exit": 0,
+          "stdout": "",
+          "stderr": ""
+        },
+        "run": {
+          "exit": 0,
+          "stdout": "ok\n",
+          "stderr": ""
+        },
+        "seconds": 0.596316367154941
+      },
+      {
+        "file": "tests/corners/c11_optimization/reinitialized_arrays.y0",
+        "mode": "2",
+        "level": "y1",
+        "sha256": "6a28a5352b0f989b9adb97322437ded619a8b4963bca05d9f3bc48db92b3a54a",
+        "passed": true,
+        "compile": {
+          "exit": 0,
+          "stdout": "",
+          "stderr": ""
+        },
+        "run": {
+          "exit": 0,
+          "stdout": "ok\n",
+          "stderr": ""
+        },
+        "seconds": 1.4406896790023893
+      },
+      {
+        "file": "tests/corners/c11_optimization/reinitialized_arrays.y0",
+        "mode": "x",
+        "level": "y1",
+        "sha256": "6a28a5352b0f989b9adb97322437ded619a8b4963bca05d9f3bc48db92b3a54a",
+        "passed": true,
+        "compile": {
+          "exit": 0,
+          "stdout": "",
+          "stderr": ""
+        },
+        "run": {
+          "exit": 0,
+          "stdout": "ok\n",
+          "stderr": ""
+        },
+        "seconds": 2.349178744945675
+      },
+      {
+        "file": "tests/corners/c11_optimization/typed_numeric_order.y0",
+        "mode": "0",
+        "level": "y0",
+        "sha256": "2f1043124d9d30b0fdf6aaf40b245b60c39091de5e63fe0654fe281afd67b40a",
+        "passed": true,
+        "compile": {
+          "exit": 0,
+          "stdout": "",
+          "stderr": ""
+        },
+        "run": {
+          "exit": 0,
+          "stdout": "ok\n",
+          "stderr": ""
+        },
+        "seconds": 1.194257111987099
+      },
+      {
+        "file": "tests/corners/c11_optimization/typed_numeric_order.y0",
+        "mode": "2",
+        "level": "y0",
+        "sha256": "2f1043124d9d30b0fdf6aaf40b245b60c39091de5e63fe0654fe281afd67b40a",
+        "passed": true,
+        "compile": {
+          "exit": 0,
+          "stdout": "",
+          "stderr": ""
+        },
+        "run": {
+          "exit": 0,
+          "stdout": "ok\n",
+          "stderr": ""
+        },
+        "seconds": 2.6928522479720414
+      },
+      {
+        "file": "tests/corners/c11_optimization/typed_numeric_order.y0",
+        "mode": "x",
+        "level": "y0",
+        "sha256": "2f1043124d9d30b0fdf6aaf40b245b60c39091de5e63fe0654fe281afd67b40a",
+        "passed": true,
+        "compile": {
+          "exit": 0,
+          "stdout": "",
+          "stderr": ""
+        },
+        "run": {
+          "exit": 0,
+          "stdout": "ok\n",
+          "stderr": ""
+        },
+        "seconds": 3.0887917319778353
+      },
+      {
+        "file": "tests/corners/c11_optimization/typed_numeric_order.y0",
+        "mode": "0",
+        "level": "y1",
+        "sha256": "2f1043124d9d30b0fdf6aaf40b245b60c39091de5e63fe0654fe281afd67b40a",
+        "passed": true,
+        "compile": {
+          "exit": 0,
+          "stdout": "",
+          "stderr": ""
+        },
+        "run": {
+          "exit": 0,
+          "stdout": "ok\n",
+          "stderr": ""
+        },
+        "seconds": 1.1066225958056748
+      },
+      {
+        "file": "tests/corners/c11_optimization/typed_numeric_order.y0",
+        "mode": "2",
+        "level": "y1",
+        "sha256": "2f1043124d9d30b0fdf6aaf40b245b60c39091de5e63fe0654fe281afd67b40a",
+        "passed": true,
+        "compile": {
+          "exit": 0,
+          "stdout": "",
+          "stderr": ""
+        },
+        "run": {
+          "exit": 0,
+          "stdout": "ok\n",
+          "stderr": ""
+        },
+        "seconds": 2.541160201188177
+      },
+      {
+        "file": "tests/corners/c11_optimization/typed_numeric_order.y0",
+        "mode": "x",
+        "level": "y1",
+        "sha256": "2f1043124d9d30b0fdf6aaf40b245b60c39091de5e63fe0654fe281afd67b40a",
+        "passed": true,
+        "compile": {
+          "exit": 0,
+          "stdout": "",
+          "stderr": ""
+        },
+        "run": {
+          "exit": 0,
+          "stdout": "ok\n",
+          "stderr": ""
+        },
+        "seconds": 2.991091169184074
+      },
+      {
+        "file": "tests/corners/c11_optimization/typed_numeric_region.y0",
+        "mode": "0",
+        "level": "y0",
+        "sha256": "56ec9912b4dfd1815eb2d360f5629cee4e32a7c57e92a1cc4330f024722ab754",
+        "passed": true,
+        "compile": {
+          "exit": 0,
+          "stdout": "",
+          "stderr": ""
+        },
+        "run": {
+          "exit": 0,
+          "stdout": "ok\n",
+          "stderr": ""
+        },
+        "seconds": 1.2318625750485808
+      },
+      {
+        "file": "tests/corners/c11_optimization/typed_numeric_region.y0",
+        "mode": "2",
+        "level": "y0",
+        "sha256": "56ec9912b4dfd1815eb2d360f5629cee4e32a7c57e92a1cc4330f024722ab754",
+        "passed": true,
+        "compile": {
+          "exit": 0,
+          "stdout": "",
+          "stderr": ""
+        },
+        "run": {
+          "exit": 0,
+          "stdout": "ok\n",
+          "stderr": ""
+        },
+        "seconds": 2.441665780963376
+      },
+      {
+        "file": "tests/corners/c11_optimization/typed_numeric_region.y0",
+        "mode": "x",
+        "level": "y0",
+        "sha256": "56ec9912b4dfd1815eb2d360f5629cee4e32a7c57e92a1cc4330f024722ab754",
+        "passed": true,
+        "compile": {
+          "exit": 0,
+          "stdout": "",
+          "stderr": ""
+        },
+        "run": {
+          "exit": 0,
+          "stdout": "ok\n",
+          "stderr": ""
+        },
+        "seconds": 2.9266041591763496
+      },
+      {
+        "file": "tests/corners/c11_optimization/typed_numeric_region.y0",
+        "mode": "0",
+        "level": "y1",
+        "sha256": "56ec9912b4dfd1815eb2d360f5629cee4e32a7c57e92a1cc4330f024722ab754",
+        "passed": true,
+        "compile": {
+          "exit": 0,
+          "stdout": "",
+          "stderr": ""
+        },
+        "run": {
+          "exit": 0,
+          "stdout": "ok\n",
+          "stderr": ""
+        },
+        "seconds": 1.070316469995305
+      },
+      {
+        "file": "tests/corners/c11_optimization/typed_numeric_region.y0",
+        "mode": "2",
+        "level": "y1",
+        "sha256": "56ec9912b4dfd1815eb2d360f5629cee4e32a7c57e92a1cc4330f024722ab754",
+        "passed": true,
+        "compile": {
+          "exit": 0,
+          "stdout": "",
+          "stderr": ""
+        },
+        "run": {
+          "exit": 0,
+          "stdout": "ok\n",
+          "stderr": ""
+        },
+        "seconds": 2.2597023060079664
+      },
+      {
+        "file": "tests/corners/c11_optimization/typed_numeric_region.y0",
+        "mode": "x",
+        "level": "y1",
+        "sha256": "56ec9912b4dfd1815eb2d360f5629cee4e32a7c57e92a1cc4330f024722ab754",
+        "passed": true,
+        "compile": {
+          "exit": 0,
+          "stdout": "",
+          "stderr": ""
+        },
+        "run": {
+          "exit": 0,
+          "stdout": "ok\n",
+          "stderr": ""
+        },
+        "seconds": 2.6926182250026613
+      }
+    ]
+  },
+  "c11_f32": {
+    "compiler": "/data/codex/g1-linux-validation-20261207/build/g0/y1-g0c",
+    "compiler_sha256": "be94be5121dbf800f6fee8e4bb622cd81381fa2bd305a102424d62c8b50681e4",
+    "total": 6,
+    "passed": 6,
+    "skipped": 2,
+    "observations": [
+      {
+        "file": "tests/corners/c11_optimization/typed_numeric_inexact.y0",
+        "mode": "0",
+        "level": "y0",
+        "sha256": "98f77e2f4414537b1f2cc45beadf222af76b993997fff25c1a50bde5699a8b82",
+        "passed": true,
+        "compile": {
+          "exit": 0,
+          "stdout": "",
+          "stderr": ""
+        },
+        "run": {
+          "exit": 1,
+          "stdout": "before\n",
+          "stderr": "/tmp/yy42-compiler-tests-c1eeb3aa1cc24ef49862cfe178acfce6/0/entry.y0:6:25: error: inexact integer to float conversion\n"
+        },
+        "seconds": 0.42095469892956316
+      },
+      {
+        "file": "tests/corners/c11_optimization/typed_numeric_inexact.y0",
+        "mode": "2",
+        "level": "y0",
+        "sha256": "98f77e2f4414537b1f2cc45beadf222af76b993997fff25c1a50bde5699a8b82",
+        "passed": true,
+        "compile": {
+          "exit": 0,
+          "stdout": "",
+          "stderr": ""
+        },
+        "run": {
+          "exit": 1,
+          "stdout": "before\n",
+          "stderr": "/tmp/yy42-compiler-tests-c1eeb3aa1cc24ef49862cfe178acfce6/1/entry.y0:6:25: error: inexact integer to float conversion\n"
+        },
+        "seconds": 1.0381629159674048
+      },
+      {
+        "file": "tests/corners/c11_optimization/typed_numeric_inexact.y0",
+        "mode": "x",
+        "skipped": true,
+        "passed": true
+      },
+      {
+        "file": "tests/corners/c11_optimization/typed_numeric_inexact.y0",
+        "mode": "0",
+        "level": "y1",
+        "sha256": "98f77e2f4414537b1f2cc45beadf222af76b993997fff25c1a50bde5699a8b82",
+        "passed": true,
+        "compile": {
+          "exit": 0,
+          "stdout": "",
+          "stderr": ""
+        },
+        "run": {
+          "exit": 1,
+          "stdout": "before\n",
+          "stderr": "/tmp/yy42-compiler-tests-c1eeb3aa1cc24ef49862cfe178acfce6/3/entry.y1:6:25: error: inexact integer to float conversion\n"
+        },
+        "seconds": 0.48105415888130665
+      },
+      {
+        "file": "tests/corners/c11_optimization/typed_numeric_inexact.y0",
+        "mode": "2",
+        "level": "y1",
+        "sha256": "98f77e2f4414537b1f2cc45beadf222af76b993997fff25c1a50bde5699a8b82",
+        "passed": true,
+        "compile": {
+          "exit": 0,
+          "stdout": "",
+          "stderr": ""
+        },
+        "run": {
+          "exit": 1,
+          "stdout": "before\n",
+          "stderr": "/tmp/yy42-compiler-tests-c1eeb3aa1cc24ef49862cfe178acfce6/4/entry.y1:6:25: error: inexact integer to float conversion\n"
+        },
+        "seconds": 1.047082221135497
+      },
+      {
+        "file": "tests/corners/c11_optimization/typed_numeric_inexact.y0",
+        "mode": "x",
+        "skipped": true,
+        "passed": true
+      }
+    ]
+  },
+  "errors": [
+    {
+      "case": "overflow",
+      "mode": "0",
+      "passed": true,
+      "exit": 1,
+      "stdout": "unwind-ok\n",
+      "stderr": "/tmp/yy42-native-writeback-51389f36b2e94a389ea0ed7dc0355106/overflow-0/entry.y1:1:58: error: integer overflow or conversion outside target range\n"
+    },
+    {
+      "case": "bounds",
+      "mode": "0",
+      "passed": true,
+      "exit": 1,
+      "stdout": "unwind-ok\n",
+      "stderr": "/tmp/yy42-native-writeback-51389f36b2e94a389ea0ed7dc0355106/bounds-0/entry.y1:1:51: error: array index out of bounds\n"
+    },
+    {
+      "case": "float-bounds",
+      "mode": "0",
+      "passed": true,
+      "exit": 1,
+      "stdout": "unwind-ok\n",
+      "stderr": "/tmp/yy42-native-writeback-51389f36b2e94a389ea0ed7dc0355106/float-bounds-0/entry.y1:1:53: error: array index out of bounds\n"
+    },
+    {
+      "case": "float-division",
+      "mode": "0",
+      "passed": true,
+      "exit": 1,
+      "stdout": "unwind-ok\n",
+      "stderr": "/tmp/yy42-native-writeback-51389f36b2e94a389ea0ed7dc0355106/float-division-0/entry.y1:1:59: error: division by zero\n"
+    },
+    {
+      "case": "float-overflow",
+      "mode": "0",
+      "passed": true,
+      "exit": 1,
+      "stdout": "unwind-ok\n",
+      "stderr": "/tmp/yy42-native-writeback-51389f36b2e94a389ea0ed7dc0355106/float-overflow-0/entry.y1:1:61: error: non-finite arithmetic result\n"
+    },
+    {
+      "case": "mixed-unsigned-overflow",
+      "mode": "0",
+      "passed": true,
+      "exit": 1,
+      "stdout": "unwind-ok\n",
+      "stderr": "/tmp/yy42-native-writeback-51389f36b2e94a389ea0ed7dc0355106/mixed-unsigned-overflow-0/entry.y1:1:89: error: integer overflow or conversion outside target range\n"
+    },
+    {
+      "case": "overflow",
+      "mode": "2",
+      "passed": true,
+      "exit": 1,
+      "stdout": "unwind-ok\n",
+      "stderr": "/tmp/yy42-native-writeback-51389f36b2e94a389ea0ed7dc0355106/overflow-2/entry.y1:1:58: error: integer overflow or conversion outside target range\n"
+    },
+    {
+      "case": "bounds",
+      "mode": "2",
+      "passed": true,
+      "exit": 1,
+      "stdout": "unwind-ok\n",
+      "stderr": "/tmp/yy42-native-writeback-51389f36b2e94a389ea0ed7dc0355106/bounds-2/entry.y1:1:51: error: array index out of bounds\n"
+    },
+    {
+      "case": "float-bounds",
+      "mode": "2",
+      "passed": true,
+      "exit": 1,
+      "stdout": "unwind-ok\n",
+      "stderr": "/tmp/yy42-native-writeback-51389f36b2e94a389ea0ed7dc0355106/float-bounds-2/entry.y1:1:53: error: array index out of bounds\n"
+    },
+    {
+      "case": "float-division",
+      "mode": "2",
+      "passed": true,
+      "exit": 1,
+      "stdout": "unwind-ok\n",
+      "stderr": "/tmp/yy42-native-writeback-51389f36b2e94a389ea0ed7dc0355106/float-division-2/entry.y1:1:59: error: division by zero\n"
+    },
+    {
+      "case": "float-overflow",
+      "mode": "2",
+      "passed": true,
+      "exit": 1,
+      "stdout": "unwind-ok\n",
+      "stderr": "/tmp/yy42-native-writeback-51389f36b2e94a389ea0ed7dc0355106/float-overflow-2/entry.y1:1:61: error: non-finite arithmetic result\n"
+    },
+    {
+      "case": "mixed-unsigned-overflow",
+      "mode": "2",
+      "passed": true,
+      "exit": 1,
+      "stdout": "unwind-ok\n",
+      "stderr": "/tmp/yy42-native-writeback-51389f36b2e94a389ea0ed7dc0355106/mixed-unsigned-overflow-2/entry.y1:1:89: error: integer overflow or conversion outside target range\n"
+    },
+    {
+      "case": "overflow",
+      "mode": "x",
+      "passed": true,
+      "exit": 1,
+      "stdout": "unwind-ok\n",
+      "stderr": "/tmp/yy42-native-writeback-51389f36b2e94a389ea0ed7dc0355106/overflow-x/entry.y1:1:58: error: integer overflow or conversion outside target range\n"
+    },
+    {
+      "case": "bounds",
+      "mode": "x",
+      "passed": true,
+      "exit": 1,
+      "stdout": "unwind-ok\n",
+      "stderr": "/tmp/yy42-native-writeback-51389f36b2e94a389ea0ed7dc0355106/bounds-x/entry.y1:1:51: error: array index out of bounds\n"
+    },
+    {
+      "case": "float-bounds",
+      "mode": "x",
+      "passed": true,
+      "exit": 1,
+      "stdout": "unwind-ok\n",
+      "stderr": "/tmp/yy42-native-writeback-51389f36b2e94a389ea0ed7dc0355106/float-bounds-x/entry.y1:1:53: error: array index out of bounds\n"
+    },
+    {
+      "case": "float-division",
+      "mode": "x",
+      "passed": true,
+      "exit": 1,
+      "stdout": "unwind-ok\n",
+      "stderr": "/tmp/yy42-native-writeback-51389f36b2e94a389ea0ed7dc0355106/float-division-x/entry.y1:1:59: error: division by zero\n"
+    },
+    {
+      "case": "float-overflow",
+      "mode": "x",
+      "passed": true,
+      "exit": 1,
+      "stdout": "unwind-ok\n",
+      "stderr": "/tmp/yy42-native-writeback-51389f36b2e94a389ea0ed7dc0355106/float-overflow-x/entry.y1:1:61: error: non-finite arithmetic result\n"
+    },
+    {
+      "case": "mixed-unsigned-overflow",
+      "mode": "x",
+      "passed": true,
+      "exit": 1,
+      "stdout": "unwind-ok\n",
+      "stderr": "/tmp/yy42-native-writeback-51389f36b2e94a389ea0ed7dc0355106/mixed-unsigned-overflow-x/entry.y1:1:89: error: integer overflow or conversion outside target range\n"
+    }
+  ],
+  "c_structure": [
+    {
+      "benchmark": "spectral-norm",
+      "n": 100,
+      "passed": true,
+      "typed_kernels": 7,
+      "stdout": "1.274219991\n",
+      "source_sha256": "fe5a95083f0bd0568d5ffc9cbb649be7ea77c16e4f15bbbce214d73fab250c22",
+      "native_sha256": "f1777968893f9b68583216e3c18ba2d5fcfd3dee40675709aef5ad1fb41bab73"
+    },
+    {
+      "benchmark": "n-body",
+      "n": 1000,
+      "passed": true,
+      "typed_kernels": 14,
+      "stdout": "-0.169075164\n-0.169087605\n",
+      "source_sha256": "29ebd118f021135143470fcbb3348358c7688dceb3261363917f708285b39919",
+      "native_sha256": "a444517e2586bffaf7327e4d6ce480151acb5b80717df9a7d0228485f863f103"
+    }
+  ],
+  "qbe": [
+    {
+      "case": "math",
+      "passed": true
+    },
+    {
+      "case": "domain",
+      "passed": true
+    },
+    {
+      "case": "finite",
+      "passed": true
+    },
+    {
+      "case": "abs_overflow",
+      "passed": true
+    },
+    {
+      "case": "loop",
+      "passed": true
+    },
+    {
+      "case": "function",
+      "passed": true
+    },
+    {
+      "case": "native_driver",
+      "passed": true
+    },
+    {
+      "case": "modules",
+      "passed": true
+    },
+    {
+      "case": "array_copy",
+      "passed": true
+    },
+    {
+      "case": "matrix",
+      "passed": true
+    },
+    {
+      "case": "results",
+      "passed": true
+    },
+    {
+      "case": "bounds",
+      "passed": true
+    },
+    {
+      "case": "shape",
+      "passed": true
+    },
+    {
+      "case": "view_invalidated",
+      "passed": true
+    },
+    {
+      "case": "position_invalidated",
+      "passed": true
+    },
+    {
+      "case": "negative_bounds",
+      "passed": true
+    },
+    {
+      "case": "negative_matrix",
+      "passed": true
+    },
+    {
+      "case": "pure_math_position",
+      "passed": true
+    },
+    {
+      "case": "assignment_invalidated",
+      "passed": true
+    },
+    {
+      "case": "unsupported",
+      "passed": true
+    },
+    {
+      "case": "no_overload",
+      "passed": true
+    },
+    {
+      "case": "readonly",
+      "passed": true
+    },
+    {
+      "case": "dynamic_parameter",
+      "passed": true
+    }
+  ],
+  "benchmark_correctness": [
+    {
+      "benchmark": "fannkuch-redux",
+      "n": 1,
+      "passed": true,
+      "stdout": "0\nPfannkuchen(1) = 0\n",
+      "source_sha256": "913bf704df147785452fea19a1166b2f8fb62b4a6059d0e534cd407e86846ff5",
+      "native_sha256": "e6ec90ed5b73c085e5baa33530849e8b1ffc5d7611ba414a0e4fc87a81bbaccb"
+    },
+    {
+      "benchmark": "fannkuch-redux",
+      "n": 5,
+      "passed": true,
+      "stdout": "11\nPfannkuchen(5) = 7\n",
+      "source_sha256": "913bf704df147785452fea19a1166b2f8fb62b4a6059d0e534cd407e86846ff5",
+      "native_sha256": "e6ec90ed5b73c085e5baa33530849e8b1ffc5d7611ba414a0e4fc87a81bbaccb"
+    },
+    {
+      "benchmark": "fannkuch-redux",
+      "n": 7,
+      "passed": true,
+      "stdout": "228\nPfannkuchen(7) = 16\n",
+      "source_sha256": "913bf704df147785452fea19a1166b2f8fb62b4a6059d0e534cd407e86846ff5",
+      "native_sha256": "e6ec90ed5b73c085e5baa33530849e8b1ffc5d7611ba414a0e4fc87a81bbaccb"
+    },
+    {
+      "benchmark": "fannkuch-redux-optimized",
+      "n": 1,
+      "passed": true,
+      "stdout": "0\nPfannkuchen(1) = 0\n",
+      "source_sha256": "a80e9fa22b03cfe1acab85f6f3370d24ac0b2421d19df9d829003bc6d1efa41f",
+      "native_sha256": "b3fff1bb7a0bcdf1f5e56a941b41d5a798a936cbaecdb6e00df33f5419060317"
+    },
+    {
+      "benchmark": "fannkuch-redux-optimized",
+      "n": 2,
+      "passed": true,
+      "stdout": "-1\nPfannkuchen(2) = 1\n",
+      "source_sha256": "a80e9fa22b03cfe1acab85f6f3370d24ac0b2421d19df9d829003bc6d1efa41f",
+      "native_sha256": "b3fff1bb7a0bcdf1f5e56a941b41d5a798a936cbaecdb6e00df33f5419060317"
+    },
+    {
+      "benchmark": "fannkuch-redux-optimized",
+      "n": 5,
+      "passed": true,
+      "stdout": "11\nPfannkuchen(5) = 7\n",
+      "source_sha256": "a80e9fa22b03cfe1acab85f6f3370d24ac0b2421d19df9d829003bc6d1efa41f",
+      "native_sha256": "b3fff1bb7a0bcdf1f5e56a941b41d5a798a936cbaecdb6e00df33f5419060317"
+    },
+    {
+      "benchmark": "fannkuch-redux-optimized",
+      "n": 7,
+      "passed": true,
+      "stdout": "228\nPfannkuchen(7) = 16\n",
+      "source_sha256": "a80e9fa22b03cfe1acab85f6f3370d24ac0b2421d19df9d829003bc6d1efa41f",
+      "native_sha256": "b3fff1bb7a0bcdf1f5e56a941b41d5a798a936cbaecdb6e00df33f5419060317"
+    },
+    {
+      "benchmark": "fannkuch-redux-optimized",
+      "n": 8,
+      "passed": true,
+      "stdout": "1616\nPfannkuchen(8) = 22\n",
+      "source_sha256": "a80e9fa22b03cfe1acab85f6f3370d24ac0b2421d19df9d829003bc6d1efa41f",
+      "native_sha256": "b3fff1bb7a0bcdf1f5e56a941b41d5a798a936cbaecdb6e00df33f5419060317"
+    },
+    {
+      "benchmark": "spectral-norm",
+      "n": 1,
+      "passed": true,
+      "stdout": "1.000000000\n",
+      "source_sha256": "fe5a95083f0bd0568d5ffc9cbb649be7ea77c16e4f15bbbce214d73fab250c22",
+      "native_sha256": "5c1b1195ccd9ceb7daef1a7379a1d71a5163b0f26f45afb89538b84e1e526ef7"
+    },
+    {
+      "benchmark": "spectral-norm",
+      "n": 3,
+      "passed": true,
+      "stdout": "1.233644501\n",
+      "source_sha256": "fe5a95083f0bd0568d5ffc9cbb649be7ea77c16e4f15bbbce214d73fab250c22",
+      "native_sha256": "5c1b1195ccd9ceb7daef1a7379a1d71a5163b0f26f45afb89538b84e1e526ef7"
+    },
+    {
+      "benchmark": "spectral-norm",
+      "n": 30,
+      "passed": true,
+      "stdout": "1.274097380\n",
+      "source_sha256": "fe5a95083f0bd0568d5ffc9cbb649be7ea77c16e4f15bbbce214d73fab250c22",
+      "native_sha256": "5c1b1195ccd9ceb7daef1a7379a1d71a5163b0f26f45afb89538b84e1e526ef7"
+    },
+    {
+      "benchmark": "spectral-norm",
+      "n": 100,
+      "passed": true,
+      "stdout": "1.274219991\n",
+      "source_sha256": "fe5a95083f0bd0568d5ffc9cbb649be7ea77c16e4f15bbbce214d73fab250c22",
+      "native_sha256": "5c1b1195ccd9ceb7daef1a7379a1d71a5163b0f26f45afb89538b84e1e526ef7"
+    },
+    {
+      "benchmark": "n-body",
+      "n": 0,
+      "passed": true,
+      "stdout": "-0.169075164\n-0.169075164\n",
+      "source_sha256": "29ebd118f021135143470fcbb3348358c7688dceb3261363917f708285b39919",
+      "native_sha256": "2be565decdf0bec31d00d029db440d70301633ecc75b58a7ae4911825fb7ecf9"
+    },
+    {
+      "benchmark": "n-body",
+      "n": 1,
+      "passed": true,
+      "stdout": "-0.169075164\n-0.169074954\n",
+      "source_sha256": "29ebd118f021135143470fcbb3348358c7688dceb3261363917f708285b39919",
+      "native_sha256": "2be565decdf0bec31d00d029db440d70301633ecc75b58a7ae4911825fb7ecf9"
+    },
+    {
+      "benchmark": "n-body",
+      "n": 1000,
+      "passed": true,
+      "stdout": "-0.169075164\n-0.169087605\n",
+      "source_sha256": "29ebd118f021135143470fcbb3348358c7688dceb3261363917f708285b39919",
+      "native_sha256": "2be565decdf0bec31d00d029db440d70301633ecc75b58a7ae4911825fb7ecf9"
+    }
+  ]
+}

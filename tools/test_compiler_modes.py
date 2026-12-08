@@ -20,11 +20,38 @@ def main():
     valid='i32[3] a; i32 sum;for(i32 i=0;i<3;i+=1){a[i]=i+1;sum+=a[i];}assert(sum==6);out("ok\\n");'
     narrowing='fn narrow(i64 n)i32{return i32(n);}i32 value=narrow(i64(2147483648));out("ok\\n");'
     readonly='const i32 value=1;value=2;'
+    lowering = """struct Record { i8 first; i32 aligned; }
+const u64 bytes=sizeof(Record[2]);
+assert(bytes==16u64);
+i32 calls;
+fn key()i64{calls+=1;return -9i64;}
+const i32 label=8;
+switch(key()){case -label-1: assert(calls==1); default: assert(false);}
+switch(18446744073709551615u64){case 18446744073709551615u64: ; default: assert(false);}
+switch(u128(1)<<80){case u128(1)<<80: ; default: assert(false);}
+switch(i128(-1)){case -1i128: ; default: assert(false);}
+switch(''){case '': ; default: assert(false);}
+switch(true){case false: assert(false); default: ;}
+i32 total;
+for(i32 i=0;i<4;i+=1){
+    switch(i){case 1: continue;case 3: break;default: total+=i;}
+    total+=10;
+}
+assert(total==22);
+out("ok\\n");
+"""
     for mode in ['0','1','2','x']:
         cases.append(('valid-'+mode,['-O'+mode],valid,0,'ok\n',''))
         cases.append(('narrow-'+mode,['-O'+mode],narrowing,0 if mode=='x' else 1,'ok\n' if mode=='x' else '','' if mode=='x' else 'overflow'))
-        cases.append(('const-'+mode,['-O'+mode,'--emit-c'],readonly,1,'','const'))
+        cases.append(('const-'+mode,['-O'+mode],readonly,1,'','const'))
     cases.extend([
+        ('emit',['--emit-c'],valid,0,'',''),
+        ('emit-lowering',['--emit-c'],lowering,0,'',''),
+        ('native-lowering',['-O0'],lowering,0,'ok\n',''),
+        ('emit-const',['--emit-c'],readonly,1,'','const'),
+        ('emit-O0',['--emit-c','-O0'],valid,1,'','native build option'),
+        ('emit-Ox',['-Ox','--emit-c'],valid,1,'','native build option'),
+        ('emit-checks',['--checks=none','--emit-c'],valid,1,'','native build option'),
         ('restore-bounds',['-Ox','--checks=bounds','--fp=strict'],'i32[1] a;while(true){a[4]=1/0;}',1,'','array index out of bounds'),
         ('restore-overflow',['-Ox','--checks=overflow','--fp=strict'],narrowing,1,'','overflow'),
         ('restore-lifetime',['-Ox','--checks=lifetime','--fp=strict'],'i32[*] a=[1];fn at()i32&{return a[0];}fn rhs()i32{a.pop();return 2;}at()=rhs();',1,'','invalidated'),
@@ -51,6 +78,15 @@ def main():
             ran=subprocess.run([str(binary)],cwd=work,capture_output=True,text=True,encoding='utf-8',timeout=30)
             code=ran.returncode;stdout=ran.stdout;stderr=ran.stderr
         passed=code==status and stdout==output and (not error or error in stderr)
+        if name=='emit':
+            passed &= bool(manifest) and manifest['optimization'] is None and manifest['checks']==511 and manifest['floating_point']=='strict'
+        if name=='emit-lowering' and manifest:
+            generated = '\n'.join(Path(path).read_text(encoding='utf-8') for path in manifest['sources'])
+            passed &= all(fragment in generated for fragment in
+                          ['#line 1 ', 'input.y1"', 'switch(selector.character)', 'switch(selector.integer.negative',
+                           'case UINT64_C(18446744073709551615)', 'y_int_compare(selector.integer'])
+            passed &= all(fragment not in generated for fragment in
+                          ['->literal_value=', '->constant=', '->dimensions.data', '->arms.data', 'y_layout('])
         if name.startswith('valid-'):
             passed &= manifest.get('checks')==(0 if name.endswith('x') else 511)
         if name=='shared':

@@ -22,6 +22,8 @@ typedef struct {
     size_t count;
     YLoc loc;
     YVec results;
+    YValue result_values[8];
+    void *result_slots[8];
 } YBuiltinContext;
 typedef void (*YBuiltinHandler)(YBuiltinContext *);
 struct YBuiltin {
@@ -31,6 +33,8 @@ struct YBuiltin {
     const char *id, *runtime_symbol, *runtime_adapter;
 };
 const YBuiltin *y_builtin_specs(size_t *);
+YNumberUnary y_builtin_number_unary(const YBuiltin *);
+YNumberBinary y_builtin_number_binary(const YBuiltin *);
 #define Y_BUILTIN(id, module, signature, handler, effects)
 #define Y_RUNTIME(id, module, signature, kind, symbol, effects) void y_adapter_##id(YBuiltinContext *);
 #include "../builtins/table.def"

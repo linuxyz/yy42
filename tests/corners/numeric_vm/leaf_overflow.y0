@@ -1,0 +1,3 @@
+// test: {"phase":"runtime","error":"non-finite arithmetic result","stdout":""}
+fn multiply(f64 x) f64 { return x * x; }
+f64 answer = multiply(1e300);

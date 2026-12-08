@@ -62,14 +62,22 @@ def main():
     for mode_index,mode in enumerate(a.modes):
         cfile=work/('fannkuch-O'+mode+'.c11')
         if not a.run_only:
-            subprocess.run([str(sdks['llvm']/'y1-g0c.exe'),'--emit-c','-O'+mode,str(source),'-o',str(cfile)],check=True)
-        emitted=json.loads(Path(str(cfile)+'.build.json').read_text(encoding='utf-8'))
+            if mode == 'x':
+                # Ox has its own native check policy. Retain that build's C.
+                seed = work/'fannkuch-Ox.exe'
+                subprocess.run([str(sdks['llvm']/'y1-g0c.exe'),'-Ox','--keep-c',str(source),'-o',str(seed)],check=True)
+            else:
+                subprocess.run([str(sdks['llvm']/'y1-g0c.exe'),'--emit-c',str(source),'-o',str(cfile)],check=True)
+        manifest = work/'fannkuch-Ox.exe.build.json' if mode == 'x' else Path(str(cfile)+'.build.json')
+        if a.run_only and not manifest.exists():
+            manifest = Path(str(cfile)+'.build.json')
+        emitted=json.loads(manifest.read_text(encoding='utf-8'))
         c_sources=[Path(x) for x in emitted['sources']]
         c_digest=hashlib.sha256(''.join(digest(p) for p in c_sources).encode('ascii')).hexdigest()
         for name in (list(sdks) if mode_index%2==0 else list(reversed(sdks))):
             sdk=sdks[name];binary=work/(name+'-O'+mode+'.exe');binaries[(mode,name)]=binary
             command=[toolchains[name]['cc'],'-std=c11','-pedantic-errors','-w','-O'+('3' if mode=='x' else mode),
-                     *(['-ffast-math'] if mode=='x' else []),'-I'+str(sdk/'include'),*map(str,c_sources),str(sdk/'liby1_native.a'),
+                     *(['-ffast-math'] if mode=='x' else ['-ffp-contract=off']),'-I'+str(sdk/'include'),*map(str,c_sources),str(sdk/'liby1_native.a'),
                      str(sdk/'liby1_runtime.a'),'-lws2_32','-lshell32','-Wl,--stack,67108864','-o',str(binary)]
             start=time.perf_counter();built=(subprocess.CompletedProcess(command,0,'','') if a.run_only else subprocess.run(command,capture_output=True,text=True,encoding='utf-8',timeout=240))
             observation=dict(toolchain=name,mode=mode,command=command,seconds=None if a.run_only else time.perf_counter()-start,exit=built.returncode,reused=a.run_only,

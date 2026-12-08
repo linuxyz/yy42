@@ -1,4 +1,5 @@
 #include "compiler.h"
+#include "analysis.h"
 #include "platform.h"
 #include "y1_std.h"
 #include <errno.h>
@@ -23,9 +24,19 @@ static YVec command(Y*y,YVec args,YCOutput*generated){
     y_push(y,generated->tool_directory?&generated->tool_files:&generated->files,response);char*flag=y_alloc(y,strlen(response)+2);sprintf(flag,"@%s",response);YVec actual={0};y_push(y,&actual,effective.data[0]);y_push(y,&actual,flag);
     Y1String*argv=y_alloc(y,actual.size*sizeof(*argv));for(size_t i=0;i<actual.size;++i){const char*s=actual.data[i];argv[i]=(Y1String){s,strlen(s)};}
     const char*cwd=generated->tool_directory?generated->tool_directory:"";
-    Y1ProcessResult result;y_runtime_check(y,y1_process_run(y_runtime(y),(Y1Strings){argv,actual.size},(Y1String){"",0},(Y1String){cwd,strlen(cwd)},&result),(YLoc){0});
+    Y1ProcessResult result;
+    Y1Context *runtime = y_runtime(y);
+    Y1Status status = y1_process_run(runtime, (Y1Strings){argv,actual.size},
+                                   (Y1String){"",0}, (Y1String){cwd,strlen(cwd)}, &result);
+    if (status != Y1_OK)
+        y_fail(y, (YLoc){0}, "[E1904] cannot run C compiler '%s': %s; generated C: %s",
+               argv[0].data, y1_error(runtime), generated->directory);
     fwrite(result.output.data,1,result.output.size,stdout);fwrite(result.error.data,1,result.error.size,stderr);
-    if(result.code)y_fail(y,(YLoc){0},"C compiler failed (exit %d); C workspace: %s",result.code,directory);
+    if (result.error.size && result.error.data[result.error.size - 1] != '\n') fputc('\n', stderr);
+    if (result.code)
+        y_fail(y, (YLoc){0},
+               "[E1905] C compiler '%s' failed (exit %d) while building '%s'; generated C: %s; response file: %s",
+               argv[0].data, result.code, (const char *)args.data[args.size-1], generated->directory, response);
     if(generated->tool_directory){char*binary=join(y,generated->tool_directory,"program.exe");y_push(y,&generated->tool_files,binary);y_c_copy(y,binary,args.data[args.size-1],true);}
     return actual;
 }
@@ -33,7 +44,7 @@ static void json_string(FILE*out,const char*s){fputc('"',out);if(s)for(;*s;++s){
 static void manifest(Y*y,const YCOptions*options,const YCOutput*generated,YVec command_line,YVec invocation){
     char*name=y_alloc(y,strlen(options->output)+12);sprintf(name,"%s.build.json",options->output);
     FILE*out=y_open_file(y,(YText){name,strlen(name)},"wb");if(!out)y_fail(y,(YLoc){name,1,1},"cannot create build manifest");
-    fprintf(out,"{\n  \"aot_abi\":%d,\n  \"optimization\":\"O%s\",\n  \"checks\":%u,\n  \"floating_point\":\"%s\",\n  \"runtime_linkage\":\"%s\",\n  \"entry\":",Y1_AOT_ABI,options->optimization==3?"x":options->optimization==2?"2":options->optimization==1?"1":"0",options->checks,options->fast_float?"fast":"strict",options->shared?"shared":"static");
+    fprintf(out,"{\n  \"aot_abi\":%d,\n  \"optimization\":%s,\n  \"checks\":%u,\n  \"floating_point\":\"%s\",\n  \"runtime_linkage\":\"%s\",\n  \"entry\":",Y1_AOT_ABI,options->emit_only?"null":options->optimization==3?"\"Ox\"":options->optimization==2?"\"O2\"":options->optimization==1?"\"O1\"":"\"O0\"",options->checks,options->fast_float?"fast":"strict",options->shared?"shared":"static");
     json_string(out,y->entry);fputs(",\n  \"command\":[",out);
     for(size_t i=0;i<command_line.size;++i){if(i)fputc(',',out);json_string(out,command_line.data[i]);}
     fputs("],\n  \"invocation\":[",out);for(size_t i=0;i<invocation.size;++i){if(i)fputc(',',out);json_string(out,invocation.data[i]);}
@@ -54,30 +65,39 @@ static void copy_support(Y*y,const char*name,const char*output,bool required){
 }
 int y_compiler_cli(int argc,char**argv){
     Y*y=calloc(1,sizeof(*y));if(!y)return 1;
-    if(setjmp(y->failure)){fprintf(stderr,"%s:%d:%d: error: %s\n",y->error_loc.file?y->error_loc.file:"y1-g0c",y->error_loc.line,y->error_loc.column,y->error);y_destroy(y);free(y);return 1;}
+    if (setjmp(y->failure)) {
+        YLoc loc = y->error_loc;
+        if (loc.file) fprintf(stderr, "%s:%d:%d: error: %s\n", loc.file, loc.line, loc.column, y->error);
+        else fprintf(stderr, "y1-g0c: error: %s\n", y->error);
+        y_destroy(y);
+        free(y);
+        return 1;
+    }
     y_init(y);YCOptions options={0};options.optimization=2;options.checks=Y_CHECK_ALL;
     char*executable=y_executable_file(y,argv[0]);char*last=strrchr(executable,'/');char*back=strrchr(executable,'\\');if(back&&(!last||back>last))last=back;
     if(!last)y_fail(y,(YLoc){0},"cannot resolve compiler directory");y->executable_directory=y_string(y,executable,(size_t)(last-executable));y->stdlib=join(y,y->executable_directory,"lib");
+    const char*native_option=NULL;
     for(int i=1;i<argc;++i){const char*a=argv[i];
-        if(!strcmp(a,"--help")){puts("y1-g0c [-O0|-O1|-O2|-Ox] [--emit-c] [--keep-c] [--cc path] [--stdlib path] [-o output] entry.y0|entry.y1\n  --emit-c: output is a directory containing _main.c and module .c/.h files\n  --keep-c: keep output.c11/ after native compilation\n  --checks=all|none|overflow,division,shift,bounds,shape,nil,lifetime,duplicate-target,finite\n  --fp=strict|fast  --runtime-linkage=static|shared");y_destroy(y);free(y);return 0;}
-        if(!strcmp(a,"--version")){puts("y1-g0c 0.2.0 (C11 native compiler; AOT ABI 2)");y_destroy(y);free(y);return 0;}
-        if(!strcmp(a,"-O0")||!strcmp(a,"-O1")||!strcmp(a,"-O2")||!strcmp(a,"-Ox")){options.optimization=a[2]=='x'?3:a[2]-'0';options.checks=options.optimization==3?0:Y_CHECK_ALL;options.fast_float=options.optimization==3;}
+        if(!strcmp(a,"--help")){puts("y1-g0c --emit-c [--stdlib path] [-o directory] entry.y0|entry.y1\n  y1-g0c [-O0|-O1|-O2|-Ox] [--keep-c] [--cc path] [--stdlib path] [-o executable] entry.y0|entry.y1\n  --emit-c: output is a directory containing _main.c and module .c/.h files\n  --keep-c: keep output.c11/ after native compilation\n  --checks=all|none|overflow,division,shift,bounds,shape,nil,lifetime,duplicate-target,finite\n  --fp=strict|fast  --runtime-linkage=static|shared");y_destroy(y);free(y);return 0;}
+        if(!strcmp(a,"--version")){printf("y1-g0c 0.4.1 (C11 native compiler; AOT ABI %d)\n",Y1_AOT_ABI);y_destroy(y);free(y);return 0;}
+        if(!strcmp(a,"-O0")||!strcmp(a,"-O1")||!strcmp(a,"-O2")||!strcmp(a,"-Ox")){native_option=a;options.optimization=a[2]=='x'?3:a[2]-'0';options.checks=options.optimization==3?0:Y_CHECK_ALL;options.fast_float=options.optimization==3;}
         else if(!strcmp(a,"--emit-c"))options.emit_only=true;
-        else if(!strcmp(a,"--keep-c"))options.keep_c=true;
-        else if(!strncmp(a,"--checks=",9))options.checks=parse_checks(y,a+9);
-        else if(!strcmp(a,"--fp=strict"))options.fast_float=false;
-        else if(!strcmp(a,"--fp=fast"))options.fast_float=true;
-        else if(!strcmp(a,"--runtime-linkage=static"))options.shared=false;
-        else if(!strcmp(a,"--runtime-linkage=shared"))options.shared=true;
+        else if(!strcmp(a,"--keep-c")){native_option=a;options.keep_c=true;}
+        else if(!strncmp(a,"--checks=",9)){native_option=a;options.checks=parse_checks(y,a+9);}
+        else if(!strcmp(a,"--fp=strict")){native_option=a;options.fast_float=false;}
+        else if(!strcmp(a,"--fp=fast")){native_option=a;options.fast_float=true;}
+        else if(!strcmp(a,"--runtime-linkage=static")){native_option=a;options.shared=false;}
+        else if(!strcmp(a,"--runtime-linkage=shared")){native_option=a;options.shared=true;}
         else if(!strcmp(a,"--cc")||!strcmp(a,"--stdlib")||!strcmp(a,"-o")){
-            if(++i==argc)y_fail(y,(YLoc){0},"missing value for %s",a);
-            if(!strcmp(a,"--cc"))options.cc=argv[i];else if(!strcmp(a,"--stdlib"))y->stdlib=argv[i];else options.output=argv[i];
-        }else if(a[0]=='-')y_fail(y,(YLoc){0},"unknown option: %s",a);
-        else if(options.entry)y_fail(y,(YLoc){0},"multiple entry files");else options.entry=a;
+            if(++i==argc)y_fail(y,(YLoc){0},"[E1901] missing value for %s",a);
+            if(!strcmp(a,"--cc")){native_option=a;options.cc=argv[i];}else if(!strcmp(a,"--stdlib"))y->stdlib=argv[i];else options.output=argv[i];
+        }else if(a[0]=='-')y_fail(y,(YLoc){0},"[E1901] unknown option: %s",a);
+        else if(options.entry)y_fail(y,(YLoc){0},"[E1901] multiple entry files");else options.entry=a;
     }
-    if(!options.entry)y_fail(y,(YLoc){0},"an entry file is required; use --help");
+    if(options.emit_only&&native_option)y_fail(y,(YLoc){0},"[E1901] %s is a native build option and cannot be used with --emit-c",native_option);
+    if(!options.entry)y_fail(y,(YLoc){0},"[E1901] an entry file is required; use --help");
     if(options.fast_float&&(options.checks&Y_CHECK_FINITE))y_fail(y,(YLoc){0},"finite checks require --fp=strict");
-    y->entry=y_absolute_file(y,options.entry);YNode*root=y_parse(y,y_source(y,y_read(y,y->entry),y->entry),y->entry);y->current=y->globals=y_env(y,y->prelude,y->entry);y_check(y,root,y->globals);
+    YNode *root = y_check_file(y, options.entry);
     if(!options.output){
         const char*name=strrchr(options.entry,'/');const char*b=strrchr(options.entry,'\\');if(b&&(!name||b>name))name=b;name=name?name+1:options.entry;
         const char*dot=strrchr(name,'.');char*p=y_string(y,name,dot?(size_t)(dot-name):strlen(name));
@@ -91,8 +111,8 @@ int y_compiler_cli(int argc,char**argv){
     }
     Y1String absolute_output;y_runtime_check(y,y1_fs_absolute(y_runtime(y),(Y1String){options.output,strlen(options.output)},&absolute_output),(YLoc){0});options.output=y_string(y,absolute_output.data,absolute_output.size);
     if(!options.emit_only){
-        if(y_same_file(y,y->entry,options.output))y_fail(y,(YLoc){y->entry,1,1},"native output would overwrite a source module");
-        for(size_t i=0;i<y->modules.size;++i){YModule*m=y->modules.data[i];if(m->tree&&y_same_file(y,m->file,options.output))y_fail(y,(YLoc){m->file,1,1},"native output would overwrite a source module");}
+        if(y_same_file(y,y->entry,options.output))y_fail(y,(YLoc){y->entry,1,1},"[E1903] native output would overwrite a source module");
+        for(size_t i=0;i<y->modules.size;++i){YModule*m=y->modules.data[i];if(m->tree&&y_same_file(y,m->file,options.output))y_fail(y,(YLoc){m->file,1,1},"[E1903] native output would overwrite a source module");}
     }
     const char*directory=options.output;
     if(!options.emit_only){char*p=y_alloc(y,strlen(options.output)+5);sprintf(p,"%s.c11",options.output);directory=p;}

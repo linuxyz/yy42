@@ -1,0 +1,8 @@
+// test: {"phase":"compile"}
+struct Inner { i32 value; }
+struct Outer { Inner inner; }
+fn use(i32 value) {}
+
+Outer outer;
+out("must not execute\n");
+if (false) { use(outer); }

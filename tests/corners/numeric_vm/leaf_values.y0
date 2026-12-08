@@ -1,0 +1,39 @@
+// test: {"stdout":"ok\n"}
+f64[3] values = [1.25, 2.5, 5.0];
+i32 effects;
+fn read(i32 index) f64 { return values[index]; }
+fn change(i32 index, f64 value) f64 { values[index] = value; effects += 1; return value; }
+fn calculate(f64 x, i32 n) f64 {
+    f64 total;
+    for (i32 i = 0; i < n; i += 1) {
+        if (i == 1) { continue; }
+        total += x;
+        if (i == 3) { break; }
+    }
+    return total;
+}
+fn rounding(f32 x) f32 { return (x + 1f32) - x; }
+fn unsigned(u32 x) u32 { return x >> 1u32; }
+fn convert(f64 x) i32 { return i32(x); }
+fn widen(i32 x) f64 { return x; }
+fn duplicate(i32 _, f64 x, i32 _) f64 { return x; }
+assert(read(-1) == 5.0);
+assert(calculate(1.5, 6) == 4.5);
+assert(rounding(16777216f32) == 0f32);
+assert(unsigned(4294967295u32) == 2147483647u32);
+assert(convert(-2.9) == -2);
+assert(widen(-123) == -123.0);
+assert(duplicate(1, 2.5, 3) == 2.5);
+assert(read(0) + change(0, 9.0) == 10.25);
+assert(effects == 1 && values[0] == 9.0);
+assert(true || read(10) == 0.0);
+assert(!(false && read(10) == 0.0));
+assert((true ? 4.5 : read(10)) == 4.5);
+fn(f64, i32) f64 dynamic = calculate;
+assert(dynamic(2.0, 6) == 6.0);
+i32 defaultValue = 2;
+fn defaults(i32 n = defaultValue) f64 { return n; }
+assert(defaults() == 2.0);
+defaultValue = 3;
+assert(defaults() == 3.0);
+out("ok\n");

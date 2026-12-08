@@ -1,0 +1,9 @@
+// test: {}
+fn compute(i32 index)i32{
+    i32[2] values;
+    values[-1]=9;
+    if(index<0||values[index]==0){return values[-1];}
+    return 0;
+}
+assert(compute(-9)==9&&compute(0)==9);
+out("ok\n");

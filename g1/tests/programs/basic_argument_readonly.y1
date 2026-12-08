@@ -1,0 +1,3 @@
+// test: {"phase":"compile"}
+out("must not execute\n");
+fn bad(i32 value){$1=2;}

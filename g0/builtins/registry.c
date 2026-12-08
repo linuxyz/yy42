@@ -11,13 +11,25 @@ static const YBuiltin descriptors[] = {
 #undef Y_BUILTIN
 #undef Y_RUNTIME
 const YBuiltin *y_builtin_specs(size_t *count){*count=sizeof(descriptors)/sizeof(*descriptors);return descriptors;}
+/* Resolve the typed runtime entry while preparing the AST, not while calling. */
+YNumberUnary y_builtin_number_unary(const YBuiltin *spec) {
+    if(!spec || !spec->runtime_adapter || !spec->runtime_symbol || strcmp(spec->runtime_adapter,"MATH1"))return NULL;
+#define Y1_MATH_UNARY(name, domain, message) if(!strcmp(spec->runtime_symbol,"y1_math_" #name))return y1_math_##name;
+#include "y1_math.def"
+#undef Y1_MATH_UNARY
+    return NULL;
+}
+YNumberBinary y_builtin_number_binary(const YBuiltin *spec) {
+    return spec && spec->runtime_adapter && spec->runtime_symbol && !strcmp(spec->runtime_adapter,"MATH2") &&
+        !strcmp(spec->runtime_symbol,"y1_math_atan2") ? y1_math_atan2 : NULL;
+}
 const YBuiltin *y_builtin_spec(const char *id) {
     for(size_t i=0;i<sizeof(descriptors)/sizeof(*descriptors);++i)
         if(!strcmp(id,descriptors[i].id))return &descriptors[i];
     return NULL;
 }
 void y_result(YBuiltinContext *c, YValue v) {
-    YValue *out = y_alloc(c->y, sizeof(*out));
+    YValue *out = c->results.size < 8 ? &c->result_values[c->results.size] : y_alloc(c->y, sizeof(*out));
     *out = v;
     y_push(c->y, &c->results, out);
 }
@@ -112,7 +124,9 @@ YValue y_builtin_call(Y *y, YFunction *f, YVec args, YVec places, YLoc loc) {
     c.count = args.size;
     c.loc = loc;
     c.places = (YCell **)places.data;
-    c.arguments = y_alloc(y, args.size * sizeof(*c.arguments));
+    YValue arguments[8];
+    c.arguments = args.size <= 8 ? arguments : y_alloc(y, args.size * sizeof(*c.arguments));
+    c.results = (YVec){c.result_slots, 0, 8};
     for (size_t i = 0; i < args.size; ++i) {
         YValue v = *(YValue *)args.data[i];
         YParam *p = f->params.data[i];
@@ -126,8 +140,24 @@ YValue y_builtin_call(Y *y, YFunction *f, YVec args, YVec places, YLoc loc) {
     for (size_t i = 0; i < c.results.size; ++i)
         if (((YValue *)c.results.data[i])->type != f->results.data[i])
             y_fail(y, loc, "builtin result type mismatch: %s", f->name);
-    y->results = c.results;
-    return c.results.size == 1 ? *(YValue *)c.results.data[0] : y_default(y, y_type(y, "void"));
+    YValue result = c.results.size == 1 ? *(YValue *)c.results.data[0] : y_default(y, y_type(y, "void"));
+    if (c.results.size <= 8) {
+        for (size_t i = 0; i < c.results.size; ++i) {
+            y->host_results[i] = *(YValue *)c.results.data[i];
+            y->host_result_slots[i] = &y->host_results[i];
+        }
+        y->results = (YVec){y->host_result_slots, c.results.size, 8};
+    } else {
+        /* Preserve a growing extension interface without returning stack slots. */
+        y->results = (YVec){0};
+        for (size_t i = 0; i < c.results.size; ++i) {
+            YValue *value = y_alloc(y, sizeof(*value)); *value = *(YValue *)c.results.data[i];
+            y_push(y, &y->results, value);
+        }
+    }
+    if (c.arguments != arguments) y1_free(y_runtime(y), c.arguments);
+    if (c.results.data != c.result_slots) y1_free(y_runtime(y), c.results.data);
+    return result;
 }
 static size_t escaped(char *out, const char *s) {
     size_t n = 0;

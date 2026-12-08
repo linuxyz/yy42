@@ -1,0 +1,28 @@
+ Percent |	Source code & Disassembly of y1-g0 for task-clock:u (182 samples, percent: local period)
+--------------------------------------------------------------------------------------------------------
+         :
+         :
+         :
+         : 3      Disassembly of section .text:
+         :
+         : 5      0000000000417860 <y_storage_alive>:
+    2.20 :   417860: xor    %eax,%eax
+   20.33 :   417862: test   %rdi,%rdi
+    0.00 :   417865: je     417895 <y_storage_alive+0x35>
+    0.55 :   417867: movzbl 0x50(%rdi),%eax
+   45.60 :   41786b: test   %al,%al
+    0.00 :   41786d: jne    4178a0 <y_storage_alive+0x40>
+   13.74 :   41786f: mov    0x58(%rdi),%rdx
+    6.04 :   417873: test   %rdx,%rdx
+    0.00 :   417876: je     417890 <y_storage_alive+0x30>
+    0.00 :   417878: cmpb   $0x0,0x50(%rdx)
+    0.00 :   41787c: jne    417895 <y_storage_alive+0x35>
+    0.00 :   41787e: mov    0x58(%rdx),%rdi
+    0.00 :   417882: test   %rdi,%rdi
+    0.00 :   417885: jne    417867 <y_storage_alive+0x7>
+    0.00 :   417887: nopw   0x0(%rax,%rax,1)
+   11.54 :   417890: mov    $0x1,%eax
+    0.00 :   417895: retq
+    0.00 :   417896: nopw   %cs:0x0(%rax,%rax,1)
+    0.00 :   4178a0: xor    %eax,%eax
+    0.00 :   4178a2: retq

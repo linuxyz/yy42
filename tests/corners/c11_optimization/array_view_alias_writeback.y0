@@ -1,0 +1,13 @@
+// test: {}
+fn increment(i32[] first,i32[] second){
+    i32 i;
+    while(i<3){
+        first[0]+=1;
+        second[0]+=1;
+        i+=1;
+    }
+}
+i32[1,2] values;
+increment(values[0],values[0]);
+assert(values[0,0]==6);
+out("ok\n");

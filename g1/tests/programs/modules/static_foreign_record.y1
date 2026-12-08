@@ -1,0 +1,7 @@
+struct Record { i32 first; i32 second; }
+fn create() Record {
+    Record result;
+    result.first = 9;
+    result.second = 3;
+    return result;
+}

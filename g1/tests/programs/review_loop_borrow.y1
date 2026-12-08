@@ -1,0 +1,11 @@
+// coding: utf-8
+// test: {"stdout":"0\n"}
+struct Counter{i32 value;fn get()i32{return this.value;}};
+using Read=fn()i32;
+Read saved;i32 turn;
+while(turn<2){
+    Counter current=Counter{value:turn};
+    if(turn==0){saved=current.get;}
+    turn+=1;
+}
+out(saved());out("\n");
