@@ -4,12 +4,12 @@ import ./tokens as tok;
 import ./parser;
 import ./positions;
 import ./scalar;
+import ./function_vm as vm;
 import ./value as v;
 import ./operators as op;
 import ./host;
 import ./host_support as h;
 import ./semantics;
-import std/fs as hostfiles;
 import sys/fs as paths;
 
 class CallResult {
@@ -22,6 +22,14 @@ class Flow {
     str kind;
     v.Value[*] values;
     v.Place position;
+};
+const Flow _normal = new();
+struct Module {
+    str path;
+    ast.Node tree;
+    v.Environment scope;
+    semantics.Scope exports;
+    i32 state; // 0 discovering, 1 checked, 2 executing, 3 complete, 4 discovered
 };
 class Engine {
     fn(Engine,ast.Node,v.Environment)v.Value evaluate;
@@ -36,34 +44,28 @@ class Engine {
     fn(Engine,const str) v.Value default_value;
     v.Environment globals;
     ast.Node[*] functions;
-    str[*] alias_names;
-    str[*] alias_types;
-    i32[*] alias_modules;
+    positions.TypeAlias[*] aliases;
     str[*] arguments;
-    str[*] module_names;
-    str[*] module_paths;
     i32 depth;
     ast.Node[*] types;
-    v.Environment[*] module_scopes;
-    str[*] source_paths;
-    ast.Node[*] module_trees;
-    i32[*] module_states; // 0 preparing, 1 prepared, 2 executing, 3 complete
+    Module[*] modules;
     i32 current_module;
     i32 next_declaration;
     str library;
     str entry;
     v.Value[*] literals;
     scalar.Plan[*] scalar_plans;
+    vm.Plan[*] function_plans;
     v.Value[*] temporaries;
     v.Frame[*] frames;
     ast.Node[*] declarations;
-    semantics.Scope[*] semantic_scopes;
 };
 // This pass runs over the parsed unit before any guest statement executes.
 fn prepare_literals(Engine engine,ast.Node node){
     if(node==nil){return;}
     if(node.kind=="variable"&&node.declaration_id<0){node.declaration_id=engine.next_declaration;engine.next_declaration+=1;}
-    if(node.kind=="literal"&&node.literal_id<0){
+    if(node.kind=="literal"){
+        if(node.literal_id>=0){return;}
         v.Value value;
         if(node.token_kind==tok.STRING){value=v.text(node.text);}
         else if(node.token_kind==tok.CHARACTER){char character;for(char part:node.text){character=part;}value=v.character(character);}
@@ -71,22 +73,22 @@ fn prepare_literals(Engine engine,ast.Node node){
         else if(node.text=="nil"){value=new v.Value();}
         else {value=op.literal_number(node.text);}
         node.literal_id=engine.literals.len;engine.literals.append(value);
+        return;
     }
     prepare_literals(engine,node.left);prepare_literals(engine,node.right);prepare_literals(engine,node.condition);
     prepare_literals(engine,node.body);prepare_literals(engine,node.other);prepare_literals(engine,node.step);
     for(ast.Node arg:node.args){prepare_literals(engine,arg);}for(ast.Node child:node.nodes){prepare_literals(engine,child);}
     for(ast.Node parameter:node.params){prepare_literals(engine,parameter);}
 }
-fn scope_types(v.Environment scope)scalar.Types {
-    scalar.Types types=new();if(scope.parent!=nil){types.parent=scope_types(scope.parent);}
-    for(i32 i=0;i<scope.names.len;i+=1){
-        v.Place place=scope.slots[i];if(place.slot.alive&&place.slot.value!=nil){types.bind(scope.names[i],place.slot.value.type);}
-    }
-    return types;
-}
 fn prepare_regions(Engine engine,ast.Node node,scalar.Types types,bool position_result=false){
     if(node==nil){return;}
-    if(node.kind=="function"||node.kind=="class"||node.kind=="struct"){return;}
+    if(node.kind=="class"||node.kind=="struct"){
+        node.module_id=types.module();
+        types.records.append(node);
+        return;
+    }
+    if(node.kind=="alias"){types.alias(node.text,node.type);return;}
+    if(node.kind=="function"){return;}
     if(node.kind=="while"||node.kind=="for"){
         if(!position_result){
             scalar.Plan plan=scalar.compile(node,types,engine.literals);
@@ -103,43 +105,62 @@ fn prepare_regions(Engine engine,ast.Node node,scalar.Types types,bool position_
         prepare_regions(engine,node.other,new scalar.Types(parent:types),position_result);return;
     }
     if(node.kind=="each"){
+        if(node.ref_each&&!position_result){
+            scalar.Plan ref_plan=scalar.compile(node,types,engine.literals);
+            if(ref_plan!=nil){node.scalar_plan=engine.scalar_plans.len;engine.scalar_plans.append(ref_plan);return;}
+        }
         if(node.left.kind=="variable"){types.bind(node.left.text,node.left.type);}
         prepare_regions(engine,node.body,new scalar.Types(parent:types),position_result);
     }
 }
 fn resolve_in(Engine engine, const str type,i32 module_id) str {
-    i32 bracket = index(type, "[");
+    i32 bracket = v.array_start(type);
     str base = bracket < 0 ? type : substr(type, 0, bracket);
     str tail = bracket < 0 ? "" : substr(type, bracket);
-    for (i32 i = engine.alias_names.len - 1; i >= 0; i -= 1) {
-        if (base == engine.alias_names[i] && engine.alias_modules[i]==module_id) { return engine.alias_types[i] + tail; }
+    for (i32 i = engine.aliases.len - 1; i >= 0; i -= 1) {
+        if (base == engine.aliases[i].name && engine.aliases[i].module_id==module_id) { return v.with_array_suffix(engine.aliases[i].type,tail); }
     }
-    for(ast.Node record:engine.types){if(record.module_id==module_id && record.text==base){return record.identity+tail;}}
+    for(ref record:engine.types){if(record.module_id==module_id && record.text==base){return record.identity+tail;}}
     return type;
 }
 fn resolve(Engine engine,const str type)str{return resolve_in(engine,type,engine.current_module);}
 fn truth(v.Value value) bool { assert(value.type == "bool", "condition requires bool"); return value.flag; }
 fn collect(Engine engine) {
     if(!v.has_objects()){return;}
-    v.Value[*] roots = engine.temporaries;
-    for (v.Environment module_scope : engine.module_scopes) {
-        for (v.Cell slot : module_scope.frame.owned) { if (slot.alive) { roots.append(slot.value); } }
+    v.begin_collection();
+    for(ref root:engine.temporaries){v.mark(root);}
+    for (ref module : engine.modules) {
+        for (ref slot : module.scope.frame.owned) { if (slot.alive) { v.mark(slot.value); } }
     }
-    for (v.Frame frame : engine.frames) {
-        for (v.Cell local_slot : frame.owned) { if (local_slot.alive) { roots.append(local_slot.value); } }
+    for (ref frame : engine.frames) {
+        for (ref local_slot : frame.owned) { if (local_slot.alive) { v.mark(local_slot.value); } }
     }
-    v.collect(roots);
+    v.sweep();
 }
 fn trim_temporaries(Engine engine, i32 start) {
     while (engine.temporaries.len > start) { engine.temporaries.pop(); }
 }
-fn at_index(v.Value array, v.Value index_value) v.Cell {
+fn evaluate_condition(Engine engine,ast.Node node,v.Environment scope)bool {
+    i32 start=engine.temporaries.len;
+    bool selected=truth(engine.evaluate(engine,node,scope));
+    trim_temporaries(engine,start);
+    return selected;
+}
+fn at_index(v.Value array, v.Value index_value) i32 {
     v.check_value(array);
+    i32 count=v.count(array);
+    if(index_value.small_valid){
+        i32 index=index_value.small_integer;
+        if(index<0){index+=count;}
+        assert(index>=0&&index<count,"array index out of bounds");
+        return index;
+    }
     assert(v.is_integer(index_value.type), "array index requires integer");
+    assert(!index_value.unsigned_high,"array index out of bounds");
     i256 offset = index_value.integer;
-    if (offset < i256(0)) { offset += i256(array.items.len); }
-    assert(offset >= i256(0) && offset < i256(array.items.len), "array index out of bounds");
-    return array.items[i32(offset)];
+    if (offset < i256(0)) { offset += i256(count); }
+    assert(offset >= i256(0) && offset < i256(count), "array index out of bounds");
+    return i32(offset);
 }
 fn result_values(CallResult result) v.Value[*] {
     if (result.position != nil) { return [v.read(result.position)]; }
@@ -206,10 +227,33 @@ fn convert_value(Engine engine,v.Value value,const str target)v.Value {
     typed.function_id=selected;typed.overloads=[];typed.position_function=false;
     return typed;
 }
+fn module_export(Engine engine,v.Value module,const str name)v.Place {
+    assert(substr(name,0,1)!="_","private module symbol: "+name);
+    v.Place binding=engine.modules[i32(module.integer)].scope.find(name);
+    assert(binding!=nil,"unknown exported name: "+name);
+    str type=v.read(binding).type;
+    assert(type!="@module"&&type!="@system","import binding is not exported: "+name);
+    return binding;
+}
+fn method_value(Engine engine,v.Value receiver,const str name)v.Value {
+    for(ast.Node record:engine.types){
+        if(record.identity!=receiver.type){continue;}
+        v.Value method;
+        for(ast.Node declaration:record.body.nodes){
+            i32 id=declaration.method_id;
+            if(id<0||declaration.text!=name){continue;}
+            if(method==nil){method=new(type:"fn",function_id:id);}
+            method.overloads.append(id);
+        }
+        return method;
+    }
+    return nil;
+}
 fn place(Engine engine, ast.Node node, v.Environment scope) v.Place {
     if (node.kind == "name") {
         v.Place binding = scope.find(node.text);
-        assert(binding != nil, "unknown name: " + node.text); v.check(binding); return binding;
+        if(binding==nil){assert(false,"unknown name: "+node.text);}
+        v.check(binding); return binding;
     }
     if (node.kind == "call") {
         CallResult result = engine.call(engine, node, scope);
@@ -221,13 +265,15 @@ fn place(Engine engine, ast.Node node, v.Environment scope) v.Place {
         v.Place parent = engine.place(engine, node.left, scope);
         for (ast.Node subscript : node.args) {
             v.Value array = v.read(parent); assert(v.is_array(array.type), "index requires array");
-            parent = v.location(at_index(array, engine.evaluate(engine, subscript, scope)), parent.constant);
+            parent = v.element_place(array, at_index(array,engine.evaluate(engine,subscript,scope)), parent.constant);
         }
         return parent;
     }
     if (node.kind == "member") {
         Argument receiver = engine.argument(engine, node.left, scope);
-        v.Value object = receiver.value; v.check_value(object); assert(!object.vacant, "nil object access");
+        v.Value object = receiver.value;
+        if(object.type=="@module"){return module_export(engine,object,node.text);}
+        v.check_value(object); assert(!object.vacant, "nil object access");
         bool readonly = receiver.position != nil && receiver.position.constant;
         for (i32 f = 0; f < object.member_names.len; f += 1) {
             if (object.member_names[f] == node.text) {
@@ -235,28 +281,30 @@ fn place(Engine engine, ast.Node node, v.Environment scope) v.Place {
                 return v.location(object.items[f], readonly);
             }
         }
-        v.Value method_value = new(type: "fn");
-        for (i32 m = 0; m < engine.functions.len; m += 1) {
-            ast.Node method_definition = engine.functions[m];
-            if (method_definition.type == object.type && method_definition.text == node.text) {
-                assert(!method_definition.returns_position, "position-returning method cannot become function value");
-                if (method_value.function_id < 0) { method_value.function_id = m; }
-                method_value.overloads.append(m);
-            }
+        v.Value method = method_value(engine,object,node.text);
+        assert(method!=nil,"unknown field: "+node.text);
+        for(i32 overload:method.overloads){
+            assert(!engine.functions[overload].returns_position,"position-returning method cannot become function value");
         }
-        assert(method_value.function_id >= 0, "unknown field: " + node.text);
-        method_value.receiver_constant = readonly;
-        if (object.kind == "class") { method_value.receiver = object; }
-        else { assert(receiver.position != nil, "struct method requires position"); method_value.receiver_cell = receiver.position.slot; }
-        return v.location(v.cell(method_value), true);
+        method.receiver_constant = readonly;
+        if (object.kind == "class") { method.receiver = object; }
+        else {
+            assert(receiver.position != nil, "struct method requires position");
+            method.receiver_place=receiver.position.iteration==nil?receiver.position:
+                v.alias(receiver.position,false,receiver.position.region_type);
+        }
+        return v.location(v.cell(method), true);
     }
     assert(false, "expression is not assignable"); return nil;
 }
 fn evaluate_value(Engine engine, ast.Node node, v.Environment scope) v.Value {
     if (node.kind == "new") {
         ast.Node definition;
-        for (ast.Node declared_type : engine.types) { if (declared_type.identity == resolve(engine,node.type)) { definition = declared_type; } }
-        assert(definition != nil, "unknown construction type: " + node.type);
+        str identity=resolve(engine,node.type);
+        for(ast.Node declared_type:engine.types){
+            if(declared_type.identity==identity){definition=declared_type;break;}
+        }
+        if(definition==nil){assert(false,"unknown construction type: "+node.type);}
         v.Value object = new(type: definition.identity, kind: definition.kind);
         v.Value[*] explicit_values;
         for(ast.Node field_initial:node.args){
@@ -275,7 +323,7 @@ fn evaluate_value(Engine engine, ast.Node node, v.Environment scope) v.Value {
                 i32 saved_module=engine.current_module;engine.current_module=definition.module_id;
                 str field_type=resolve(engine,field_definition.type);
                 initial=field_definition.right==nil?engine.default_value(engine,field_type):
-                    convert_value(engine,engine.evaluate(engine,field_definition.right,engine.module_scopes[definition.module_id]),field_type);
+                    convert_value(engine,engine.evaluate(engine,field_definition.right,engine.modules[definition.module_id].scope),field_type);
                 engine.current_module=saved_module;
             }
             object.member_names.append(field_definition.text); object.items.append(v.cell(initial, field_definition.constant));
@@ -312,33 +360,40 @@ fn evaluate_value(Engine engine, ast.Node node, v.Environment scope) v.Value {
         }
         return v.read(engine.place(engine, node, scope));
     }
-    if (node.kind == "index") { return v.read(engine.place(engine, node, scope)); }
+    if (node.kind == "index") {
+        v.Value indexed=engine.evaluate(engine,node.left,scope);
+        for(ast.Node subscript:node.args){
+            assert(v.is_array(indexed.type),"index requires array");
+            indexed=v.element(indexed,at_index(indexed,engine.evaluate(engine,subscript,scope)));
+        }
+        return indexed;
+    }
     if (node.kind == "array") {
-        v.Value array = new(type: "@array");
-        for (ast.Node element : node.args) { array.items.append(v.cell(engine.evaluate(engine, element, scope))); }
+        v.Value array = v.array("@array");
+        for (ast.Node element : node.args) { v.append(array,engine.evaluate(engine,element,scope)); }
         return array;
     }
     if (node.kind == "member") {
         if (node.text != "len") { return v.read(engine.place(engine, node, scope)); }
         if (node.left.kind == "shape") {
             v.Value shape = engine.evaluate(engine, node.left.left, scope);
-            for (i32 dimension_index = 0; dimension_index < length(node.left.text); dimension_index += 1) { assert(shape.items.len > 0, "empty shape"); shape = v.read(shape.items[0]); }
-            return v.number(i256(shape.items.len));
+            for (i32 dimension_index = 0; dimension_index < length(node.left.text); dimension_index += 1) { assert(v.count(shape)>0,"empty shape");shape=v.element(shape,0); }
+            return v.number(i256(v.count(shape)));
         }
         if (node.left.kind == "index" && node.left.args.len == 0) {
             v.Value shaped = engine.evaluate(engine, node.left.left, scope);
             assert(node.text == "len" && v.is_array(shaped.type), "invalid shape query");
-            return v.number(i256(shaped.items.len));
+            return v.number(i256(v.count(shaped)));
         }
         v.Value receiver = engine.evaluate(engine, node.left, scope);
-        assert(node.text == "len", "unknown member: " + node.text);
+        if(receiver.type=="@module"){return v.read(module_export(engine,receiver,node.text));}
         if (receiver.type == "str") { return v.number(i256(receiver.text.len)); }
         assert(v.is_array(receiver.type), "len requires array or str");
-        i256 total = i256(receiver.items.len);
+        i256 total = i256(v.count(receiver));
         v.Value nested = receiver;
         for (i32 dimension = 1; dimension < v.dimensions(receiver.type); dimension += 1) {
-            if (nested.items.len == 0) { total = i256(0); break; }
-            nested = v.read(nested.items[0]); total *= i256(nested.items.len);
+            if (v.count(nested) == 0) { total = i256(0); break; }
+            nested = v.element(nested,0); total *= i256(v.count(nested));
         }
         return v.number(total, v.dimensions(receiver.type) > 1 ? "u64" : "i32");
     }
@@ -405,9 +460,7 @@ fn invoke(Engine engine, ast.Node node, v.Environment scope) CallResult {
                 v.Value module_value = v.read(module_binding);
                 if (module_value.type == "@system") { return new CallResult(values: invoke_host(engine, module_value.text + "." + member.text, node.args, scope)); }
                 if (module_value.type == "@module") {
-                    assert(substr(member.text, 0, 1) != "_", "private module function");
-                    function_binding = engine.module_scopes[i32(module_value.integer)].find(member.text);
-                    assert(function_binding != nil, "unknown exported function: " + member.text);
+                    function_binding = module_export(engine,module_value,member.text);
                 }
             }
         }
@@ -417,15 +470,8 @@ fn invoke(Engine engine, ast.Node node, v.Environment scope) CallResult {
         if (receiver_value.kind == "class" || receiver_value.kind == "struct") {
             assert(!receiver_value.vacant, "nil method receiver");
             method_receiver = receiver_value;
-            v.Value method = new(type: "fn");
-            for (i32 method_index = 0; method_index < engine.functions.len; method_index += 1) {
-                ast.Node method_node = engine.functions[method_index];
-                if (method_node.type == receiver_value.type && method_node.text == member.text) {
-                    if (method.function_id < 0) { method.function_id = method_index; }
-                    method.overloads.append(method_index);
-                }
-            }
-            assert(method.function_id >= 0, "unknown method: " + member.text);
+            v.Value method = method_value(engine,receiver_value,member.text);
+            assert(method!=nil,"unknown method: "+member.text);
             function_binding = v.location(v.cell(method));
         }
         else {
@@ -436,12 +482,10 @@ fn invoke(Engine engine, ast.Node node, v.Environment scope) CallResult {
         assert(v.is_array(receiver.type) && v.outer_length(receiver.type) == -2, "array operation requires variable length array");
         if (member.text == "append") {
             assert(node.args.len == 1, "append requires one argument");
-            receiver.items.append(v.cell(convert_value(engine,engine.evaluate(engine,node.args[0],scope),v.element_type(receiver.type))));return result;
+            v.append(receiver,convert_value(engine,engine.evaluate(engine,node.args[0],scope),receiver.array_element));return result;
         }
-        assert(member.text == "pop" && node.args.len == 0 && receiver.items.len > 0, "invalid pop");
-        v.Cell removed = receiver.items[-1]; v.Value popped = v.copy(v.read(removed));
-        receiver.items.pop(); removed.alive = false; v.invalidate(removed.value); removed.value=nil;
-        result.values.append(popped); return result;
+        assert(member.text == "pop" && node.args.len == 0, "invalid pop");
+        result.values.append(v.pop(receiver)); return result;
         }
         }
     }
@@ -450,12 +494,26 @@ fn invoke(Engine engine, ast.Node node, v.Environment scope) CallResult {
         assert(node.args.len == 1, "conversion requires one argument");
         result.values.append(v.cast(engine.evaluate(engine, node.args[0], scope), resolve(engine, name))); return result;
     }
-    if (node.left.kind == "name") { function_binding = scope.find(name); }
+    if (node.left.kind == "name") {
+        function_binding = scope.find(name);
+        if(function_binding==nil){
+            v.Place implicit_receiver=scope.find("this");
+            if(implicit_receiver!=nil){
+                v.Value implicit_value=v.read(implicit_receiver);
+                v.Value implicit_method=method_value(engine,implicit_value,name);
+                if(implicit_method!=nil){
+                    function_binding=v.location(v.cell(implicit_method));
+                    method_receiver=implicit_value;method_position=implicit_receiver;
+                }
+            }
+        }
+    }
     if (node.left.kind == "call") {
         CallResult callee = engine.call(engine, node.left, scope);
         v.Value[*] callable = result_values(callee); assert(callable.len == 1, "callee requires one result");
         function_binding = v.location(v.cell(callable[0]));
     }
+    if(node.left.kind=="index"){function_binding=engine.place(engine,node.left,scope);}
     if (function_binding == nil) { return new CallResult(values: invoke_host(engine, name, node.args, scope)); }
     v.Value function = v.read(function_binding);
     assert(index(function.type, "fn") == 0 && function.function_id >= 0, "not callable: " + name);
@@ -464,8 +522,8 @@ fn invoke(Engine engine, ast.Node node, v.Environment scope) CallResult {
     if (function.receiver != nil) {
         method_receiver = function.receiver; method_position = v.location(v.cell(method_receiver), function.receiver_constant);
     }
-    if (function.receiver_cell != nil) {
-        method_position = v.location(function.receiver_cell, function.receiver_constant); method_receiver = v.read(method_position);
+    if (function.receiver_place != nil) {
+        method_position = v.alias(function.receiver_place,function.receiver_constant,""); method_receiver = v.read(method_position);
     }
     i32 selected = -1;
     i32[*] selected_fields;
@@ -520,10 +578,28 @@ fn invoke(Engine engine, ast.Node node, v.Environment scope) CallResult {
     }
     assert(selected >= 0, "no matching function overload: " + name);
     ast.Node declaration = engine.functions[selected];
+    if(declaration.function_plan>=0&&method_receiver==nil&&indirect==nil&&arguments.len==declaration.params.len){
+        vm.Plan plan=engine.function_plans[declaration.function_plan];
+        bool direct=true;
+        for(i32 argument_index=0;argument_index<arguments.len;argument_index+=1){
+            if(argument_index<selected_fields.len&&selected_fields[argument_index]>=0||
+               !vm.accepts(plan.parameters[argument_index].kind,plan.parameters[argument_index].readonly,arguments[argument_index].value,
+                           arguments[argument_index].position)){direct=false;break;}
+        }
+        if(direct){
+            vm.Frame typed_frame=vm.frame(plan);
+            for(i32 parameter_index=0;parameter_index<arguments.len;parameter_index+=1){
+                vm.bind(typed_frame,plan.parameters[parameter_index].kind,plan.parameters[parameter_index].index,arguments[parameter_index].value);
+            }
+            vm.execute(plan,engine.function_plans,typed_frame.numbers,typed_frame.reals,typed_frame.arrays,plan.code,engine.depth+1);
+            for(ref typed_output:plan.results){result.values.append(vm.result_value(typed_frame,typed_output.kind,typed_output.index));}
+            return result;
+        }
+    }
     i32 saved_module=engine.current_module;engine.current_module=declaration.module_id;
     assert(node.args.len <= declaration.params.len, "too many arguments");
     v.Frame storage = new(); engine.frames.append(storage); engine.declarations.append(declaration);
-    v.Environment receiver_scope = engine.module_scopes[declaration.module_id];
+    v.Environment receiver_scope = engine.modules[declaration.module_id].scope;
     if (method_receiver != nil) {
         receiver_scope = new(parent: receiver_scope, frame: storage);
         bool readonly = method_position != nil && method_position.constant;
@@ -537,7 +613,7 @@ fn invoke(Engine engine, ast.Node node, v.Environment scope) CallResult {
     v.Environment frame = new(parent: receiver_scope, frame: storage,function_name:declaration.text,function_arity:declaration.params.len);
     for (i32 i = 0; i < declaration.params.len; i += 1) {
         ast.Node parameter = declaration.params[i]; str type = resolve(engine, parameter.type);
-        Argument bound_argument = i < arguments.len ? arguments[i] : engine.argument(engine, parameter.right, engine.module_scopes[declaration.module_id]);
+        Argument bound_argument = i < arguments.len ? arguments[i] : engine.argument(engine, parameter.right, engine.modules[declaration.module_id].scope);
         if(i<selected_fields.len&&selected_fields[i]>=0){bound_argument=field_argument(bound_argument,selected_fields[i]);}
         v.Value value = bound_argument.value;
         if (v.is_array(type) || type == "str" || value.kind == "struct") {
@@ -545,11 +621,11 @@ fn invoke(Engine engine, ast.Node node, v.Environment scope) CallResult {
             if (source == nil) { source = v.owned(frame, v.cast(value, type)); }
             assert(parameter.constant || !source.constant, "mutable parameter requires writable argument");
             if (v.is_array(type) && value.type != "@array") { assert(v.array_matches(value.type, type), "incompatible fixed/variable array parameter"); }
-            frame.bind(parameter.text, v.location(source.slot, parameter.constant || source.constant,
+            frame.bind(parameter.text, v.alias(source, parameter.constant,
                 v.is_array(type) && v.outer_length(type) == -1 ? type : source.region_type));
         }
         else { frame.bind(parameter.text,v.owned(frame,convert_value(engine,value,type),parameter.constant)); }
-        v.Place formal=frame.find(parameter.text);frame.bind("$"+v.integer_text(i256(i+1)),v.location(formal.slot,true,formal.region_type));
+        v.Place formal=frame.find(parameter.text);frame.bind("$"+v.integer_text(i256(i+1)),v.alias(formal,true,formal.region_type));
     }
     engine.depth += 1; assert(engine.depth <= 512, "call depth exceeded");
     Flow returned = engine.execute(engine, declaration.body, frame); engine.depth -= 1;
@@ -561,7 +637,7 @@ fn invoke(Engine engine, ast.Node node, v.Environment scope) CallResult {
         assert(returned_payload.type == target || (v.is_array(target) && v.array_matches(returned_payload.type,target)), "position return type mismatch");
         bool result_readonly = declaration.result_readonly || (method_position != nil && method_position.constant);
         assert(result_readonly || !position.constant, "writable position requires writable source");
-        result.position = v.location(position.slot, result_readonly || position.constant,
+        result.position = v.alias(position,result_readonly,
             v.is_array(target) && v.outer_length(target) == -1 ? target : position.region_type);
     }
     else {
@@ -595,7 +671,7 @@ fn source_import(Engine engine,const str importer,const str name)str {
     return path+(y0?".y0":".y1");
 }
 fn execute_statement(Engine engine, ast.Node node, v.Environment scope) Flow {
-    Flow normal = new();
+    Flow normal = _normal;
     if (node == nil || node.kind == "empty") { return normal; }
     if (node.kind == "class" || node.kind == "struct") {
         node.module_id=engine.current_module;
@@ -614,13 +690,19 @@ fn execute_statement(Engine engine, ast.Node node, v.Environment scope) Flow {
                 }
             }
             if (method_definition.kind == "function") {
-                method_definition.type = node.identity; method_definition.module_id = engine.current_module; engine.functions.append(method_definition);
+                method_definition.type = node.identity; method_definition.module_id = engine.current_module;
+                method_definition.method_id=engine.functions.len;
+                engine.functions.append(method_definition);
             }
         }
+        scalar.Types fields=new(environment:scope,records:engine.types,module_id:engine.current_module);
+        for(ref visible_alias:engine.aliases){if(visible_alias.module_id==engine.current_module){
+            fields.alias(visible_alias.name,visible_alias.type);
+        }}
+        for(ast.Node numeric_field:node.body.nodes){if(numeric_field.kind=="variable"){fields.bind(numeric_field.text,numeric_field.type);}}
         for(ast.Node checked_method:node.body.nodes){if(checked_method.kind=="function"){
-            positions.check(checked_method,scope,engine.types,engine.functions,engine.alias_names,engine.alias_types,engine.alias_modules);
-            scalar.Types method_types=scope_types(scope);
-            for(ast.Node numeric_field:node.body.nodes){if(numeric_field.kind=="variable"){method_types.bind(numeric_field.text,numeric_field.type);}}
+            positions.check(checked_method,scope,engine.types,engine.functions,engine.aliases);
+            scalar.Types method_types=new(parent:fields);
             for(ast.Node numeric_parameter:checked_method.params){method_types.bind(numeric_parameter.text,numeric_parameter.type);}
             prepare_regions(engine,checked_method.body,method_types,checked_method.returns_position);
         }}
@@ -630,7 +712,7 @@ fn execute_statement(Engine engine, ast.Node node, v.Environment scope) Flow {
         assert(scope.local(node.text) < 0, "duplicate import: " + node.text);
         if (index(node.type, "sys/") == 0) { scope.bind(node.text, v.owned(scope, new v.Value(type: "@system", text: node.type), true)); }
         else {
-            i32 loaded=engine.load(engine,source_import(engine,engine.source_paths[engine.current_module],node.type));
+            i32 loaded=engine.load(engine,source_import(engine,engine.modules[engine.current_module].path,node.type));
             scope.bind(node.text, v.owned(scope, new v.Value(type: "@module", integer: i256(loaded)), true));
         }
         return normal;
@@ -639,12 +721,22 @@ fn execute_statement(Engine engine, ast.Node node, v.Environment scope) Flow {
         for (ast.Node child : node.nodes) { Flow next = engine.execute(engine, child, scope); if (next.kind != "") { return next; } }
         return normal;
     }
-    if (node.kind == "alias") { engine.alias_types.append(resolve(engine,node.type));engine.alias_names.append(node.text);engine.alias_modules.append(engine.current_module);return normal; }
+    if (node.kind == "alias") { engine.aliases.append(positions.TypeAlias{name:node.text,type:resolve(engine,node.type),module_id:engine.current_module});return normal; }
+    if (node.kind == "extern") { assert(false,"extern is unsupported by the g1 interpreter"); }
     if (node.kind == "function") {
+        if (node.body == nil) { return normal; }
         node.module_id = engine.current_module;
         i32 id = engine.functions.len; engine.functions.append(node);
-        positions.check(node,scope,engine.types,engine.functions,engine.alias_names,engine.alias_types,engine.alias_modules);
-        scalar.Types types=scope_types(scope);
+        positions.check(node,scope,engine.types,engine.functions,engine.aliases);
+        vm.Plan function_plan=vm.compile(node,engine.function_plans,engine.literals);
+        if(function_plan!=nil){
+            node.function_plan=engine.function_plans.len;
+            engine.function_plans.append(function_plan);
+        }
+        scalar.Types types=new(environment:scope,records:engine.types,module_id:engine.current_module);
+        for(ref function_alias:engine.aliases){if(function_alias.module_id==engine.current_module){
+            types.alias(function_alias.name,function_alias.type);
+        }}
         for(ast.Node parameter:node.params){types.bind(parameter.text,parameter.type);}
         prepare_regions(engine,node.body,types,node.returns_position);
         if (scope.local(node.text) >= 0) {
@@ -652,7 +744,12 @@ fn execute_statement(Engine engine, ast.Node node, v.Environment scope) Flow {
             if (previous.overloads.len == 0) { previous.overloads.append(previous.function_id); }
             previous.overloads.append(id); return normal;
         }
-        scope.bind(node.text, v.owned(scope, new v.Value(type: "fn", function_id: id, position_function: node.returns_position), true)); return normal;
+        v.Value callable=new(type:"fn",function_id:id,position_function:node.returns_position);
+        // Module function declarations have neither captures nor a bound receiver.
+        // Their immutable slots live in the environment and cannot root guest objects.
+        v.Place binding=engine.depth==0?v.location(v.cell(callable,true)):v.owned(scope,callable,true);
+        scope.bind(node.text,binding);
+        return normal;
     }
     if (node.kind == "variable") {
         str type = resolve(engine, node.type);
@@ -696,7 +793,7 @@ fn execute_statement(Engine engine, ast.Node node, v.Environment scope) Flow {
         return new Flow(kind: "return", values: engine.values(engine,node.args,scope));
     }
     if (node.kind == "break" || node.kind == "continue") { return new Flow(kind: node.kind); }
-    if (node.kind == "if") { return engine.execute(engine, truth(engine.evaluate(engine, node.condition, scope)) ? node.body : node.other, scope); }
+    if (node.kind == "if") { return engine.execute(engine, evaluate_condition(engine,node.condition,scope) ? node.body : node.other, scope); }
     if (node.kind == "switch") {
         v.Value selector=engine.evaluate(engine,node.condition,scope);ast.Node selected;ast.Node fallback;
         for(ast.Node arm:node.nodes){
@@ -707,7 +804,7 @@ fn execute_statement(Engine engine, ast.Node node, v.Environment scope) Flow {
     }
     if (node.kind == "while" || node.kind == "for") {
         v.Environment loop_scope = scope; engine.execute(engine, node.left, loop_scope);
-        while (node.condition == nil || truth(engine.evaluate(engine, node.condition, loop_scope))) {
+        while (node.condition == nil || evaluate_condition(engine,node.condition,loop_scope)) {
             Flow iteration = engine.execute(engine, node.body, loop_scope);
             if (iteration.kind == "return") { return iteration; }
             if (iteration.kind == "break") { break; }
@@ -716,9 +813,18 @@ fn execute_statement(Engine engine, ast.Node node, v.Environment scope) Flow {
         return normal;
     }
     if (node.kind == "each") {
-        v.Value collection = engine.evaluate(engine, node.right, scope);
+        Argument source=node.ref_each||node.right.kind=="name"?engine.argument(engine,node.right,scope):
+            new Argument(value:engine.evaluate(engine,node.right,scope));
+        v.Value collection=source.value;
+        if(node.ref_each){
+            assert(v.is_array(collection.type)&&source.position!=nil&&!source.position.temporary,
+                "ref foreach requires an array position");
+            v.check(source.position);
+        }
         v.Place each_target;
-        if(node.left.kind=="variable"){
+        if(node.ref_each){
+            assert(scope.local(node.left.text)<0,"duplicate declaration: "+node.left.text);
+        }else if(node.left.kind=="variable"){
             each_target=v.declare(scope,node.left.text,engine.default_value(engine,resolve(engine,node.left.type)),node.left.constant,node.left.declaration_id);
         }
         else {
@@ -735,15 +841,37 @@ fn execute_statement(Engine engine, ast.Node node, v.Environment scope) Flow {
         }
         else {
             assert(v.is_array(collection.type), "foreach requires array or str");
-            i32 position;i32 each_count=collection.items.len;
+            v.Value owner=v.array_owner(collection);
+            owner.array_traversals+=1;
+            i32 position;i32 each_count=v.count(collection);
+            i32 ref_binding=scope.names.len;
+            v.Place borrowed;
+            if(node.ref_each){
+                owner.array_captured=true;
+                borrowed=new v.Place(array:owner,epoch:owner.array_epoch,constant:source.position.constant,
+                    iteration:new v.Iteration());
+                scope.bind(node.left.text,borrowed);
+            }
+            i32 view_binding=scope.names.len;
+            bool named_source=node.right.kind=="name";
+            if(named_source){scope.bind(node.right.text,v.alias(source.position,false,v.traversal_view(collection.type)));}
+            Flow each_flow=normal;
             while (position < each_count) {
-                assert(position<collection.items.len,"array index out of bounds");
-                v.Environment item_scope = scope;
-                if(each_target!=nil){v.assign(each_target,v.cast(v.read(collection.items[position]),v.read(each_target).type));}
-                Flow item_flow = engine.execute(engine, node.body, item_scope);
-                if (item_flow.kind == "return") { return item_flow; } if (item_flow.kind == "break") { break; }
+                if(node.ref_each){
+                    borrowed.offset=position;
+                    borrowed.generation=position<owner.array_generations.len?owner.array_generations[position]:u64(0);
+                    borrowed.serial=borrowed.iteration.serial;
+                }
+                if(each_target!=nil){v.assign(each_target,v.cast(v.element(collection,position),v.read(each_target).type));}
+                each_flow=engine.execute(engine,node.body,scope);
+                if(borrowed!=nil){borrowed.iteration.serial+=1;}
+                if(each_flow.kind=="return"||each_flow.kind=="break"){break;}
                 position += 1;
             }
+            if(named_source){scope.unbind(view_binding);}
+            if(node.ref_each){scope.unbind(ref_binding);}
+            owner.array_traversals-=1;
+            if(each_flow.kind=="return"){return each_flow;}
         }
         return normal;
     }
@@ -760,24 +888,24 @@ fn execute(Engine engine, ast.Node node, v.Environment scope) Flow {
     return result;
 }
 fn display(v.Value value) str {
-    if (v.is_integer(value.type)) { return v.integer_text(value.integer); }
+    if (v.is_integer(value.type)) { return v.numeric_text(value); }
     if (v.is_float(value.type)) { return sprintf("%.17g", value.real); }
     if (value.type == "bool") { return value.flag ? "true" : "false"; }
     if (value.type == "str") { return value.text; }
     if (value.type == "char") { return str(value.character); }
     if (v.is_array(value.type) || value.type == "@array") {
         str result = "[";
-        for (i32 i = 0; i < value.items.len; i += 1) { if (i > 0) { result += ", "; } result += display(v.read(value.items[i])); }
+        for (i32 i = 0; i < v.count(value); i += 1) { if (i > 0) { result += ", "; } result += display(v.element(value,i)); }
         return result + "]";
     }
     i32 separator=index(value.type,":");
     return index(value.type,"@")==0&&separator>=0?substr(value.type,separator+1):value.type;
 }
-fn run(Engine engine, const str source) {
-    parser.Parsed parsed = parser.parse(source);
+fn run_parsed(Engine engine, parser.Parsed parsed) {
     assert(parsed.error == "", "g1:" + v.integer_text(i256(parsed.line)) + ":" + v.integer_text(i256(parsed.column)) + ": " + parsed.error);
-    semantics.check(parsed.root,engine.semantic_scopes[0]);
-    prepare_literals(engine,parsed.root);prepare_regions(engine,parsed.root,scope_types(engine.globals));
+    semantics.check(parsed.root,engine.modules[0].exports);
+    prepare_literals(engine,parsed.root);
+    prepare_regions(engine,parsed.root,new scalar.Types(environment:engine.globals,records:engine.types,module_id:0));
     for (ast.Node statement : parsed.root.nodes) {
         if (statement.kind == "expression") {
             v.Value[*] shown = engine.values(engine, statement.args, engine.globals);
@@ -787,48 +915,75 @@ fn run(Engine engine, const str source) {
     }
 }
 
-fn prepare_file(Engine engine,const str filename)i32 {
+fn run(Engine engine, const str source) { run_parsed(engine, parser.parse(source)); }
+
+fn discover_file(Engine engine,const str filename,parser.Demand[*] demands,i32[*] order,bool imported)i32 {
     str canonical = paths.canonical(filename);
-    for (i32 i = 0; i < engine.source_paths.len; i += 1) {
-        if(engine.source_paths[i]==canonical){assert(engine.module_states[i]!=0,"circular import");return i;}
+    i32 existing;
+    for (ref module : engine.modules) {
+        if(module.path==canonical){assert(module.state!=0,"circular import");return existing;}
+        existing+=1;
     }
-    i32 id = engine.source_paths.len;
-    semantics.Scope signatures=new();
-    engine.source_paths.append(canonical);engine.module_scopes.append(new v.Environment(frame:new v.Frame()));
-    engine.module_trees.append(nil);engine.module_states.append(0);engine.semantic_scopes.append(signatures);
-    parser.Parsed parsed = parser.parse(hostfiles.read_text(canonical));
+    i32 id = engine.modules.len;
+    engine.modules.append(Module{path:canonical,scope:new v.Environment(frame:new v.Frame())});
+    parser.Parsed parsed = parser.parse_file(canonical,imported);
     assert(parsed.error == "", canonical + ":" + v.integer_text(i256(parsed.line)) + ": " + parsed.error);
+    parser.Demand demand=new(parsed:parsed,source:canonical);
+    demands.append(demand);
     for(ast.Node node:parsed.root.nodes){
         if(node.kind=="import"&&index(node.type,"sys/")!=0){
-            i32 dependency=prepare_file(engine,source_import(engine,canonical,node.type));
-            signatures.import_scope(node.text,engine.semantic_scopes[dependency]);
+            node.module_id=discover_file(engine,source_import(engine,canonical,node.type),demands,order,true);
+            demand.imports.append(node);
         }
     }
-    semantics.check(parsed.root,signatures,substr(canonical,-3)!=".y0",canonical);
-    engine.module_trees[id]=parsed.root;engine.module_states[id]=1;
+    engine.modules[id].tree=parsed.root;engine.modules[id].state=4;order.append(id);
+    return id;
+}
+fn prepare_file(Engine engine,const str filename)i32 {
+    str canonical=paths.canonical(filename);
+    i32 existing;
+    for(ref candidate:engine.modules){
+        if(candidate.path==canonical){return existing;}
+        existing+=1;
+    }
+    parser.Demand[*] demands;
+    for(i32 previous=0;previous<engine.modules.len;previous+=1){demands.append(nil);}
+    i32[*] order;
+    i32 id=discover_file(engine,canonical,demands,order,false);
+    parser.materialize(demands,id!=1||engine.entry=="");
+    for(i32 module:order){
+        parser.Demand demand=demands[module];semantics.Scope signatures=new();
+        for(ast.Node imported:demand.imports){
+            signatures.import_scope(imported.text,engine.modules[imported.module_id].exports);
+        }
+        semantics.check(demand.parsed.root,signatures,substr(demand.source,-3)!=".y0",demand.source);
+        engine.modules[module].exports=signatures.exports();engine.modules[module].state=1;
+    }
     return id;
 }
 fn load(Engine engine, const str filename) i32 {
     i32 id=prepare_file(engine,filename);
-    if(engine.module_states[id]==3){return id;}
-    assert(engine.module_states[id]==1,"circular import");
-    i32 previous=engine.current_module;engine.current_module=id;engine.module_states[id]=2;
-    ast.Node tree=engine.module_trees[id];v.Environment module_scope=engine.module_scopes[id];
-    prepare_literals(engine,tree);prepare_regions(engine,tree,scope_types(module_scope));
+    if(engine.modules[id].state==3){return id;}
+    assert(engine.modules[id].state==1,"circular import");
+    i32 previous=engine.current_module;engine.current_module=id;engine.modules[id].state=2;
+    ast.Node tree=engine.modules[id].tree;v.Environment module_scope=engine.modules[id].scope;
+    prepare_literals(engine,tree);prepare_regions(engine,tree,new scalar.Types(environment:module_scope,module_id:id));
     Flow result=engine.execute(engine,tree,module_scope);assert(result.kind=="","invalid module control flow");
-    engine.module_states[id]=3;engine.current_module=previous;return id;
+    engine.modules[id].tree=nil;
+    engine.modules[id].state=3;engine.current_module=previous;return id;
 }
 fn run_file(Engine engine, const str filename) {
     engine.entry = paths.canonical(filename); engine.load(engine, filename);
 }
 fn default_value(Engine engine,const str type)v.Value {
     for(ast.Node record:engine.types){if(record.identity==type&&record.kind=="struct"){
-        return engine.evaluate(engine,new ast.Node(kind:"new",type:type),engine.module_scopes[record.module_id]);
+        return engine.evaluate(engine,new ast.Node(kind:"new",type:type),engine.modules[record.module_id].scope);
     }}
     if(v.is_array(type)){
-        v.Value array=new(type:type);i32 count=v.outer_length(type);
+        v.Value array=v.array(type);i32 count=v.outer_length(type);
         assert(count!=-1,"region type is parameter-only");
-        for(i32 i=0;i<count;i+=1){array.items.append(v.cell(engine.default_value(engine,v.element_type(type))));}
+        for(i32 i=0;i<count;i+=1){v.append(array,engine.default_value(engine,array.array_element));}
+        v.flatten_matrix(array);
         return array;
     }
     return v.default_value(type);
@@ -836,8 +991,6 @@ fn default_value(Engine engine,const str type)v.Value {
 fn create() Engine {
     v.type_names = []; v.type_defaults = [];
     Engine result = new(globals: new v.Environment(frame: new v.Frame()), evaluate: evaluate, place: place, argument: argument, call: call, invoke: invoke, values: values, execute: execute, statement: execute_statement, load: load,default_value:default_value);
-    result.source_paths.append("<repl>");result.module_scopes.append(result.globals);
-    result.module_trees.append(nil);result.module_states.append(3);
-    result.semantic_scopes.append(new semantics.Scope());
+    result.modules.append(Module{path:"<repl>",scope:result.globals,exports:new semantics.Scope(),state:3});
     return result;
 }

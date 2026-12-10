@@ -1,0 +1,20 @@
+// coding: utf-8
+// test: {"phase":"run"}
+class Source {
+    i32 value;
+    fn add(i32 input) i32 { return value+input; }
+};
+struct Sweep { fn run() {} };
+fn other(i32 input) i32 { return input*2; }
+Source source=new(value:10);
+fn(i32) i32 action=source.add;
+source=nil;
+fn change() i32 {
+    action=other;
+    Sweep sweep;
+    sweep.run();
+    return 7;
+}
+assert(action(change())==17);
+assert(action(7)==14);
+out("ok\n");

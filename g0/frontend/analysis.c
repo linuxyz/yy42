@@ -6,7 +6,8 @@
 
 typedef struct {
     const char *path;
-    const uint32_t *scalars;
+    YText text;
+    size_t *starts;
     size_t count;
 } SourceLines;
 
@@ -55,21 +56,44 @@ bool y_source_exists(Y *y, const char *path) {
 
 YText y_load_source(Y *y, const char *path) {
     const YSourceDocument *document = overlay(y, path);
-    return document ? document->text : y_source(y, y_read(y, path), path);
+    if (document)
+        return document->text;
+    YText bytes = y_read(y, path);
+    YText source = y_source(y, bytes, path);
+    if (bytes.data != source.data)
+        y1_free(y_runtime(y), bytes.data);
+    return source;
 }
 
 YNode *y_check_file(Y *y, const char *path) {
     y->entry = y_source_path(y, path);
-    YNode *tree = y_parse(y, y_load_source(y, y->entry), y->entry);
+    YText source = y_load_source(y, y->entry);
+    YNode *tree = y_parse(y, source, y->entry);
+    if (!y->analysis)
+        y1_free(y_runtime(y), source.data);
     y->current = y->globals = y_env(y, y->prelude, y->entry);
     y_check(y, tree, y->globals);
     return tree;
 }
 
-void y_analysis_lines(Y *y, const char *path, const uint32_t *scalars, size_t count) {
+void y_analysis_lines(Y *y, const char *path, YText text) {
     if (!y->analysis) return;
     SourceLines *source = y_alloc(y, sizeof(*source));
-    *source = (SourceLines){path, scalars, count};
+    size_t lines = 1;
+    for (size_t at = 0; at < text.size; ++at) {
+        if (text.data[at] == '\n' ||
+            (text.data[at] == '\r' && (at + 1 == text.size || text.data[at + 1] != '\n')))
+            ++lines;
+    }
+    if (lines > SIZE_MAX / sizeof(*source->starts))
+        y_fail(y, (YLoc){path, 1, 1}, "line table capacity overflow");
+    *source = (SourceLines){path, text, y_alloc(y, lines * sizeof(*source->starts)), lines};
+    size_t row = 1;
+    for (size_t at = 0; at < text.size; ++at) {
+        if (text.data[at] == '\n' ||
+            (text.data[at] == '\r' && (at + 1 == text.size || text.data[at + 1] != '\n')))
+            source->starts[row++] = at + 1;
+    }
     y_push(y, &y->analysis->lines, source);
 }
 
@@ -82,13 +106,18 @@ void y_analysis_token(Y *y, YLoc loc, int end_line, int end_column) {
 
 static int utf16_column(const SourceLines *source, int line, int column) {
     if (!source) return column > 0 ? column - 1 : 0;
-    size_t at = 0;
-    for (int row = 1; at < source->count && row < line; ++at)
-        if (source->scalars[at] == '\n') ++row;
+    const unsigned char *data = (const unsigned char *)source->text.data;
+    size_t size = source->text.size;
+    if (line < 1 || (size_t)line > source->count)
+        return 0;
+    size_t at = source->starts[line - 1];
     int units = 0;
-    for (int col = 1; at < source->count && source->scalars[at] != '\n' && col < column;
-         ++at, ++col)
-        units += source->scalars[at] >= 0x10000 ? 2 : 1;
+    for (int col = 1; at < size && data[at] != '\r' && data[at] != '\n' && col < column; ++col) {
+        unsigned char byte = data[at++];
+        units += byte >= 0xf0 && byte <= 0xf4 ? 2 : 1;
+        while (at < size && (data[at] & 0xc0) == 0x80)
+            ++at;
+    }
     return units;
 }
 

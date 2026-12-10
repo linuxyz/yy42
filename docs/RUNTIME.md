@@ -31,7 +31,7 @@ Y_RUNTIME(global_length_str, "", "fn length(const str text) i32;",
 
 `Y_RUNTIME` 经 C 宏生成解释器适配器及描述信息；适配器负责值转换、补齐缺省参数、结果封装和可写参数更新。实际语义在类型化函数中实现。可写形参通过 `y_assign` 写入原绑定，数组视图保持别名和形状规则。
 
-当前注册的全部 144 个重载均使用 `Y_RUNTIME`。解释器与 C11 后端共用内建适配器。`Y_BUILTIN` 扩展点可供专用 C 处理函数使用；处理函数应只依赖运行服务，避免依赖前端。对象、数组位置、用户函数调用、析构及循环回收在 `liby1_native.a` 中复用，原生构建排除解析器、检查器及 AST 解释执行路径。
+当前注册的全部重载均使用 `Y_RUNTIME`。解释器与 C11 后端共用内建适配器。`Y_BUILTIN` 扩展点可供专用 C 处理函数使用；处理函数应只依赖运行服务，避免依赖前端。对象、数组位置、用户函数调用、析构及循环回收在 `liby1_native.a` 中复用，原生构建排除解析器、检查器及 AST 解释执行路径。
 
 描述信息可从以下入口取得：
 
@@ -69,6 +69,8 @@ CMake 使用 `-DY1_RUNTIME_LINKAGE=static` 或 `shared` 选择解释器的链接
 
 文件、目录、socket 具有共同资源头，`y1_resource_close` 关闭具体资源，重复关闭返回 false。句柄存储保留到上下文销毁，禁止将句柄交给 `y1_free`。目录使用排序后的名称快照，关闭时释放快照；读出的字符串是独立分配。socket 包装 OS 句柄及地址族，Windows 的 Winsock 初始化按上下文配对清理。
 
-进程服务直接传递 argv，不经过 shell。Windows 使用 Unicode 命令行和并行管道线程；Linux 使用 fork/exec 与 poll，同时收发三个流。字节模式保留任意数据，文本模式校验 UTF-8。子进程提前关闭输入按管道结束处理，POSIX 写入保护调用线程免受 SIGPIPE 终止并恢复原信号屏蔽状态。
+进程服务直接传递 argv。同步运行在 Windows 使用 Unicode 命令行和管道线程，在 Linux 使用 fork/exec 与 poll。字节模式保留任意数据，文本模式校验 UTF-8。子进程提前关闭输入按管道结束处理，POSIX 写入保护调用线程免受 SIGPIPE 终止并恢复原信号屏蔽状态。
+
+`sys/process.start(argv, output, error)` 将 stdout 和 stderr 分别写入指定文件，stdin 立即到达 EOF。`wait_any(children)` 等待 1–64 个未完成的 handle，返回其中一个结束进程的零基下标和 exit code，并消费该 handle。销毁 runtime context 时等待并回收剩余子进程。
 
 静态链接公共库在 Windows 需要 `ws2_32`，Linux 需要数学库和 POSIX 线程支持；CMake 目标传递这些依赖，Python 构建也已配置。SDK 包含两个公共头文件、数学声明文件及生成的基础和标准服务函数表。

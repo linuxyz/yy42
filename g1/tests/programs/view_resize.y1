@@ -1,4 +1,4 @@
 // coding: utf-8
-// test: {"error": "array operation requires variable length array", "g0_error": "length change requires writable dynamic array"}
+// test: {"error": "array resize requires a writable dynamic array", "g0_error": "length change requires writable dynamic array"}
 fn resize(i32[] values) { values.append(2); }
 i32[*] values=[1]; resize(values);

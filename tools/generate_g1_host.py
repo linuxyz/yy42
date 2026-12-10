@@ -24,6 +24,8 @@ def main():
     def unbox(typ, source):
         if typ in arrays:
             return f'h.unbox_{arrays.index(typ)}({source})'
+        if typ == 'u256':
+            return f'v.unsigned_value({source})'
         field = {'str': 'text', 'char': 'character', 'bool': 'flag', 'class': 'resource'}.get(typ)
         if field:
             return f'{source}.{field}'
@@ -36,6 +38,8 @@ def main():
             return f'v.{dict(str="text", char="character", bool="boolean")[typ]}({source})'
         if typ == 'class':
             return f'new v.Value(type: "class", resource: {source})'
+        if typ == 'u256':
+            return f'v.unsigned_number({source})'
         return f'v.floating(f64({source}), "{typ}")' if typ.startswith('f') else f'v.number(i256({source}), "{typ}")'
 
     candidates = []
@@ -97,3 +101,4 @@ def main():
 
 if __name__ == '__main__':
     main()
+

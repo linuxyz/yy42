@@ -38,6 +38,8 @@ int main(int argc,char **argv) {
     REQUIRE(y1_ord_str(ctx,S("\0x"),&ch)==Y1_OK&&ch==0);
     REQUIRE(y1_ord_str(ctx,S(""),&ch)==Y1_ERROR_RANGE);
     REQUIRE(y1_sprintf_i64(ctx,S("%04d"),7,&text)==Y1_OK&&text.size==4&&!memcmp(text.data,"0007",4));y1_free(ctx,(void *)text.data);
+    REQUIRE(y1_sprintf_i64(ctx,S("[%01000d] %%"),7,&text)==Y1_OK&&text.size==1004&&
+            !memcmp(text.data,"[000",4)&&!memcmp(text.data+1000,"7] %",5));y1_free(ctx,(void *)text.data);
     REQUIRE(y1_sprintf_str(ctx,S("[%s]"),S("x"),&text)==Y1_OK&&text.size==3);y1_free(ctx,(void *)text.data);
     REQUIRE(y1_sprintf_f64(ctx,S("%.2f"),1.25,&text)==Y1_OK&&!memcmp(text.data,"1.25",4));y1_free(ctx,(void *)text.data);
     REQUIRE(y1_sprintf_char(ctx,S("%c"),0x1f600,&text)==Y1_OK&&text.size==4);y1_free(ctx,(void *)text.data);

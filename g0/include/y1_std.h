@@ -6,6 +6,7 @@ extern "C" {
 #endif
 typedef struct Y1Directory Y1Directory;
 typedef struct Y1Socket Y1Socket;
+typedef struct Y1Child Y1Child;
 typedef struct { const unsigned char *data; size_t size; } Y1Bytes;
 typedef struct { const Y1String *data; size_t size; } Y1Strings;
 typedef struct { Y1Socket *const *data; size_t size; } Y1Sockets;
@@ -89,6 +90,10 @@ Y1_API Y1Status y1_process_pid(Y1Context *,uint64_t *);
 Y1_API Y1Status y1_process_env(Y1Context *,Y1String,Y1String *,bool *);
 Y1_API Y1Status y1_process_run_bytes(Y1Context *,Y1Strings,Y1Bytes,Y1String directory,Y1ProcessResult *);
 Y1_API Y1Status y1_process_run(Y1Context *,Y1Strings,Y1String input,Y1String directory,Y1ProcessResult *);
+/* Child stdin is closed. Completion writes the index in the supplied list.
+ * Waiting consumes the handle. Context destruction reaps outstanding children. */
+Y1_API Y1Status y1_process_start(Y1Context *,Y1Strings,Y1String output,Y1String error,Y1Child **);
+Y1_API Y1Status y1_process_wait_any(Y1Context *,Y1Child *const *,size_t,int32_t *index,int32_t *code);
 #define Y1_STD_ABI_VERSION 1u
 typedef struct Y1StdAPI {
     uint32_t abi_version,struct_size;

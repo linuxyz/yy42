@@ -13,6 +13,7 @@ typedef struct YAnalysis YAnalysis;
 typedef struct YType YType;
 typedef struct YNode YNode;
 typedef struct YEnv YEnv;
+typedef struct YEachFrame YEachFrame;
 typedef struct YCell YCell;
 typedef struct YCPacked YCPacked;
 typedef struct YCNumber YCNumber;
@@ -23,11 +24,16 @@ typedef struct YScalarPlan YScalarPlan;
 typedef struct YFlow YFlow;
 typedef struct YCallArguments YCallArguments;
 typedef struct {
+    uint64_t device, file;
+    bool valid;
+} YFileIdentity;
+typedef struct {
     const char *file;
     YEnv *scope;
     YNode *tree;
     int phase;
     bool executed;
+    YFileIdentity identity;
 } YModule;
 typedef struct {
     const char *file;
@@ -137,6 +143,7 @@ size_t y_storage_size(YType *);
 YValue y_item_value(YAggregate *, size_t);
 YCell *y_item(Y *, YAggregate *, size_t);
 YCell *y_position(Y *, YNode *, YAggregate *, size_t);
+YCell *y_array_borrow(YAggregate *, size_t, YCell *);
 YCell *y_saved_location(Y *, YNode *, YCell *);
 bool y_cell_alive(YCell *);
 void y_item_set(Y *, YAggregate *, size_t, YValue);
@@ -230,6 +237,10 @@ typedef struct {
     YText text;
     YLoc loc;
 } YToken;
+typedef struct {
+    YToken *data;
+    size_t size, capacity;
+} YTokenList;
 typedef enum {
     YN_EMPTY,
     YN_BLOCK,
@@ -281,7 +292,7 @@ struct YNode {
     void *region_plan;
     YFunction *function;
     YEnv *module;
-    bool readonly, is_class, location, writable, fallback, copy_arg, readonly_path;
+    bool readonly, is_class, location, writable, fallback, copy_arg, readonly_path, ref_each;
     int field;
     /* One-based field indexes selected at the permitted implicit-match sites. */
     int rhs_field, *argument_fields;
@@ -317,7 +328,7 @@ typedef struct {
     YCell *cell;
     YVec functions;
     YNode *initial;
-    bool readonly, is_type, initialized, borrowed;
+    bool readonly, is_type, initialized, borrowed, each_local;
     YEnv *scope;
     size_t slot_index;
     YAggregate *scalar_array;
@@ -352,15 +363,18 @@ struct YFlow {
 struct Y {
     Y1Context *runtime;
     void *native;
-    YVec tokens, types, modules, builtins, functions, objects, frames, temporaries;
+    YTokenList tokens;
+    char *lex_source;
+    YVec types, modules, builtins, functions, objects, frames, temporaries;
     YVec temporary_storage;
     YVec argument_frames;
     size_t argument_depth;
     size_t cursor;
     YEnv *prelude, *current, *globals;
+    YEachFrame *each;
     YFunction *active;
     YType *boolean_type;
-    YValue *receiver;
+    YCell *receiver;
     YCell *returned_position;
     YNode *saved_location_node;
     YCell *saved_location_cell;
@@ -428,21 +442,29 @@ YCell *y_local_cell(Y *, YBinding *, YValue, bool);
 void y_flow_append(Y *, YFlow *, YValue);
 YCallArguments *y_arguments_begin(Y *, size_t);
 void y_arguments_end(Y *);
+void y_hold_value(Y *, YValue);
 YCell *y_locate(Y *, YNode *);
 YValue y_eval(Y *, YNode *);
 YFlow y_exec(Y *, YNode *);
 YValue y_call(Y *, YFunction *, YVec, YCell *, YLoc);
+YValue y_method_value(Y *, YFunction *, YCell *, YLoc);
+bool y_readonly_location(YCell *);
+bool y_same_receiver_position(YCell *, YCell *);
+YCell *y_const_location(Y *, YCell *, bool, YLoc);
 bool y_function_exported(YFunction *);
 void y_append(Y *, YAggregate *, YValue);
 void y_write(Y *, YCell *, YValue, YLoc);
-void y_invalidate(YValue);
-void y_end_storage(YAggregate *);
+void y_invalidate(Y *, YValue);
+void y_check_traversal_edit(Y *, YAggregate *, YLoc);
+YFlow y_each(Y *, YNode *);
+void y_end_storage(Y *, YAggregate *);
 void y_layout(Y *, YType *, size_t *, size_t *, YLoc);
 void y_native_link(Y *, YFunction *);
 void y_native_link_all(Y *);
 YValue y_native_call(Y *, YFunction *, YVec, YLoc);
 void y_native_close(Y *);
 void y_collect(Y *, bool);
+void y_collect_step(Y *);
 YText y_display(Y *, YValue);
 bool y_equal(Y *, YValue, YValue);
 int y_match(YType *, YType *);

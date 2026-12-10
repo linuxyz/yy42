@@ -70,6 +70,28 @@ bool y_function_exported(YFunction*f) {
 static bool visible_function(Y*y,YFunction*f) {
     return (f->loc.file&&y->current->file&&!strcmp(f->loc.file,y->current->file))||y_function_exported(f);
 }
+static YFunction *select_function_value(Y *y, YVec candidates, const char *name,
+                                        YType *expected, YLoc loc) {
+    YFunction *best = NULL;
+    int best_rank = INT_MAX;
+    for (size_t i = 0; i < candidates.size; ++i) {
+        YFunction *function = candidates.data[i];
+        if ((name && strcmp(name, function->name)) || !visible_function(y, function))
+            continue;
+        int rank = expected ? y_match(function->type, expected) : 0;
+        if (rank >= 0 && rank < best_rank) {
+            best = function;
+            best_rank = rank;
+        }
+    }
+    if (best && expected && best->returns_position)
+        y_fail(y, loc, "position-return function has no ordinary function-value type");
+    return best;
+}
+static void check_method_receiver(Y *y, YNode *receiver, YFunction *function, YLoc loc) {
+    if (function->owner->kind == Y_STRUCT && (!receiver->location || !receiver->writable))
+        y_fail(y, loc, "structure method requires writable receiver");
+}
 static YBinding *argument_root(YNode *node) {
     if(!node)return NULL;
     if (node->kind == YN_NAME)
@@ -466,19 +488,10 @@ YType *y_infer(Y *y, YNode *n, YType *expected) {
             y_fail(y, loc, "[E0140] unknown name: %s", n->name);
         n->binding = b;
         if (b->functions.size) {
-            for (size_t i = 0; i < b->functions.size; ++i) {
-                YFunction *f = b->functions.data[i];
-                if(!visible_function(y,f))continue;
-                if (!expected || y_match(f->type, expected) >= 0) {
-                    if (expected && f->returns_position)
-                        y_fail(y, loc, "position-return function has no ordinary function-value type");
-                    n->function = f;
-                    t = f->type;
-                    break;
-                }
-            }
-            if (!t)
+            n->function = select_function_value(y, b->functions, NULL, expected, loc);
+            if (!n->function)
                 y_fail(y, loc, "function signature mismatch");
+            t = n->function->type;
         } else {
             t = b->type;
             n->location = !b->is_type && t->kind != Y_MODULE;
@@ -531,15 +544,8 @@ YType *y_infer(Y *y, YNode *n, YType *expected) {
         if (b) {
             n->binding = b;
             if (b->functions.size) {
-                for (size_t i = 0; i < b->functions.size; ++i) {
-                    YFunction *f = b->functions.data[i];
-                if(!visible_function(y,f))continue;
-                    if (!expected || y_match(f->type, expected) >= 0) {
-                        n->function = f;
-                        t = f->type;
-                        break;
-                    }
-                }
+                n->function = select_function_value(y, b->functions, NULL, expected, loc);
+                if (n->function) t = n->function->type;
             } else {
                 t = b->type;
                 n->location = !b->is_type;
@@ -570,19 +576,13 @@ YType *y_infer(Y *y, YNode *n, YType *expected) {
                 break;
             }
         }
-        if (!t)
-            for (size_t i = 0; i < owner->methods.size; ++i) {
-                YFunction *f = owner->methods.data[i];
-                if(!visible_function(y,f))continue;
-                if (!strcmp(f->name, n->name) && member_visible(y, owner, f->name) &&
-                    (!expected || y_match(f->type, expected) >= 0)) {
-                    if (expected && f->returns_position)
-                        y_fail(y, loc, "position-return function has no ordinary function-value type");
-                    n->function = f;
-                    t = f->type;
-                    break;
-                }
+        if (!t && member_visible(y, owner, n->name)) {
+            n->function = select_function_value(y, owner->methods, n->name, expected, loc);
+            if (n->function) {
+                check_method_receiver(y, n->a, n->function, loc);
+                t = n->function->type;
             }
+        }
         if (!t)
             y_fail(y, loc, "unknown field or method: %s", n->name);
         break;
@@ -801,7 +801,8 @@ YType *y_infer(Y *y, YNode *n, YType *expected) {
         if (b && b->functions.size) {
             best = select_call(y, b, n, expected);
             n->function = best;
-            if (method_call) {
+            if (best->owner) {
+                if (method_call) check_method_receiver(y, n->a->a, best, loc);
                 n->a->function = best;
                 n->a->type = best->type;
             } else
@@ -954,6 +955,8 @@ static void each_target(Y *y, YNode *decl, YType *item) {
     } else {
         YNode *target = decl->a;
         if (target && target->kind == YN_NAME && !strcmp(target->name, "_")) return;
+        if (!target || target->kind != YN_NAME || decl->body.size > 1)
+            y_fail(y, decl->token.loc, "foreach requires one binding name");
         YType *type = y_infer(y, target, NULL);
         if (!target->location || !target->writable || y_match(item, type) < 0)
             y_fail(y, decl->token.loc, "foreach requires compatible writable variable");
@@ -963,6 +966,7 @@ static bool owned_local(Y *y, YNode *n) {
     if (n->kind == YN_CALL && (!n->function || !n->function->returns_position)) return true;
     if (n->kind == YN_NAME) {
         YBinding *b = n->binding;
+        if (b && b->each_local) return true;
         if (!b || b->scope != y->active->scope) return false;
         for (size_t i = 0; i < y->active->params.size; ++i) {
             YParam *p = y->active->params.data[i];
@@ -1141,7 +1145,8 @@ static void check_stmt(Y *y, YNode *n) {
             if (n->left.size != 1 || n->right.size != 1)
                 y_fail(y, loc, "compound assignment requires one target and one value");
             YNode *target=n->left.data[0];YType *a=y_infer(y,target,NULL),*b=y_infer(y,n->right.data[0],a);
-            if (!target->location || !target->writable)y_fail(y,target->token.loc,"[E0130] assignment requires writable location");
+            if (!target->location || !target->writable || (target->kind == YN_NAME && !strcmp(target->name, "this")))
+                y_fail(y,target->token.loc,"[E0130] assignment requires writable location");
             YNode operation={0};operation.kind=YN_BINARY;operation.token=n->token;operation.a=target;operation.b=n->right.data[0];
             operation.op=y_string(y,n->op,strlen(n->op)-1);
             if (b->kind==Y_STRUCT || b->kind==Y_CLASS)y_fail(y,loc,"compound assignment does not perform direct field matching");
@@ -1160,7 +1165,7 @@ static void check_stmt(Y *y, YNode *n) {
             if (target->kind == YN_NAME && !strcmp(target->name, "_"))
                 continue;
             YType *t = y_infer(y, target, NULL);
-            if (!target->location || !target->writable)
+            if (!target->location || !target->writable || (target->kind == YN_NAME && !strcmp(target->name, "this")))
                 y_fail(y, target->token.loc, "[E0130] assignment requires writable location");
             if (n->left.size == n->right.size)
                 require(y, n->right.data[i], t, true);
@@ -1185,13 +1190,54 @@ static void check_stmt(Y *y, YNode *n) {
         YType *a = y_infer(y, n->a, NULL);
         if (a->kind != Y_ARRAY && a->kind != Y_STR)
             y_fail(y, loc, "foreach requires array or str");
+        if (n->ref_each && (a->kind != Y_ARRAY || !n->a->location ||
+            (n->a->kind == YN_CALL && (!n->a->function || !n->a->function->returns_position))))
+            y_fail(y, loc, "ref foreach requires an array position");
         YType *item = a->kind == Y_STR ? y_type(y, "char") : a->element;
         if (a->kind == Y_ARRAY && a->rank > 1)
             item = y_array_type(y, a->element, a->shape + 1, a->rank - 1);
-        each_target(y, n->first, item);
+        if (!n->ref_each) each_target(y, n->first, item);
+        YVec *bindings = &y->current->bindings;
+        size_t ref_index = bindings->size;
+        if (n->ref_each) {
+            YBinding *slot = y_bind(y, y->current, n->first->name, loc);
+            slot->type = n->first->type = item;
+            slot->readonly = !n->a->writable;
+            slot->initialized = slot->each_local = true;
+            n->first->binding = slot;
+        }
+        size_t view_index = bindings->size;
+        if (a->kind == Y_ARRAY && n->a->kind == YN_NAME && n->a->binding) {
+            YBinding *original = n->a->binding;
+            YBinding *view = y_alloc(y, sizeof(*view));
+            *view = *original;
+            int64_t *dimensions = y_alloc(y, a->rank * sizeof(*dimensions));
+            for (size_t i = 0; i < a->rank; ++i) dimensions[i] = -1;
+            view->type = y_array_type(y, a->element, dimensions, a->rank);
+            view->each_local = true;
+            view->constant = NULL;
+            /* Insert before the original so lookup in the loop body selects the view. */
+            view_index = 0;
+            y_push(y, bindings, NULL);
+            memmove(bindings->data + 1, bindings->data, (bindings->size - 1) * sizeof(void *));
+            bindings->data[0] = view;
+            n->b = y_alloc(y, sizeof(*n->b));
+            n->b->binding = view;
+            n->b->type = view->type;
+        }
         ++y->loops;
         check_stmt(y, n->second);
         --y->loops;
+        if (n->b) {
+            memmove(bindings->data + view_index, bindings->data + view_index + 1,
+                    (--bindings->size - view_index) * sizeof(void *));
+        }
+        if (n->ref_each) {
+            memmove(bindings->data + ref_index, bindings->data + ref_index + 1,
+                    (--bindings->size - ref_index) * sizeof(void *));
+        }
+        for (size_t i = 0; i < bindings->size; ++i)
+            ((YBinding *)bindings->data[i])->slot_index = i;
         break;
     }
     case YN_SWITCH: {

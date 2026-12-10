@@ -1,4 +1,4 @@
-"""Check native numeric writeback after a failed assignment or array lookup."""
+"""Check managed AOT numeric writeback after a failed assignment or array lookup."""
 import argparse
 from contextlib import contextmanager
 import json
@@ -48,7 +48,9 @@ def main():
                 folder = Path(temporary)/(name+'-'+mode)
                 folder.mkdir()
                 entry = folder/'entry.y1'
-                entry.write_text(source, encoding='utf-8')
+                # Keep the managed backend active so its unwind state can be inspected.
+                entry.write_text('class Managed { ~Managed() {} }; Managed owner = new();\n'+source,
+                                 encoding='utf-8')
                 program = folder/('app.exe' if os.name == 'nt' else 'app')
                 command = [str(compiler), '-O'+mode, '--keep-c']
                 if mode == 'x':
@@ -57,6 +59,8 @@ def main():
                 manifest = json.loads(Path(str(program)+'.build.json').read_text(encoding='utf-8'))
                 main = Path(manifest['c_directory'])/'_main.c'
                 text = main.read_text(encoding='utf-8')
+                if text.count('if(setjmp(y->failure)){') != 1:
+                    raise RuntimeError(f'Missing managed unwind entry in {main}')
                 text = text.replace('#include "_program.h"', '#include "_program.h"\nvoid test_unwind(Y*);', 1)
                 text = text.replace('if(setjmp(y->failure)){', 'if(setjmp(y->failure)){test_unwind(y);', 1)
                 number_check = f'y_cell_real(n->cell)=={number}' if isinstance(number,float) else f'!y_int_compare(y_cell_value(n->cell).integer,y_int({number}))&&n->cell->scalar=={number}'
@@ -71,8 +75,14 @@ void test_unwind(Y*y){{
 }}
 '''
                 main.write_text(text, encoding='utf-8')
-                # Recompile the emitted C, including the catch-path observation.
-                subprocess.run(manifest['command'], check=True, capture_output=True, timeout=120)
+                # Rebuild the changed translation unit before replaying the link.
+                link = manifest['command']
+                objects = manifest['objects']
+                main_object = next(path for path in objects if Path(path).name == '_main.c.o')
+                compile_flags = link[:link.index(objects[0])]
+                subprocess.run([*compile_flags, '-c', str(main), '-o', main_object],
+                               check=True, capture_output=True, timeout=120)
+                subprocess.run(link, check=True, capture_output=True, timeout=120)
                 ran = subprocess.run([str(program)], capture_output=True, text=True, encoding='utf-8', timeout=30)
                 passed = ran.returncode == 1 and ran.stdout == 'unwind-ok\n' and error in ran.stderr
                 result = dict(case=name, mode=mode, passed=passed, exit=ran.returncode, stdout=ran.stdout, stderr=ran.stderr)

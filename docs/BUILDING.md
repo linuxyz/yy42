@@ -1,6 +1,6 @@
 # 构建 g0
 
-g0 使用 C11。Python 构建入口为 `tools/build.py`，支持 Python 3.9 及以上版本；CMake 工程同样只启用 C。当前适配 Windows x86-64 和 Linux x86-64。
+g0 使用 C11。Python 构建入口为 `tools/build.py`，支持 Python 3.9 及以上版本。CMake 工程同样只启用 C。CI 目标为 Windows amd64、Linux x64 和 Linux arm64。
 
 ## Windows
 
@@ -77,20 +77,24 @@ python3 tools/build.py --ffi-headers bundled
 
 系统开发包通常名为 `libffi-devel` 或 `libffi-dev`。运行时动态加载 Windows 的 `libffi-8.dll` 或 Linux 的 `libffi.so.8`，也可用 `YY42_LIBFFI` 指定路径。普通解释执行不要求加载它；调用普通 C 外部函数时需要它。
 
+Linux arm64 使用该架构的系统 libffi 开发头文件。Python 构建可以用 `--ffi-headers system` 显式选择。CMake 按目标的 multiarch 目录查找头文件。
+
 Windows 构建从编译器目录查找 libffi DLL，并可使用本机 LLVM-MinGW 目录中的 DLL。CMake 也允许通过 `YY42_LIBFFI_SOURCE` 指定要复制的运行库。
 
 ## 产物与测试
 
-GitHub Actions 工作流位于 [`.github/workflows/g0.yml`](../.github/workflows/g0.yml)，在 push、pull request 和手动触发时运行四组构建：
+GitHub Actions 工作流位于 [`.github/workflows/g0.yml`](../.github/workflows/g0.yml)，在 push、pull request 和手动触发时运行六组构建。
 
 | 平台 | 构建入口 | 解释器运行库链接 | libffi 头文件 |
 | --- | --- | --- | --- |
-| Windows x64 / MSYS2 UCRT64 GCC | `tools/build.py` | static | bundled |
-| Windows x64 / MSYS2 UCRT64 GCC | CMake + CTest | shared | system |
+| Windows amd64 / MSYS2 UCRT64 GCC | `tools/build.py` | static | bundled |
+| Windows amd64 / MSYS2 UCRT64 GCC | CMake + CTest | shared | system |
 | Linux x64 / Ubuntu GCC | `tools/build.py` | static | bundled |
 | Linux x64 / Ubuntu GCC | CMake + CTest | shared | system |
+| Linux arm64 / Ubuntu GCC | `tools/build.py` | static | system |
+| Linux arm64 / Ubuntu GCC | CMake + CTest | shared | system |
 
-Windows runner 使用 [setup-msys2](https://github.com/msys2/setup-msys2) 自动安装工具链，不依赖本机的 `C:\DevHome` 或 `C:\Apps` 路径。Python 构建执行独立运行库静态／动态链接检查，再运行语言与算法样例、Y0/Y1 边界、宽整数、REPL、进程、源编码和内建接口同步检查；CMake 构建执行完整 CTest 集合。所有组使用 Python 3.13，失败不取消其他组。
+Windows runner 通过 `setup-msys2` 安装工具链。Linux x64 使用 `ubuntu-24.04`，Linux arm64 使用原生 `ubuntu-24.04-arm`。Python 构建执行独立运行库静态和动态链接检查，并运行语言与算法样例、Y0/Y1 边界、宽整数、REPL、进程、源编码、LSP、内建接口同步及 g0 托管的 g1 回归。CMake 构建执行完整 CTest 集合。所有组使用 Python 3.13，失败不取消其他组。 [GitHub-hosted runners](https://docs.github.com/en/actions/reference/runners/github-hosted-runners)
 
 Actions 为每组保存独立的测试报告与构建产物，保留 14 天。产物包含解释器、公共运行库、标准模块及相关构建信息；Windows 还附带工具链中存在的 libffi、GCC 和线程运行 DLL。Linux 另外保存保留可执行权限的 tar.gz 包。Linux 产物在 Ubuntu 24.04 上构建，依赖目标系统兼容的 glibc 和 libffi。它们是 CI 构建产物，未执行发布步骤。
 

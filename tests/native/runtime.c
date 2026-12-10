@@ -41,6 +41,14 @@ int main(int argc,char **argv) {
     REQUIRE(y1_str_rindex(ctx,text,(Y1String){"",0},INT64_MAX,&n)==Y1_OK && n==4);
     REQUIRE(y1_str_substr(ctx,text,1,-1,true,&out)==Y1_OK && out.size==5);
     y1_free(ctx,(void *)out.data);
+    Y1String ascii={"aa\0aa",5}, pair={"aa",2};
+    REQUIRE(y1_str_index(ctx,ascii,pair,1,&n)==Y1_OK && n==3);
+    REQUIRE(y1_str_rindex(ctx,ascii,pair,2,&n)==Y1_OK && n==0);
+    REQUIRE(y1_str_rindex(ctx,ascii,pair,INT64_MAX,&n)==Y1_OK && n==3);
+    REQUIRE(y1_str_index(ctx,ascii,pair,INT64_MAX,&n)==Y1_OK && n==-1);
+    REQUIRE(y1_str_substr(ctx,ascii,-4,-1,true,&out)==Y1_OK &&
+            out.size==3 && !memcmp(out.data,"a\0a",3));
+    y1_free(ctx,(void *)out.data);
     REQUIRE(y1_str_uc(ctx,(Y1String){"stra\xc3\x9f" "e",7},&out)==Y1_OK && out.size==7 && !memcmp(out.data,"STRASSE",7));
     y1_free(ctx,(void *)out.data);
     uint32_t ch;

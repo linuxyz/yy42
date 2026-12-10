@@ -58,6 +58,10 @@ static void open_output(Graph*g,const char*file,bool source){
     y_push(g->y,&g->output->files,(void*)file);if(source)y_push(g->y,&g->output->sources,(void*)file);
 }
 static void close_output(Graph*g){bool bad=ferror(g->out)!=0;bad|=fclose(g->out)!=0;g->out=NULL;if(bad)y_fail(g->y,(YLoc){0},"cannot finish generated C11 file");}
+static void finish_source(Graph *g,const char *source){
+    close_output(g);
+    if(g->output->source_ready)g->output->source_ready(g->y,g->output,source,g->output->source_context);
+}
 static void emit_program_header(Graph*g){
     const char*file=output_name(g->y,g->output->directory,"_program",".h");open_output(g,file,false);
     print(g,"/* Private generated-program ABI; use a matching Y1 SDK. */\n#ifndef Y1_GENERATED_PROGRAM_H\n#define Y1_GENERATED_PROGRAM_H\n#include \"y1_aot.h\"\n#include \"platform.h\"\n#ifdef _WIN32\n#include <shellapi.h>\n#endif\nextern void *y1_program_objects[];\n#define o y1_program_objects\n");
@@ -86,13 +90,25 @@ static void emit_metadata(Graph*g,size_t unit,const char*prefix){
     if(unit!=SIZE_MAX){YCModule*m=g->output->modules.data[unit];for(size_t i=0;i<m->exports.size;++i){YCExport*e=m->exports.data[i];if(e->kind){print(g,"%s=",e->symbol);reference(g,e->definition,e->kind==1?CB:CT);print(g,";\n");}}}
     print(g,"}\n");
 }
-static YCModule *import_module(Graph*g,YEnv*scope){for(size_t i=0;i<g->output->modules.size;++i){YCModule*m=g->output->modules.data[i];if(m->scope==scope)return m;}return NULL;}
-static void emit_import(Graph*g,YNode*n){YCModule*m=import_module(g,n->module);if(m)print(g,"%s__module_main(y);\n",m->symbol);/* built-in modules are already initialized */}
+static size_t import_unit(Graph *g,YEnv *scope){
+    for(size_t i=0;i<g->output->modules.size;++i){
+        YCModule *module=g->output->modules.data[i];
+        if(module->scope==scope)return i;
+    }
+    return SIZE_MAX;
+}
+static void emit_import(Graph*g,YNode*n){
+    size_t unit=import_unit(g,n->module);
+    if(unit!=SIZE_MAX){
+        YCModule *module=g->output->modules.data[unit];
+        print(g,"%s__module_main(y);\n",module->symbol);
+    }
+}
 static void export_declaration(Graph*g,YCExport*e,bool definition){
     if(e->kind)print(g,"%s%s *%s;\n",definition?"":"extern ",e->kind==1?"YBinding":"YType",e->symbol);
     else {print(g,"YValue %s(Y*y,YVec arguments)",e->symbol);if(!definition)print(g,";\n");else {print(g,"{YFunction*f=");reference(g,e->definition,CF);print(g,";return y_call(y,f,arguments,NULL,f->loc);}\n");}}
 }
-static void emit_module(Graph*g,size_t unit){
+static void emit_module(Graph*g,size_t unit,YVec imports){
     YCModule*m=g->output->modules.data[unit];open_output(g,m->h_file,false);print(g,"#ifndef %s__HEADER\n#define %s__HEADER\n#include \"y1_aot.h\"\n",m->symbol,m->symbol);
     print(g,"/* Function bridges take alternating YValue* / YCell* argument entries.\n   Multi-results and returned positions use Y.results / Y.returned_position. */\n");
     for (size_t i = 0; i < m->exports.size; ++i) {
@@ -103,12 +119,49 @@ static void emit_module(Graph*g,size_t unit){
     }
     print(g,"void %s__module_main(Y*);\n#endif\n",m->symbol);close_output(g);
     open_output(g,m->c_file,true);print(g,"#include ");text(g,include_name(g,m->c_file,output_name(g->y,g->output->directory,"_program",".h")));print(g,"\n#include ");text(g,base_name(m->h_file));print(g,"\n");
-    for(size_t i=0;i<g->output->modules.size;++i){YCModule*dependency=g->output->modules.data[i];bool used=false;
-        if(i==unit)continue;for(size_t k=0;k<g->size;++k)if(g->objects[k].kind==CN&&g->objects[k].unit==unit){YNode*n=g->objects[k].pointer;if(n->kind==YN_IMPORT&&n->module==dependency->scope){used=true;break;}}
-        if(used){print(g,"#include ");text(g,include_name(g,m->c_file,dependency->h_file));print(g,"\n");}}
+    for(size_t i=0;i<imports.size;++i){
+        const size_t *id=imports.data[i];
+        YCModule *dependency=g->output->modules.data[*id];
+        print(g,"#include ");text(g,include_name(g,m->c_file,dependency->h_file));print(g,"\n");
+    }
     emit_prototypes(g,unit);
     for(size_t i=0;i<m->exports.size;++i)if(((YCExport*)m->exports.data[i])->kind)export_declaration(g,m->exports.data[i],true);
     emit_metadata(g,unit,m->symbol);emit_operations(g,unit);
     for(size_t i=0;i<m->exports.size;++i)if(!((YCExport*)m->exports.data[i])->kind)export_declaration(g,m->exports.data[i],true);
-    print(g,"void %s__module_main(Y*y){YModule*m=",m->symbol);reference(g,m->module,CM);print(g,";if(m->executed)return;m->executed=true;YEnv*saved=y->current;y->current=m->scope;y_exec(y,");reference(g,m->root,CN);print(g,");y->current=saved;}\n");close_output(g);
+    print(g,"void %s__module_main(Y*y){YModule*m=",m->symbol);reference(g,m->module,CM);print(g,";if(m->executed)return;m->executed=true;YEnv*saved=y->current;y->current=m->scope;y_exec(y,");reference(g,m->root,CN);print(g,");y->current=saved;}\n");finish_source(g,m->c_file);
+}
+
+static void emit_dependencies(Graph *g,size_t unit,YVec *imports,unsigned char *state,
+                              void (*emit)(Graph *,size_t,YVec)){
+    if(state[unit]==2)return;
+    YCModule *module=g->output->modules.data[unit];
+    if(state[unit]==1)y_fail(g->y,(YLoc){module->file,1,1},"cyclic source module dependency");
+    state[unit]=1;
+    for(size_t i=0;i<imports[unit].size;++i){
+        const size_t *dependency=imports[unit].data[i];
+        emit_dependencies(g,*dependency,imports,state,emit);
+    }
+    emit(g,unit,imports[unit]);
+    state[unit]=2;
+}
+
+static void emit_modules(Graph *g,void (*emit)(Graph *,size_t,YVec)){
+    size_t count=g->output->modules.size;
+    YVec *imports=y_alloc(g->y,count*sizeof(*imports));
+    size_t *ids=y_alloc(g->y,count*sizeof(*ids));
+    unsigned char *state=y_alloc(g->y,count);
+    for(size_t i=0;i<count;++i)ids[i]=i;
+    for(size_t i=0;i<g->size;++i){
+        Object *object=&g->objects[i];
+        if(object->kind!=CN||object->unit>=count)continue;
+        YNode *node=object->pointer;
+        if(node->kind!=YN_IMPORT||!node->module)continue;
+        size_t dependency=import_unit(g,node->module);
+        if(dependency==SIZE_MAX)continue;
+        YVec *direct=&imports[object->unit];
+        size_t existing=0;
+        while(existing<direct->size&&direct->data[existing]!=&ids[dependency])++existing;
+        if(existing==direct->size)y_push(g->y,direct,&ids[dependency]);
+    }
+    for(size_t i=0;i<count;++i)emit_dependencies(g,i,imports,state,emit);
 }

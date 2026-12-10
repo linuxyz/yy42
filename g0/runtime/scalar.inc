@@ -21,7 +21,7 @@ static bool scalar_type(YType *type) {
 static bool scalar_name(YNode *node) {
     if (!node || node->kind != YN_NAME || node->name[0] == '$' || !node->binding) return false;
     YBinding *bound = node->binding;
-    return !bound->scope->owner;
+    return !bound->each_local && !bound->scope->owner;
 }
 static bool scalar_tree(Y *y, YNode *node) {
     if (!node || !scalar_type(node->type)) return false;
@@ -240,11 +240,8 @@ static bool scalar_statements(Y *y,YNode *node) {
     node->fast_statement=eligible?2:1;return eligible;
 }
 static void scalar_tick(Y *y,YNode *node) {
-    if(!y->collecting && y->objects.size && y->steps>=y->next_collection) {
-        bool running=y->scalar_running;y->scalar_running=false;
-        y->next_collection=y->steps+128;y_collect(y,false);
-        y->scalar_running=running;++y->scalar_epoch;
-    }
+    if(!y->collecting && y->objects.size && y->steps>=y->next_collection)
+        y_collect_step(y);
     if(++y->steps>y->step_limit) y_fail(y,node->token.loc,"execution step limit exceeded");
 }
 static int scalar_execute(Y *y,YNode *node,YFlow *result,bool track) {

@@ -1,0 +1,30 @@
+// coding: utf-8
+// test: {"phase":"run"}
+class Counter {
+    i32 value;
+    fn step(i32 amount) i32 {
+        this.value+=amount;
+        return value;
+    }
+};
+using Action=fn(i32) i32;
+fn make() Action {
+    Counter counter=new(value:10);
+    return counter.step;
+}
+fn plain(i32 amount) i32 { return amount*2; }
+Action function_value=make();
+Action original=function_value;
+fn change() i32 {
+    function_value=plain;
+    return 7;
+}
+assert(function_value(change())==17);
+assert(function_value(7)==14);
+assert(original(3)==20);
+Counter a=new(value:1);
+Counter b=new(value:1);
+assert(a==b && a.step!=b.step);
+Action empty;
+assert(empty==nil);
+out("ok\n");

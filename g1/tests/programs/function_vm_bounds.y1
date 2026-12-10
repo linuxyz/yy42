@@ -1,0 +1,5 @@
+// test: {"error":"array index out of bounds"}
+fn element(const i32[] input, i32 index) i32 { return input[index]; }
+fn forward(const i32[] input, i32 index) i32 { return element(input, index); }
+i32[2] values;
+i32 invalid = forward(values, -3);

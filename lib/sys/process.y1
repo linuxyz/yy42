@@ -10,4 +10,6 @@ extern {
     fn run_bytes(const str[] argv, const u8[] input, const str directory) (i32, u8[*], u8[*]);
     fn env(const str arg0) (str, bool);
     fn pid() u64;
+    fn start(const str[] argv, const str output, const str error) class;
+    fn wait_any(const class[] children) (i32, i32);
 }

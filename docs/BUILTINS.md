@@ -169,3 +169,5 @@ Language intrinsics (`cstr`, `class`, `sizeof`, array `append`/`pop`) retain the
 | `sys_process_run_bytes_str_view_u8_view_str` | `fn run_bytes(const str[] argv, const u8[] input, const str directory) (i32, u8[*], u8[*]);` | `y1_process_run_bytes` (RUN_BYTES2) | 139 |
 | `sys_process_env_str` | `fn env(const str arg0) (str, bool);` | `y1_process_env` (ENV) | 131 |
 | `sys_process_pid` | `fn pid() u64;` | `y1_process_pid` (PID) | 129 |
+| `sys_process_start_str_view_str_str` | `fn start(const str[] argv, const str output, const str error) class;` | `y1_process_start` (PROCESS_START) | 139 |
+| `sys_process_wait_any_class_view` | `fn wait_any(const class[] children) (i32, i32);` | `y1_process_wait_any` (PROCESS_WAIT) | 139 |

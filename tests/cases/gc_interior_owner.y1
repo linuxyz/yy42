@@ -6,14 +6,14 @@ class Owner {
     ~Owner() { released += 1; }
 };
 Owner owner = new();
-fn retain(i32[] values) {
+fn retain(Owner keep_alive, i32[] values) {
     owner = nil;
     for (i32 i = 0; i < 400; i += 1) {
         values[0] = i;
         assert(values[0] == i && released == 0);
     }
 }
-retain(owner.payload.values);
+retain(owner, owner.payload.values);
 for (i32 turn = 0; turn < 400; turn += 1) { }
 assert(released == 1);
 out("ok\n");

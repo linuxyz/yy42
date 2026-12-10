@@ -34,6 +34,7 @@ def main():
             parser.error('Cannot retry results from a different interpreter generation')
     cases = sorted((ROOT / 'g1/tests/programs').glob('*.y1'))
     cases += sorted((ROOT / 'tests/corners/position_returns').glob('*.y0'))
+    cases += sorted((ROOT / 'tests/corners/storage').glob('ref_each*.y0'))
     if args.all:
         cases += sorted((ROOT / 'examples/algorithms').rglob('*.y1'))
     cases = [case for case in cases if args.filter in case.as_posix()]

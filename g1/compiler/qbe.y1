@@ -5,30 +5,61 @@ import ../src/ast;
 import ../src/tokens as tok;
 import ../src/operators as literals;
 import ../src/value as frontend;
+import ../src/parser;
 import ../src/semantics;
 import ../src/diagnostics;
 import ./builtins as bi;
+import sys/fs;
 
-class Operand {str type;str value;i32 bytes;bool readonly;Operand[*] items;};
-class Slot {str name;str type;str address;str ready;str unit;str origin;str generation;str offset;bool constant;bool initialized;ast.Node declaration;};
-class Function {m.Unit unit;ast.Node node;str symbol;};
-class Compiler {m.Graph graph;Slot[*] globals;Function[*] functions;bi.Builtin[*] builtins;i32 strings;};
+class Operand {str type;str value;str array_hold;str array_temp;str access;i32 bytes;bool nonnegative;bool readonly;bool ephemeral;bool record_temp;bool integer_temp;bool static_string;Operand[*] items;};
+class Slot {str name;str type;str address;str ready;str unit;str origin;str generation;str offset;str borrow;str owner;str array_temp;str access;bool keeps_owner;bool local_storage;bool nonnegative;bool constant;bool initialized;bool ephemeral;Operand record_hold;ast.Node declaration;};
+class Function {m.Unit unit;ast.Node node;ast.Node source;str symbol;str receiver;Function next;};
+class CallMatch {Function function;i32[*] quality;i32 defaults;};
+class Field {ast.Node node;str type;i32 ordinal;i32 offset;str initializer;};
+class Record {m.Unit unit;ast.Node node;Record parent;str name;str type;str drop;str retain_fields;str equal;i32 bytes;bool managed;Field[*] fields;};
+class StringConstant {str value;str symbol;i32 bytes;StringConstant next;};
+class ModuleSymbols {
+    Slot[*] globals;Function[*] functions;Record[*] records;ast.Node[*] aliases;
+    Function[127] function_heads;
+    Function[127] function_tails;
+    StringConstant[127] strings;
+    str file_literal;
+};
+class Callable {str type;ast.Node contract;};
+class Compiler {
+    m.Graph graph;ModuleSymbols[*] symbols;Record[*] records;Callable[*] callables;bi.Builtin[*] builtins;
+    str[256] data_bytes;
+};
 class Context {
-    Compiler compiler;m.Unit unit;Function function;
-    Slot[*] locals;str code;str prologue;i32 registers;i32 labels;bool terminated;
+    Compiler compiler;m.Unit unit;Function function;Record record;
+    Slot[*] locals;str[*] code;str[*] prologue;i32 registers;i32 labels;bool terminated;
+    Slot[*] loop_bindings;str[*] traversals;
     str[*] breaks;str[*] continues;bool[*] break_used;
+    Operand[*] loop_holds;
     fn(Context,ast.Node)Operand expression;
     fn(Context,ast.Node,bool)Operand call_expression;
     fn(Context,ast.Node)str infer;
     fn(Context,ast.Node) statement;
+    fn(Context,ast.Node)Slot locate;
 };
 fn text(i32 value)str{return sprintf("%d",value);}
 fn fail(Context c,ast.Node n,const str message,const str code=""){
     diagnostics.fail(c.unit.path,n.line,n.column,"QBE",message,code);
 }
+fn reference(const str type)bool{return type=="class"||index(type,"@class/")==0&&index(type,"[")<0;}
+fn struct_type(const str type)bool{return index(type,"@struct/")==0&&index(type,"[")<0;}
+fn callable(const str type)bool{return index(type,"@fn/")==0&&index(type,"[")<0;}
+fn callable_signature(Compiler compiler,const str type)ast.Node {
+    if(callable(type)){for(ref entry:compiler.callables){if(entry.type==type){return entry.contract;}}}
+    return nil;
+}
+fn reference_array(const str type)bool{return index(type,"[")>=0&&reference(substr(type,0,index(type,"[")));}
+fn wide_integer(const str type)bool{return type=="i64"||type=="u64";}
+fn extended_integer(const str type)bool{return type=="i128"||type=="i256"||type=="u128"||type=="u256";}
+fn small_integer(const str type)bool{return type=="i8"||type=="i16"||type=="u8"||type=="u16";}
 fn raw(const str type)str {
-    if(type=="str"||type=="i64"||index(type,"[")>=0){return "l";}
-    if(type=="i32"||type=="bool"){return "w";}
+    if(type=="str"||wide_integer(type)||extended_integer(type)||reference(type)||struct_type(type)||callable(type)||index(type,"[")>=0){return "l";}
+    if(type=="i32"||type=="bool"||small_integer(type)||type=="u32"||type=="char"){return "w";}
     if(type=="f32"){return "s";}if(type=="f64"){return "d";}return "";
 }
 fn numeric(const str type)bool{return type=="i32"||type=="f32"||type=="f64";}
@@ -36,7 +67,7 @@ fn supported(const str type)bool{
     i32 bracket=index(type,"[");
     if(bracket>=0){
         str base=substr(type,0,bracket);str suffix=substr(type,bracket);
-        return (base=="i32"||base=="bool"||base=="f32"||base=="f64"||base=="str")&&index(substr(suffix,index(suffix,",")+1),",")<0;
+        return (m.array_scalar(base)||reference(base)||struct_type(base)||callable(base))&&index(substr(suffix,index(suffix,",")+1),",")<0&&index(suffix,"][")<0;
     }
     return raw(type)!="";
 }
@@ -44,11 +75,28 @@ fn array(const str type)bool{return index(type,"[")>=0;}
 fn element(const str type)str{return substr(type,0,index(type,"["));}
 fn shape(const str type)str{return substr(type,index(type,"[")+1,length(type)-index(type,"[")-2);}
 fn rank(const str type)i32{return index(shape(type),",")>=0?2:1;}
+fn row_type(const str type)str {
+    str extents=shape(type);
+    return element(type)+"["+substr(extents,index(extents,",")+1)+"]";
+}
+fn axis_query(ast.Node node)i32 {
+    if(node.kind=="shape"){return length(node.text);}
+    return node.kind=="index"&&node.args.len==0?0:-1;
+}
 fn view(const str type)bool{return array(type)&&(shape(type)==""||shape(type)==",");}
-fn size(const str type)i32{return type=="i32"||type=="bool"||type=="f32"?4:8;}
+fn size(const str type)i32{return type=="bool"||type=="i8"||type=="u8"?1:type=="i16"||type=="u16"?2:raw(type)=="w"||type=="f32"?4:8;}
+fn default_scalar(const str type)str{return type=="char"?"1114112":type=="f32"?"s_0":type=="f64"?"d_0":"0";}
+fn load_type(const str type)str {
+    if(type=="i8"){return "loadsb";}if(type=="u8"||type=="bool"){return "loadub";}
+    if(type=="i16"){return "loadsh";}if(type=="u16"){return "loaduh";}
+    return "load"+raw(type);
+}
+fn store_type(const str type)str{
+    return type=="i8"||type=="u8"||type=="bool"?"storeb":type=="i16"||type=="u16"?"storeh":"store"+raw(type);
+}
 fn module_builtin(Context c,ast.Node name)str {
     if(name.kind!="member"||name.left.kind!="name"){return "";}
-    for(ast.Node declaration:c.unit.tree.nodes){if(declaration.kind=="import"&&declaration.text==name.left.text&&declaration.type=="sys/process"){return declaration.type;}}
+    for(ast.Node declaration:c.unit.imports){if(declaration.text==name.left.text&&m.system_module(declaration.type)){return declaration.type;}}
     return "";
 }
 fn builtin(Context c,ast.Node n)bi.Builtin {
@@ -57,9 +105,14 @@ fn builtin(Context c,ast.Node n)bi.Builtin {
         if(candidate.module!=module||candidate.name!=n.left.text||candidate.parameters.len!=n.args.len){continue;}
         i32 score;
         for(i32 i=0;i<n.args.len;i+=1){
-            str source=c.infer(c,n.args[i]);str destination=candidate.parameters[i];
+            str destination=candidate.parameters[i];
+            if(array(destination)&&n.args[i].kind=="array"){score+=1;continue;}
+            str source=c.infer(c,n.args[i]);
             if(source==destination){continue;}
-            if(source=="f32"&&destination=="f64"){score+=132;}
+            if(array(destination)&&semantics.argument_rank(source,destination,false,false)<1000000){score+=1;}
+            else if(source=="nil"&&destination=="class"){score+=1;}
+            else if(source=="i32"&&destination=="i64"){score+=32;}
+            else if(source=="f32"&&destination=="f64"){score+=132;}
             else if(source=="i32"&&destination=="f64"){score+=364;}
             else{score+=1000000;}
         }
@@ -67,7 +120,7 @@ fn builtin(Context c,ast.Node n)bi.Builtin {
     }
     if(chosen==nil){
         str supplied;str signatures;
-        for(ast.Node argument:n.args){supplied+=(supplied==""?"":", ")+c.infer(c,argument);}
+        for(ast.Node argument:n.args){supplied+=(supplied==""?"":", ")+(argument.kind=="array"?"array literal":c.infer(c,argument));}
         for(bi.Builtin match_option:c.compiler.builtins){
             if(match_option.module==module&&match_option.name==n.left.text){
                 signatures+=(signatures==""?"":" ")+match_option.signature;
@@ -81,33 +134,164 @@ fn builtin(Context c,ast.Node n)bi.Builtin {
 fn visible(ast.Node declaration,ast.Node at)bool {
     return declaration.line<at.line||declaration.line==at.line&&declaration.column<=at.column;
 }
+fn record_type(Compiler compiler,const str type)Record {
+    for(ref record:compiler.records){if(record.type==type){return record;}}
+    return nil;
+}
+fn storage_size(Context c,const str type)i32 {
+    // Even empty struct elements need distinct addresses for array positions.
+    if(struct_type(type)){i32 bytes=record_type(c.compiler,type).bytes;return bytes==0?1:bytes;}
+    return size(type);
+}
+fn lookup_record(Compiler compiler,m.Unit unit,const str name)Record {
+    for(ref definition:compiler.symbols[unit.id].records){
+        if(definition.name==name){return definition;}
+    }
+    return nil;
+}
+fn resolve_type(Context c,const str name,ast.Node site)str {
+    if(index(name,"fn(")==0){
+        ast.Node contract=parser.function_signature(name);
+        str[*] parameters;str[*] results;
+        for(ast.Node formal:contract.params){
+            formal.type=resolve_type(c,formal.type,site);
+            if(!supported(formal.type)||struct_type(formal.type)){fail(c,site,"unsupported function value parameter: "+formal.type,"E1910");}
+            parameters.append((formal.constant?"const ":"")+formal.type);
+        }
+        for(i32 result=0;result<contract.returns.len;result+=1){
+            contract.returns[result]=resolve_type(c,contract.returns[result],site);
+            if(!supported(contract.returns[result])||view(contract.returns[result])||struct_type(contract.returns[result])){
+                fail(c,site,"unsupported function value result: "+contract.returns[result],"E1910");
+            }
+            results.append(contract.returns[result]);
+        }
+        str type="@fn/"+m.escape(join(",",parameters)+")->("+join(",",results));
+        if(callable_signature(c.compiler,type)==nil){c.compiler.callables.append(new Callable(type:type,contract:contract));}
+        return type;
+    }
+    if(index(name,"(fn(")==0){
+        return resolve_type(c,frontend.array_base(name),site)+substr(name,frontend.array_start(name));
+    }
+    if(supported(name)){return name;}
+    if(array(name)){i32 bracket=index(name,"[");return resolve_type(c,substr(name,0,bracket),site)+substr(name,bracket);}
+    i32 dot=index(name,".");
+    str local_name=name;
+    m.Unit unit=c.unit;
+    if(dot>=0){
+        str qualifier=substr(name,0,dot);
+        for(ast.Node imported:c.unit.imports){
+            if(imported.text==qualifier){
+                if(imported.module_id<0||!visible(imported,site)){return name;}
+                unit=c.compiler.graph.units[imported.module_id];local_name=substr(name,dot+1);break;
+            }
+        }
+    }
+    if(unit!=c.unit&&(substr(local_name,0,1)=="_"||index(local_name,"._")>=0)){return name;}
+    if(unit==c.unit){
+        Record owner=c.record;
+        while(owner!=nil){
+            Record nested=lookup_record(c.compiler,unit,owner.name+"."+local_name);
+            if(nested!=nil&&visible(nested.node,site)){return nested.type;}
+            owner=owner.parent;
+        }
+    }
+    Record matched=lookup_record(c.compiler,unit,local_name);
+    if(matched!=nil&&(unit!=c.unit||visible(matched.node,site))){return matched.type;}
+    for(ast.Node alias:c.compiler.symbols[unit.id].aliases){
+        if(alias.text==local_name&&(unit!=c.unit||visible(alias,site))){
+            if(unit==c.unit){return resolve_type(c,alias.type,alias);}
+            Context declaring=new(compiler:c.compiler,unit:unit);
+            return resolve_type(declaring,alias.type,alias);
+        }
+    }
+    return name;
+}
+fn find_field(Record record,const str name)Field {
+    if(record==nil){return nil;}
+    for(ref field:record.fields){
+        if(field.node.text==name){return field;}
+    }
+    return nil;
+}
+fn field_of(Context c,Record record,ast.Node site)Field {
+    Field field=find_field(record,site.text);
+    if(field==nil){fail(c,site,"unknown class field: "+site.text);}
+    if(substr(site.text,0,1)=="_"&&(c.function==nil||c.function.receiver!=record.type)){fail(c,site,"private class field");}
+    return field;
+}
+fn receiver_field(Context c,const str name)Field {
+    return c.function==nil||c.function.receiver==""?nil:find_field(record_type(c.compiler,c.function.receiver),name);
+}
+fn this_name(ast.Node site)ast.Node {
+    return new ast.Node(kind:"name",text:"this",line:site.line,column:site.column);
+}
 fn signature(ast.Node n)str {
     str result="fn(";
     for(ast.Node p:n.params){result+=(p.constant?"const ":"")+p.type+";";}
     result+=")->(";for(str type:n.returns){result+=type+";";}
     return result+")"+(n.returns_position?(n.result_readonly?"const&":"&"):"");
 }
-fn line(Context c,const str value){assert(!c.terminated,"compiler emitted after terminator");c.code+="    "+value+"\n";}
+fn line(Context c,const str value){assert(!c.terminated,"compiler emitted after terminator");c.code.append("    "+value+"\n");}
 fn fresh(Context c)str {str result="%r"+text(c.registers);c.registers+=1;return result;}
 fn label(Context c)str {str result="@b"+text(c.labels);c.labels+=1;return result;}
-fn begin(Context c,const str name){c.code+=name+"\n";c.terminated=false;}
+fn begin(Context c,const str name){c.code.append(name+"\n");c.terminated=false;}
+fn function_body(Context c)str {return join("",c.prologue)+join("",c.code)+"}\n";}
 fn jump(Context c,const str target){if(!c.terminated){line(c,"jmp "+target);c.terminated=true;}}
 fn instruction(Context c,const str type,const str operation)str {
     str result=fresh(c);line(c,result+" ="+type+" "+operation);return result;
 }
-fn pool(Context c,const str string)Operand {
-    str symbol="$"+c.unit.prefix+"__str_"+text(c.compiler.strings);c.compiler.strings+=1;
-    u8[*] bytes=u8[*](string);str data="data "+symbol+" = { ";
-    for(i32 i=0;i<bytes.len;i+=1){data+=(i==0?"":", ")+"b "+text(i32(bytes[i]));}
-    if(bytes.len==0){data+="b 0";}c.unit.data+=data+" }\n";
-    c.unit.data+="data "+symbol+"__descriptor = { l "+symbol+", l "+text(bytes.len)+" }\n";
-    return new Operand(type:"str",value:symbol+"__descriptor",bytes:bytes.len);
+fn compare_arrays(Context c,const str type,const str left,const str right,const str path)str {
+    str base=element(type);
+    Record named=record_type(c.compiler,base);
+    str callback=extended_integer(base)?"$y1_g1_equal_int":named==nil?"0":"$"+named.equal+"__visit";
+    return instruction(c,"w","call $y1_g1_array_equal(l "+left+", l "+right+", l "+text(storage_size(c,base))+
+        ", w "+(base=="str"?"1":"0")+", l "+callback+", l "+path+", w "+(struct_type(base)?"1":"0")+")");
 }
-fn guard(Context c,const str condition,ast.Node n,const str message){
+fn record_defaults(Record record)bool {
+    for(Field field:record.fields){if(field.initializer!=""||field.type=="char"){return true;}}
+    return false;
+}
+fn name_bucket(const str string)i32 {
+    i32 slot;
+    i32 count;
+    for(char part:string){
+        slot=(slot*31+i32(ord(part)))%127;
+        count+=1;
+        if(count==12){break;}
+    }
+    return slot;
+}
+fn string_constant(Context c,const str string)StringConstant {
+    i32 slot=name_bucket(string);
+    ModuleSymbols table=c.compiler.symbols[c.unit.id];
+    StringConstant previous=table.strings[slot];
+    for(StringConstant item=previous;item!=nil;item=item.next){
+        if(item.value==string){return item;}
+    }
+    str symbol="$"+c.unit.prefix+"__str_"+text(c.unit.literals);c.unit.literals+=1;
+    u8[*] bytes=u8[*](string);
+    str[*] initializer;
+    for(u8 byte:bytes){initializer.append(c.compiler.data_bytes[i32(byte)]);}
+    if(bytes.len==0){initializer.append("b 0");}
+    fs.print(c.unit.output,"data "+symbol+" = { "+join(", ",initializer)+" }\n");
+    fs.print(c.unit.output,"data "+symbol+"__descriptor = { l "+symbol+", l "+text(bytes.len)+", l -1, l 0 }\n");
+    StringConstant stored=new(value:string,symbol:symbol+"__descriptor",bytes:bytes.len,next:previous);
+    table.strings[slot]=stored;
+    return stored;
+}
+fn pool(Context c,const str string)Operand {
+    StringConstant stored=string_constant(c,string);
+    return new Operand(type:"str",value:stored.symbol,bytes:stored.bytes,static_string:true);
+}
+fn guard(Context c,const str condition,ast.Node n,const str message,Operand dynamic_message=nil){
     str good=label(c);str bad=label(c);line(c,"jnz "+condition+", "+good+", "+bad);c.terminated=true;
-    begin(c,bad);Operand diagnostic=pool(c,c.unit.path+":"+text(n.line)+":"+text(n.column)+": error: "+message+"\n");
-    line(c,"call $y1_g1_put(l "+diagnostic.value+", w 2)");
-    line(c,"call $y1_g1_abort()");line(c,"hlt");c.terminated=true;begin(c,good);
+    begin(c,bad);
+    ModuleSymbols symbols=c.compiler.symbols[c.unit.id];
+    if(symbols.file_literal==""){symbols.file_literal=string_constant(c,c.unit.path).symbol;}
+    str file=symbols.file_literal;
+    str diagnostic=dynamic_message==nil?string_constant(c,message).symbol:dynamic_message.value;
+    line(c,"call $y1_g1_fail_at(l "+file+", w "+text(n.line)+", w "+text(n.column)+", l "+diagnostic+")");
+    line(c,"hlt");c.terminated=true;begin(c,good);
 }
 fn finite(Context c,Operand value,ast.Node n){
     str integer=value.type=="f32"?"w":"l";str mask=value.type=="f32"?"2139095040":"9218868437227405312";
@@ -121,8 +305,135 @@ fn zero(Context c,Operand value)Operand {
     }
     return value;
 }
+fn owning_scalar(const str type)bool{return reference(type)||type=="str";}
+fn retain(Context c,Operand value)Operand {
+    if(value.type=="str"&&!value.static_string){line(c,"call $y1_g1_string_retain(l "+value.value+")");}
+    if(reference(value.type)){line(c,"call $y1_g1_resource_retain(l "+value.value+")");}
+    return value;
+}
+fn release(Context c,Operand value){
+    if(reference(value.type)){line(c,"call $y1_g1_resource_release(l "+value.value+")");}
+    if(value.record_temp){
+        Record record=record_type(c.compiler,value.type);
+        if(record.managed){line(c,"call $"+record.drop+"(l "+value.value+")");}
+    }
+    if(value.array_temp!=""){line(c,"call $y1_g1_array_retire(l "+value.array_temp+")");}
+    if(value.array_hold!=""){line(c,"call $y1_g1_resource_release(l "+value.array_hold+")");}
+    if(value.integer_temp){line(c,"call $y1_g1_free_temporary(l "+value.value+")");}
+    if(value.type=="str"&&!value.static_string){line(c,"call $y1_g1_string_release(l "+value.value+")");}
+}
+fn integer_abi(const str type)str {
+    return ", w "+text(frontend.width(type))+", w "+(substr(type,0,1)=="i"?"1":"0");
+}
+fn integer_call(Context c,const str symbol,const str arguments,const str target)Operand {
+    str ctx=instruction(c,"l","loadl $y1_g1_context");
+    str status=instruction(c,"w","call $"+symbol+"(l "+ctx+arguments+integer_abi(target)+", l %runtime_result)");
+    line(c,"call $y1_g1_check(w "+status+")");
+    return new Operand(type:target,value:instruction(c,raw(target),load_type(target)+" %runtime_result"),
+        integer_temp:extended_integer(target)&&symbol!="y1_qbe_int_convert");
+}
 fn convert(Context c,Operand value,const str target,bool explicit,ast.Node n)Operand {
     if(value.type==target){return value;}
+    if(value.type=="nil"&&(reference(target)||callable(target))){return new Operand(type:target,value:"0");}
+    if(callable(value.type)||callable(target)){
+        ast.Node source_contract=callable_signature(c.compiler,value.type);
+        ast.Node target_contract=callable_signature(c.compiler,target);
+        if(source_contract==nil||target_contract==nil||semantics.signature_rank(source_contract,target_contract)<0){
+            fail(c,n,"incompatible function value types");
+        }
+        return new Operand(type:target,value:value.value);
+    }
+    if(reference(value.type)||reference(target)){fail(c,n,"incompatible class types: "+value.type+" and "+target);}
+    if(extended_integer(value.type)||extended_integer(target)){
+        bool input_integer=frontend.is_integer(value.type);
+        bool output_integer=frontend.is_integer(target);
+        if(input_integer&&output_integer){
+            i32 source_bits=frontend.width(value.type);i32 destination_bits=frontend.width(target);
+            bool input_signed=substr(value.type,0,1)=="i";bool output_signed=substr(target,0,1)=="i";
+            bool widens=input_signed==output_signed?source_bits<=destination_bits:!input_signed&&output_signed&&source_bits<destination_bits;
+            if(!widens&&!explicit){fail(c,n,"implicit integer conversion outside target range");}
+            if(extended_integer(value.type)){
+                str helper=extended_integer(target)?"y1_qbe_int_convert":"y1_qbe_int_to_bits";
+                Operand integer_result=integer_call(c,helper,", l "+value.value,target);
+                if(extended_integer(target)){integer_result.integer_temp=value.integer_temp;}
+                else{release(c,value);}
+                return integer_result;
+            }
+            str bits=value.value;
+            if(raw(value.type)=="w"){bits=instruction(c,"l",(input_signed?"extsw ":"extuw ")+bits);}
+            return integer_call(c,"y1_qbe_int_from_bits",", l "+bits+", w "+(input_signed?"1":"0"),target);
+        }
+        if(!explicit){fail(c,n,"extended integer conversion requires an explicit cast");}
+        if(target=="f32"||target=="f64"){
+            str floating=instruction(c,"d","call $y1_qbe_int_real(l "+value.value+")");
+            if(target=="f32"){floating=instruction(c,"s","truncd "+floating);}
+            Operand adapted=new(type:target,value:floating);finite(c,adapted,n);release(c,value);return adapted;
+        }
+        if(extended_integer(target)&&(value.type=="f32"||value.type=="f64")){
+            str input=value.type=="f64"?value.value:instruction(c,"d","exts "+value.value);
+            return integer_call(c,"y1_qbe_int_from_float",", d "+input,target);
+        }
+        if(extended_integer(target)&&(value.type=="char"||value.type=="bool")){
+            str ordinal=instruction(c,"l","extuw "+value.value);
+            return integer_call(c,"y1_qbe_int_from_bits",", l "+ordinal+", w 0",target);
+        }
+        fail(c,n,"unsupported extended integer conversion");
+    }
+    if((small_integer(value.type)||small_integer(target))&&frontend.is_integer(value.type)&&frontend.is_integer(target)){
+        bool input_unsigned=substr(value.type,0,1)=="u";bool output_unsigned=substr(target,0,1)=="u";
+        i32 input_width=frontend.width(value.type);i32 output_width=frontend.width(target);
+        bool fits=input_unsigned==output_unsigned?input_width<=output_width:input_unsigned&&input_width<output_width;
+        if(!fits&&!explicit){fail(c,n,"implicit integer conversion outside target range");}
+        str native_schema=raw(value.type);
+        if(!fits){
+            if(output_unsigned&&!input_unsigned){guard(c,instruction(c,"w","csge"+native_schema+" "+value.value+", 0"),n,"integer conversion outside target range");}
+            if(small_integer(target)){
+                str maximum=target=="i8"?"127":target=="u8"?"255":target=="i16"?"32767":"65535";
+                guard(c,instruction(c,"w",(input_unsigned?"cule":"csle")+native_schema+" "+value.value+", "+maximum),n,"integer conversion outside target range");
+                if(!input_unsigned&&!output_unsigned){
+                    guard(c,instruction(c,"w","csge"+native_schema+" "+value.value+", "+(target=="i8"?"-128":"-32768")),n,"integer conversion outside target range");
+                }
+            }
+        }
+        str converted=value.value;
+        if(native_schema=="w"&&raw(target)=="l"){converted=instruction(c,"l",(input_unsigned?"extuw ":"extsw ")+converted);}
+        if(native_schema=="l"&&raw(target)=="w"){converted=instruction(c,"w","copy "+converted);}
+        return new Operand(type:target,value:converted);
+    }
+    if(value.type=="u8"&&target=="i32"){return new Operand(type:"i32",value:value.value);}
+    if(value.type=="u8"&&target=="u32"){return new Operand(type:target,value:value.value);}
+    if(value.type=="u32"&&wide_integer(target)){return new Operand(type:target,value:instruction(c,"l","extuw "+value.value));}
+    if(value.type=="u32"&&target=="i32"&&explicit){
+        guard(c,instruction(c,"w","culew "+value.value+", 2147483647"),n,"integer conversion outside target range");
+        return new Operand(type:target,value:value.value);
+    }
+    if(target=="u32"&&explicit&&(value.type=="i32"||wide_integer(value.type))){
+        str unsigned_value=value.type=="i32"?instruction(c,"l","extsw "+value.value):value.value;
+        guard(c,instruction(c,"w","culel "+unsigned_value+", 4294967295"),n,"integer conversion outside target range");
+        return new Operand(type:target,value:instruction(c,"w","copy "+unsigned_value));
+    }
+    if(target=="str"&&value.type=="char"&&explicit){
+        return new Operand(type:target,value:instruction(c,"l","call $y1_g1_char_to_string_owned(w "+value.value+")"));
+    }
+    if(value.type=="u8"&&wide_integer(target)){
+        return new Operand(type:target,value:instruction(c,"l","extuw "+value.value));
+    }
+    if(target=="u64"&&(value.type=="i32"||value.type=="i64")){
+        if(!explicit){fail(c,n,"implicit signed-to-unsigned conversion");}
+        str sign_type=raw(value.type);
+        guard(c,instruction(c,"w","csge"+sign_type+" "+value.value+", 0"),n,"integer conversion outside target range");
+        return new Operand(type:target,value:value.type=="i32"?instruction(c,"l","extsw "+value.value):value.value);
+    }
+    if(value.type=="u64"&&(target=="i32"||target=="i64"||target=="u8")||value.type=="i64"&&target=="u8"){
+        if(!explicit){fail(c,n,"implicit integer narrowing");}
+        str limit=target=="i64"?"9223372036854775807":target=="i32"?"2147483647":"255";
+        guard(c,instruction(c,"w","culel "+value.value+", "+limit),n,"integer conversion outside target range");
+        return new Operand(type:target,value:target=="i64"?value.value:instruction(c,"w","copy "+value.value));
+    }
+    if(value.type=="i32"&&target=="u8"&&explicit){
+        guard(c,instruction(c,"w","culew "+value.value+", 255"),n,"integer conversion outside target range");
+        return new Operand(type:"u8",value:value.value);
+    }
     if(array(target)&&array(value.type)&&element(target)==element(value.type)&&rank(target)==rank(value.type)){
         if(!view(target)&&shape(target)!="*"){
             str dimensions=shape(target);i32 comma=index(dimensions,",");
@@ -143,6 +454,7 @@ fn convert(Context c,Operand value,const str target,bool explicit,ast.Node n)Ope
     }
     Operand result=new(type:target);
     if(target=="i32"&&value.type=="i64"){
+        if(!explicit){fail(c,n,"implicit integer narrowing");}
         str lower=instruction(c,"w","csgel "+value.value+", -2147483648");str upper=instruction(c,"w","cslel "+value.value+", 2147483647");
         guard(c,instruction(c,"w","and "+lower+", "+upper),n,"integer conversion outside target range");result.value=instruction(c,"w","copy "+value.value);
     }
@@ -172,7 +484,39 @@ fn convert(Context c,Operand value,const str target,bool explicit,ast.Node n)Ope
     return zero(c,result);
 }
 fn temporary(Context c,i32 bytes)str {
-    str result=fresh(c);c.prologue+="    "+result+" =l alloc8 "+text(bytes)+"\n";return result;
+    str result=fresh(c);c.prologue.append("    "+result+" =l alloc8 "+text(bytes)+"\n");return result;
+}
+fn record_snapshot(Context c,const str type,const str source)Operand {
+    Record record=record_type(c.compiler,type);
+    str buffer=temporary(c,storage_size(c,type));
+    line(c,"call $memcpy(l "+buffer+", l "+source+", l "+text(record.bytes)+")");
+    if(record.managed){line(c,"call $"+record.retain_fields+"(l "+buffer+")");}
+    return new Operand(type:type,value:buffer,record_temp:true);
+}
+
+fn initialize_element(Context c,const str address,Operand value){
+    if(struct_type(value.type)){
+        Record record=record_type(c.compiler,value.type);
+        line(c,"call $memcpy(l "+address+", l "+value.value+", l "+text(record.bytes)+")");
+        if(!value.record_temp&&record.managed){line(c,"call $"+record.retain_fields+"(l "+address+")");}
+    }else{line(c,store_type(value.type)+" "+value.value+", "+address);}
+}
+fn array_result(const str type,const str descriptor)Operand {
+    return new Operand(type:type,value:descriptor,array_temp:array(type)?descriptor:"");
+}
+fn allocate_array(Context c,const str type,i32 rows,i32 columns,bool default_fill)Operand {
+    str base=element(type);
+    str helper=reference(base)?"y1_g1_ref_array_new":base=="str"?"y1_g1_string_array_new":base=="char"&&default_fill?"y1_g1_char_array_new":"y1_g1_array_new";
+    str dimensions="l "+text(rows)+", l "+text(columns)+", l "+text(storage_size(c,base));
+    str descriptor;
+    Record record=struct_type(base)?record_type(c.compiler,base):nil;
+    if(record!=nil&&record.managed){
+        descriptor=instruction(c,"l","call $y1_g1_struct_array_new("+dimensions+", l $"+record.retain_fields+", l $"+record.drop+")");
+    }else{descriptor=instruction(c,"l","call $"+helper+"("+dimensions+")");}
+    if(record!=nil&&default_fill&&rows!=0&&record_defaults(record)){
+        line(c,"call $y1_g1_array_initialize(l "+descriptor+", l "+text(storage_size(c,base))+", l $"+record.drop+"__init)");
+    }
+    return array_result(type,descriptor);
 }
 fn array_default(Context c,const str type,ast.Node n)Operand {
     str dimensions=shape(type);i32 comma=index(dimensions,",");i32 first; i32 second=1;
@@ -182,15 +526,26 @@ fn array_default(Context c,const str type,ast.Node n)Operand {
         else{first=i32(int(substr(dimensions,0,comma)));second=i32(int(substr(dimensions,comma+1)));}
         if(first<=0||second<=0){fail(c,n,"invalid fixed array dimensions");}
     }
-    return new Operand(type:type,value:instruction(c,"l","call $y1_g1_array_new(l "+text(first)+", l "+text(second)+", l "+text(size(element(type)))+")"));
+    return allocate_array(c,type,first,second,true);
 }
-fn fill_array(Context c,Operand destination,ast.Node n,i32 cursor) i32 {
+fn fill_array(Context c,const str base,const str data,ast.Node n,i32 cursor) i32 {
     if(n.kind=="array"){
-        for(ast.Node child:n.args){cursor=fill_array(c,destination,child,cursor);}return cursor;
+        for(ast.Node child:n.args){cursor=fill_array(c,base,data,child,cursor);}return cursor;
     }
-    Operand item=convert(c,c.expression(c,n),element(destination.type),false,n);
-    str data=instruction(c,"l","loadl "+destination.value);str address=instruction(c,"l","add "+data+", "+text(cursor*size(item.type)));
-    line(c,"store"+raw(item.type)+" "+item.value+", "+address);return cursor+1;
+    if(n.kind=="new"&&n.type==""){n.type=base;}
+    Operand item=convert(c,c.expression(c,n),base,false,n);
+    str address=cursor==0?data:instruction(c,"l","add "+data+", "+text(cursor*storage_size(c,base)));
+    initialize_element(c,address,item);return cursor+1;
+}
+fn decimal_words(ast.Node n,str[*] words)bool {
+    if(n.kind=="array"){
+        for(ast.Node item:n.args){if(!decimal_words(item,words)){return false;}}
+        return true;
+    }
+    if(n.kind!="literal"||n.token_kind!=tok.NUMBER){return false;}
+    if(literals.decimal_i32(n.text)<0){return false;}
+    words.append(n.text);
+    return true;
 }
 fn array_literal(Context c,const str type,ast.Node n)Operand {
     str dimensions=shape(type);i32 comma=index(dimensions,",");
@@ -204,8 +559,20 @@ fn array_literal(Context c,const str type,ast.Node n)Operand {
     if(n.args.len!=first){fail(c,n,"array initializer shape mismatch");}
     if(comma>=0){for(ast.Node row:n.args){if(row.kind!="array"||row.args.len!=second){fail(c,n,"array initializer row shape mismatch");}}}
     else{for(ast.Node leaf:n.args){if(leaf.kind=="array"){fail(c,n,"unexpected nested array initializer");}}}
-    Operand result=new(type:type,value:instruction(c,"l","call $y1_g1_array_new(l "+text(first)+", l "+text(second)+", l "+text(size(element(type)))+")"));
-    i32 filled=fill_array(c,result,n,0);
+    Operand result=allocate_array(c,type,first,second,false);
+    if(first==0){return result;}
+    str data=instruction(c,"l","loadl "+result.value);
+    str base=element(type);
+    if(base=="i32"&&i64(first)*i64(second)>=16){
+        str[*] words;
+        if(decimal_words(n,words)){
+            str table="$"+c.unit.prefix+"__words_"+text(c.unit.literals);c.unit.literals+=1;
+            fs.print(c.unit.output,"data "+table+" = align 4 { w "+join(", w ",words)+" }\n");
+            line(c,"call $memcpy(l "+data+", l "+table+", l "+sprintf("%d",i64(words.len)*4)+")");
+            return result;
+        }
+    }
+    i32 filled=fill_array(c,base,data,n,0);
     if(filled!=first*second){fail(c,n,"array initializer size mismatch");}return result;
 }
 fn array_field(Context c,const str descriptor,i32 offset)str {
@@ -214,33 +581,73 @@ fn array_field(Context c,const str descriptor,i32 offset)str {
 }
 fn array_generation(Context c,const str descriptor,ast.Node n)str {
     str owner=array_field(c,descriptor,32);str captured=array_field(c,descriptor,40);str current=array_field(c,owner,40);
-    guard(c,instruction(c,"w","ceql "+captured+", "+current),n,"array view invalidated");return captured;
+    str same=instruction(c,"w","ceql "+captured+", "+current);
+    str active=instruction(c,"w","csgel "+current+", 0");
+    guard(c,instruction(c,"w","and "+same+", "+active),n,"array view invalidated");return captured;
+}
+fn clone_array(Context c,Operand value)Operand {
+    str cloned=instruction(c,"l","call $y1_g1_array_clone(l "+value.value+", l "+text(storage_size(c,element(value.type)))+")");
+    release(c,value);
+    return array_result(value.type,cloned);
 }
 fn normalized_index(Context c,Operand index,const str length,ast.Node n)str {
-    str wide=instruction(c,"l","extsw "+index.value);str negative=instruction(c,"w","csltl "+wide+", 0");
-    str adjustment=instruction(c,"l","extuw "+negative);adjustment=instruction(c,"l","mul "+adjustment+", "+length);
-    str normalized=instruction(c,"l","add "+wide+", "+adjustment);
+    str wide=instruction(c,"l",(index.nonnegative?"extuw ":"extsw ")+index.value);
+    str normalized=wide;
+    if(!index.nonnegative){
+        str negative=instruction(c,"w","csltl "+wide+", 0");
+        str adjustment=instruction(c,"l","extuw "+negative);
+        adjustment=instruction(c,"l","mul "+adjustment+", "+length);
+        normalized=instruction(c,"l","add "+wide+", "+adjustment);
+    }
     // Dimensions are nonnegative and bounded by the array allocation contract;
     // an unsigned upper comparison also rejects every negative normalized index.
     guard(c,instruction(c,"w","cultl "+normalized+", "+length),n,"array index out of bounds");return normalized;
 }
 fn indexed(Context c,ast.Node n)Slot {
     Operand base=c.expression(c,n.left);
-    if(!array(base.type)||n.args.len!=rank(base.type)){fail(c,n,"array index rank mismatch");}
+    if(!array(base.type)||n.args.len<1||n.args.len>rank(base.type)){fail(c,n,"array index rank mismatch");}
     Operand first=c.expression(c,n.args[0]);if(first.type!="i32"){fail(c,n,"array index requires i32");}
     str second="0";
     if(n.args.len==2){Operand column=c.expression(c,n.args[1]);if(column.type!="i32"){fail(c,n,"array index requires i32");}second=column.value;}
     str epoch=array_generation(c,base.value,n);
-    str rows=array_field(c,base.value,16);str columns=array_field(c,base.value,24);
+    str rows=array_field(c,base.value,16);
+    i32 dimensions=rank(base.type);
+    str columns=dimensions==2?array_field(c,base.value,24):"1";
     str row=normalized_index(c,first,rows,n);str normalized_column="0";
+    if(n.args.len==1&&rank(base.type)==2){
+        str descriptor=temporary(c,96);str row_slot=temporary(c,8);
+        line(c,"call $y1_g1_array_row(l "+descriptor+", l "+base.value+", l "+row+
+            ", l "+text(storage_size(c,element(base.type)))+")");
+        line(c,"storel "+descriptor+", "+row_slot);
+        return new Slot(type:row_type(base.type),address:row_slot,owner:base.array_hold,access:base.access,
+            keeps_owner:base.array_hold!="",array_temp:base.array_temp,constant:base.readonly,
+            initialized:true,ephemeral:base.array_temp!="",declaration:n);
+    }
     if(n.args.len==2){normalized_column=normalized_index(c,new Operand(type:"i32",value:second),columns,n);}
-    str offset=instruction(c,"l","mul "+row+", "+columns);offset=instruction(c,"l","add "+offset+", "+normalized_column);
-    offset=instruction(c,"l","mul "+offset+", "+text(size(element(base.type))));str data=array_field(c,base.value,0);
+    str offset=row;
+    if(dimensions==2){
+        offset=instruction(c,"l","mul "+row+", "+columns);
+        offset=instruction(c,"l","add "+offset+", "+normalized_column);
+    }
+    offset=instruction(c,"l","mul "+offset+", "+text(storage_size(c,element(base.type))));str data=array_field(c,base.value,0);
     str address=instruction(c,"l","add "+data+", "+offset);
-    return new Slot(type:element(base.type),address:address,origin:base.value,generation:epoch,offset:offset,constant:base.readonly,initialized:true,declaration:n);
+    return new Slot(type:element(base.type),address:address,origin:base.value,generation:epoch,offset:offset,
+        owner:base.array_hold,array_temp:base.array_temp,access:base.access,keeps_owner:base.array_hold!="",constant:base.readonly,initialized:true,declaration:n);
 }
 fn common(Context c,Operand a,Operand b,ast.Node n)str {
     if(a.type==b.type){return a.type;}
+    if((reference(a.type)||callable(a.type))&&b.type=="nil"){return a.type;}
+    if(a.type=="nil"&&(reference(b.type)||callable(b.type))){return b.type;}
+    if((small_integer(a.type)||small_integer(b.type)||extended_integer(a.type)||extended_integer(b.type))&&
+        frontend.is_integer(a.type)&&frontend.is_integer(b.type)){
+        return literals.common(a.type,b.type);
+    }
+    if(a.type=="u8"&&b.type=="i32"||a.type=="i32"&&b.type=="u8"){return "i32";}
+    if(a.type=="u8"&&b.type=="u32"||a.type=="u32"&&b.type=="u8"){return "u32";}
+    if(wide_integer(a.type)&&b.type=="u32"){return a.type;}
+    if(wide_integer(b.type)&&a.type=="u32"){return b.type;}
+    if(a.type=="i64"&&(b.type=="i32"||b.type=="u8")||b.type=="i64"&&(a.type=="i32"||a.type=="u8")){return "i64";}
+    if(a.type=="u64"&&b.type=="u8"||b.type=="u64"&&a.type=="u8"){return "u64";}
     if(!numeric(a.type)||!numeric(b.type)){fail(c,n,"no common numeric type");}
     return "f64";
 }
@@ -249,19 +656,161 @@ fn checked_integer(Context c,const str value,ast.Node n)Operand {
     guard(c,instruction(c,"w","and "+low+", "+high),n,"integer overflow");
     return new Operand(type:"i32",value:instruction(c,"w","copy "+value));
 }
+fn magnitude(Context c,const str value,const str sign)str {
+    return instruction(c,"l","sub "+instruction(c,"l","xor "+value+", "+sign)+", "+sign);
+}
+fn wide_binary(Context c,const str op,Operand left,Operand right,ast.Node n)Operand {
+    str a=left.value;str b=right.value;
+    bool signed_value=left.type=="i64";
+    str result;
+    if(op=="+"||op=="-"){
+        result=instruction(c,"l",(op=="+"?"add ":"sub ")+a+", "+b);
+        str safe;
+        if(signed_value){
+            str first=instruction(c,"l","xor "+a+", "+result);
+            str other=instruction(c,"l","xor "+b+", "+(op=="+"?result:a));
+            str signs=instruction(c,"l","and "+first+", "+other);
+            safe=instruction(c,"w","csgel "+signs+", 0");
+        }else{
+            safe=instruction(c,"w","cugel "+(op=="+"?result+", "+a:a+", "+b));
+        }
+        guard(c,safe,n,"integer overflow");
+    }else if(op=="*"){
+        str left_magnitude=a;str right_magnitude=b;str limit="-1";
+        if(signed_value){
+            str left_sign=instruction(c,"l","sar "+a+", 63");
+            str right_sign=instruction(c,"l","sar "+b+", 63");
+            left_magnitude=magnitude(c,a,left_sign);right_magnitude=magnitude(c,b,right_sign);
+            str negative=instruction(c,"l","xor "+left_sign+", "+right_sign);
+            str extra=instruction(c,"l","and "+negative+", 1");
+            limit=instruction(c,"l","add 9223372036854775807, "+extra);
+        }
+        str zero_factor=instruction(c,"w","ceql "+left_magnitude+", 0");
+        str safe_divisor=instruction(c,"l","or "+left_magnitude+", "+instruction(c,"l","extuw "+zero_factor));
+        str max_factor=instruction(c,"l","udiv "+limit+", "+safe_divisor);
+        str fits=instruction(c,"w","culel "+right_magnitude+", "+max_factor);
+        guard(c,instruction(c,"w","or "+zero_factor+", "+fits),n,"integer overflow");
+        result=instruction(c,"l","mul "+a+", "+b);
+    }else if(op=="/"||op=="%"){
+        guard(c,instruction(c,"w","cnel "+b+", 0"),n,"division by zero");
+        if(signed_value){
+            str negative_one=instruction(c,"w","ceql "+b+", -1");
+            if(op=="/"){
+                str minimum=instruction(c,"w","ceql "+a+", -9223372036854775808");
+                str overflow=instruction(c,"w","and "+minimum+", "+negative_one);
+                guard(c,instruction(c,"w","ceqw "+overflow+", 0"),n,"integer overflow");
+            }else{
+                // Both divisors give remainder zero. +1 avoids x64 idiv's MIN/-1 trap.
+                str adjustment=instruction(c,"l","extuw "+negative_one);
+                adjustment=instruction(c,"l","shl "+adjustment+", 1");
+                b=instruction(c,"l","add "+b+", "+adjustment);
+            }
+        }
+        str operation=op=="/"?(signed_value?"div":"udiv"):(signed_value?"rem":"urem");
+        result=instruction(c,"l",operation+" "+a+", "+b);
+    }else if(op=="&"||op=="|"||op=="^"){
+        result=instruction(c,"l",(op=="&"?"and":op=="|"?"or":"xor")+" "+a+", "+b);
+    }else if(op=="<<"||op==">>"){
+        guard(c,instruction(c,"w","cultl "+b+", 64"),n,"invalid shift count");
+        if(op=="<<"){
+            if(signed_value){guard(c,instruction(c,"w","csgel "+a+", 0"),n,"left shift requires nonnegative value");}
+            str shift_limit=instruction(c,"l","shr "+(signed_value?"9223372036854775807":"-1")+", "+b);
+            guard(c,instruction(c,"w","culel "+a+", "+shift_limit),n,"integer overflow");
+        }
+        result=instruction(c,"l",(op=="<<"?"shl":signed_value?"sar":"shr")+" "+a+", "+b);
+    }else{fail(c,n,"unsupported 64-bit integer operation: "+op);}
+    return new Operand(type:left.type,value:result);
+}
 fn binary(Context c,const str op,Operand left,Operand right,ast.Node n)Operand {
-    if(op=="+"&&left.type=="str"&&right.type=="str"){
-        return new Operand(type:"str",value:instruction(c,"l","call $y1_g1_concat(l "+left.value+", l "+right.value+")"));
+    if(struct_type(left.type)||struct_type(right.type)){
+        if(left.type!=right.type||(op!="=="&&op!="!=")){fail(c,n,"struct operands require equality comparison of the same type");}
+        Record record=record_type(c.compiler,left.type);
+        str same_record=instruction(c,"w","call $"+record.equal+"(l "+left.value+", l "+right.value+")");
+        release(c,left);release(c,right);
+        return new Operand(type:"bool",value:op=="=="?same_record:instruction(c,"w","ceqw "+same_record+", 0"));
     }
-    if(left.type=="i64"||right.type=="i64"||array(left.type)||array(right.type)||left.type=="str"||right.type=="str"){fail(c,n,"unsupported binary operand type");}
+    if(callable(left.type)||callable(right.type)){
+        str comparison_type=callable(left.type)?left.type:right.type;
+        if(op!="=="&&op!="!="){fail(c,n,"function values support equality comparison only");}
+        left=convert(c,left,comparison_type,false,n);right=convert(c,right,comparison_type,false,n);
+        return new Operand(type:"bool",value:instruction(c,"w",(op=="=="?"ceql ":"cnel ")+left.value+", "+right.value));
+    }
+    if(reference(left.type)||left.type=="nil"||reference(right.type)||right.type=="nil"){
+        if((left.type!="nil"&&right.type!="nil"&&left.type!=right.type)||
+           (!reference(left.type)&&left.type!="nil")||(!reference(right.type)&&right.type!="nil")||(op!="=="&&op!="!=")){
+            fail(c,n,"class operands require reference equality");
+        }
+        Record named=record_type(c.compiler,left.type);
+        str same;
+        if(named!=nil&&left.type==right.type){
+            same=instruction(c,"w","call $"+named.equal+"(l "+left.value+", l "+right.value+")");
+            if(op=="!="){same=instruction(c,"w","ceqw "+same+", 0");}
+        }else{same=instruction(c,"w",(op=="=="?"ceql ":"cnel ")+left.value+", "+right.value);}
+        release(c,left);release(c,right);
+        return new Operand(type:"bool",value:same);
+    }
+    if(op=="+"&&left.type=="str"&&right.type=="str"){
+        str joined=instruction(c,"l","call $y1_g1_concat_owned(l "+left.value+", l "+right.value+")");
+        release(c,left);release(c,right);return new Operand(type:"str",value:joined);
+    }
+    if(left.type=="str"&&right.type=="str"&&(op=="=="||op=="!="||op=="<"||op=="<="||op==">"||op==">=")){
+        str ordering=instruction(c,"w","call $y1_g1_string_compare(l "+left.value+", l "+right.value+")");
+        str compare_op=op=="=="?"ceqw":op=="!="?"cnew":op=="<"?"csltw":op=="<="?"cslew":op==">"?"csgtw":"csgew";
+        release(c,left);release(c,right);
+        return new Operand(type:"bool",value:instruction(c,"w",compare_op+" "+ordering+", 0"));
+    }
+    if(array(left.type)&&array(right.type)&&(op=="=="||op=="!=")&&element(left.type)==element(right.type)&&rank(left.type)==rank(right.type)){
+        str equal=compare_arrays(c,left.type,left.value,right.value,"0");
+        release(c,left);release(c,right);
+        return new Operand(type:"bool",value:op=="=="?equal:instruction(c,"w","ceqw "+equal+", 0"));
+    }
+    if(array(left.type)||array(right.type)||left.type=="str"||right.type=="str"){fail(c,n,"unsupported binary operand type");}
+    if(extended_integer(left.type)||extended_integer(right.type)){
+        str target=op=="<<"||op==">>"?left.type:common(c,left,right,n);
+        if(!extended_integer(target)){fail(c,n,"extended shift requires an extended integer left operand");}
+        left=convert(c,left,target,false,n);right=convert(c,right,target,op=="<<"||op==">>",n);
+        if(op=="=="||op=="!="||op=="<"||op=="<="||op==">"||op==">="){
+            str cmp=instruction(c,"w","call $y1_qbe_int_compare(l "+left.value+", l "+right.value+")");
+            str check=op=="=="?"ceqw":op=="!="?"cnew":op=="<"?"csltw":op=="<="?"cslew":op==">"?"csgtw":"csgew";
+            release(c,left);release(c,right);
+            return new Operand(type:"bool",value:instruction(c,"w",check+" "+cmp+", 0"));
+        }
+        Operand operator=pool(c,op);
+        Operand integer_result=integer_call(c,"y1_qbe_int_binary",", l "+operator.value+", l "+left.value+", l "+right.value,target);
+        release(c,left);release(c,right);return integer_result;
+    }
+    if(small_integer(left.type)&&small_integer(right.type)){
+        str narrow_type=op=="<<"||op==">>"?left.type:common(c,left,right,n);
+        Operand lhs=convert(c,left,"i32",false,n);Operand rhs=convert(c,right,"i32",false,n);
+        if(op=="<<"||op==">>"){
+            guard(c,instruction(c,"w","cultw "+rhs.value+", "+text(frontend.width(narrow_type))),n,"invalid shift count");
+        }
+        Operand narrowed=binary(c,op,lhs,rhs,n);
+        return narrowed.type=="i32"?convert(c,narrowed,narrow_type,true,n):narrowed;
+    }
     str type=common(c,left,right,n);left=convert(c,left,type,false,n);right=convert(c,right,type,false,n);
     bool comparison=op=="=="||op=="!="||op=="<"||op=="<="||op==">"||op==">=";
     if(comparison){
         if(type=="bool"&&op!="=="&&op!="!="){fail(c,n,"ordered bool comparison");}
         str comparison_code=op=="=="?"ceq":op=="!="?"cne":op=="<"?"clt":op=="<="?"cle":op==">"?"cgt":"cge";
-        if(type=="i32"&&op!="=="&&op!="!="){comparison_code="cs"+substr(comparison_code,1);}
+        bool unsigned_order=type=="u64"||type=="u32"||type=="u8";
+        if(type=="char"&&op!="=="&&op!="!="){
+            str left_order=instruction(c,"w","add "+left.value+", 1");
+            str right_order=instruction(c,"w","add "+right.value+", 1");
+            str left_present=instruction(c,"w","cnew "+left.value+", 1114112");
+            str right_present=instruction(c,"w","cnew "+right.value+", 1114112");
+            left.value=instruction(c,"w","mul "+left_order+", "+left_present);
+            right.value=instruction(c,"w","mul "+right_order+", "+right_present);
+            unsigned_order=true;
+        }
+        if((type=="i32"||type=="i64"||unsigned_order)&&op!="=="&&op!="!="){comparison_code=(unsigned_order?"cu":"cs")+substr(comparison_code,1);}
         return new Operand(type:"bool",value:instruction(c,"w",comparison_code+raw(type)+" "+left.value+", "+right.value));
     }
+    if(type=="u32"&&(op=="+"||op=="-"||op=="*"||op=="/"||op=="%"||op=="&"||op=="|"||op=="^")){
+        Operand wide=wide_binary(c,op,convert(c,left,"u64",false,n),convert(c,right,"u64",false,n),n);
+        return convert(c,wide,"u32",true,n);
+    }
+    if(wide_integer(type)){return wide_binary(c,op,left,right,n);}
     if(!numeric(type)){fail(c,n,"arithmetic requires numeric operands");}
     if(type=="f32"||type=="f64"){
         if(op!="+"&&op!="-"&&op!="*"&&op!="/"){fail(c,n,"invalid float operation");}
@@ -270,7 +819,8 @@ fn binary(Context c,const str op,Operand left,Operand right,ast.Node n)Operand {
         Operand result=new(type:type,value:instruction(c,raw(type),float_code+" "+left.value+", "+right.value));finite(c,result,n);return zero(c,result);
     }
     if(op=="&"||op=="|"||op=="^"){
-        return new Operand(type:type,value:instruction(c,"w",(op=="&"?"and":op=="|"?"or":"xor")+" "+left.value+", "+right.value));
+        return new Operand(type:type,value:instruction(c,"w",(op=="&"?"and":op=="|"?"or":"xor")+" "+left.value+", "+right.value),
+            nonnegative:type=="i32"&&op=="&"&&(left.nonnegative||right.nonnegative));
     }
     str a=instruction(c,"l","extsw "+left.value);str b=instruction(c,"l","extsw "+right.value);
     if(op=="<<"||op==">>"){
@@ -287,89 +837,457 @@ fn binary(Context c,const str op,Operand left,Operand right,ast.Node n)Operand {
 fn find_unit(Context c,ast.Node name)m.Unit {
     if(name.kind=="name"){return c.unit;}
     if(name.kind!="member"||name.left.kind!="name"){fail(c,name,"unsupported qualified name");}
-    for(i32 i=0;i<c.unit.imports.len;i+=1){if(c.unit.imports[i]==name.left.text){
-        for(ast.Node declaration:c.unit.tree.nodes){if(declaration.kind=="import"&&declaration.text==name.left.text){
-            if(!visible(declaration,c.function==nil?name:c.function.node)){fail(c,name,"import used before declaration");}
-        }}
+    for(ast.Node declaration:c.unit.imports){if(declaration.text==name.left.text){
+        if(!visible(declaration,c.function==nil?name:c.function.node)){fail(c,name,"import used before declaration");}
         if(substr(name.text,0,1)=="_"){fail(c,name,"private module symbol");}
-        return c.compiler.graph.units[c.unit.dependencies[i]];
+        if(declaration.module_id<0){fail(c,name,"system module member requires a supported builtin");}
+        return c.compiler.graph.units[declaration.module_id];
     }}
     fail(c,name,"unknown module: "+name.left.text);return nil;
 }
+fn module_member(Context c,ast.Node name)bool {
+    if(name.kind!="member"||name.left.kind!="name"){return false;}
+    for(ast.Node imported:c.unit.imports){if(imported.text==name.left.text){return true;}}
+    return false;
+}
+fn borrowed_receiver(Context c,ast.Node node)bool {
+    return node.kind=="name"||node.kind=="index"&&borrowed_receiver(c,node.left)||
+        node.kind=="member"&&(module_member(c,node)||borrowed_receiver(c,node.left));
+}
+fn struct_member(Context c,ast.Node node,Record record)Slot {
+    Field field=field_of(c,record,node);
+    Slot parent;
+    Operand held;
+    if(borrowed_receiver(c,node.left)){parent=c.locate(c,node.left);}
+    else{held=c.expression(c,node.left);parent=new Slot(address:held.value,initialized:true,constant:true);}
+    str address=instruction(c,"l","add "+parent.address+", "+text(field.offset));
+    str offset=parent.origin==""?"":instruction(c,"l","add "+parent.offset+", "+text(field.offset));
+    return new Slot(type:field.type,address:address,unit:parent.unit,ready:parent.ready,
+        origin:parent.origin,generation:parent.generation,offset:offset,borrow:parent.borrow,
+        owner:parent.owner,keeps_owner:parent.keeps_owner,array_temp:parent.array_temp,
+        record_hold:held,access:parent.access,constant:parent.constant||field.node.constant,
+        initialized:true,declaration:node);
+}
+fn member_slot(Context c,ast.Node node)Slot {
+    str receiver_type=c.infer(c,node.left);
+    if(struct_type(receiver_type)){return struct_member(c,node,record_type(c.compiler,receiver_type));}
+    Operand receiver=c.expression(c,node.left);
+    Record record=record_type(c.compiler,receiver.type);
+    if(record==nil){fail(c,node,"field receiver requires a named class");}
+    Field field=field_of(c,record,node);
+    str payload=instruction(c,"l","call $y1_g1_resource_pointer(l "+receiver.value+")");
+    guard(c,instruction(c,"w","cnel "+payload+", 0"),node,"nil or expired class reference");
+    str address=instruction(c,"l","add "+payload+", "+text(field.offset));
+    bool borrow=borrowed_receiver(c,node.left);
+    if(borrow){
+        line(c,"call $y1_g1_object_borrow(l "+receiver.value+")");
+        release(c,receiver);
+    }
+    return new Slot(type:field.type,address:address,owner:receiver.value,keeps_owner:!borrow,
+        access:receiver.access,constant:field.node.constant||receiver.readonly,initialized:true,declaration:node);
+}
+fn validate_owner(Context c,Slot location,ast.Node site){
+    if(location.owner!=""){
+        str payload=instruction(c,"l","call $y1_g1_resource_pointer(l "+location.owner+")");
+        guard(c,instruction(c,"w","cnel "+payload+", 0"),site,"expired class field position");
+    }
+}
+fn finish_field(Context c,Slot location){
+    if(location.record_hold!=nil){release(c,location.record_hold);}
+    if(location.array_temp!=""){line(c,"call $y1_g1_array_retire(l "+location.array_temp+")");}
+    if(location.owner!=""){
+        str helper=location.keeps_owner?"y1_g1_resource_release":"y1_g1_object_unborrow";
+        line(c,"call $"+helper+"(l "+location.owner+")");
+    }
+}
 fn slot(Context c,ast.Node name)Slot {
     if(name.kind=="index"){return indexed(c,name);}
+    if(name.kind=="member"&&!module_member(c,name)){return member_slot(c,name);}
     if(name.kind=="call"){
         Operand location=c.call_expression(c,name,true);
-        return new Slot(type:location.type,address:location.value,constant:location.readonly,initialized:true,declaration:name);
+        return new Slot(type:location.type,address:location.value,constant:location.readonly,initialized:true,ephemeral:location.ephemeral,declaration:name);
     }
     if(name.kind=="name"){
-        for(Slot local:c.locals){if(local.name==name.text){
+        for(i32 active=c.loop_bindings.len-1;active>=0;active-=1){
+            if(c.loop_bindings[active].name==name.text){return c.loop_bindings[active];}
+        }
+        for(ref local:c.locals){if(local.name==name.text){
             if(!local.initialized){fail(c,name,"uninitialized or forward local: "+name.text);}return local;
         }}
+        if(receiver_field(c,name.text)!=nil){
+            return member_slot(c,new ast.Node(kind:"member",text:name.text,line:name.line,column:name.column,left:this_name(name)));
+        }
     }
     m.Unit unit=find_unit(c,name);
-    for(Slot global:c.compiler.globals){if(global.unit==unit.path&&global.name==name.text){
+    for(ref global:c.compiler.symbols[unit.id].globals){if(global.name==name.text){
         if(unit.path==c.unit.path&&!visible(global.declaration,c.function==nil?name:c.function.node)){fail(c,name,"global used before declaration: "+name.text);}
         return global;
     }}
     fail(c,name,"unknown variable: "+name.text);return nil;
 }
-fn read(Context c,Slot location,ast.Node n)Operand {
+fn storage_type(Context c,ast.Node name)str {
+    if(name.kind=="name"){
+        for(i32 active=c.loop_bindings.len-1;active>=0;active-=1){
+            if(c.loop_bindings[active].name==name.text){return c.loop_bindings[active].type;}
+        }
+        for(ref local:c.locals){if(local.name==name.text){return local.type;}}
+        Field field=receiver_field(c,name.text);
+        if(field!=nil){return field.type;}
+    }
+    else if(name.kind=="member"&&!module_member(c,name)){
+        Record owner=record_type(c.compiler,c.infer(c,name.left));
+        Field member=find_field(owner,name.text);
+        return member==nil?"":member.type;
+    }
+    else if(name.kind!="member"||module_builtin(c,name)!=""){return "";}
+    m.Unit unit=find_unit(c,name);
+    for(ref global:c.compiler.symbols[unit.id].globals){if(global.name==name.text){return global.type;}}
+    return "";
+}
+fn expression_as(Context c,ast.Node source,const str type)Operand {
+    if(callable(type)&&(source.kind=="name"||source.kind=="member")&&storage_type(c,source)==""){
+        if(source.kind=="member"&&!module_member(c,source)){
+            fail(c,source,"QBE bound method values are unsupported","E1910");
+        }
+        m.Unit unit=find_unit(c,source);
+        ast.Node contract=callable_signature(c.compiler,type);
+        Function selected;
+        i32 best=2;
+        Function head=c.compiler.symbols[unit.id].function_heads[name_bucket(source.text)];
+        for(Function candidate=head;candidate!=nil;candidate=candidate.next){
+            if(candidate.receiver!=""||candidate.node.text!=source.text){continue;}
+            if(unit==c.unit&&!visible(candidate.node,c.function==nil?source:c.function.node)){continue;}
+            i32 rank=semantics.signature_rank(candidate.node,contract);
+            if(rank<0||rank>best){continue;}
+            if(rank==best){fail(c,source,"ambiguous function value: "+source.text,"E0120");}
+            selected=candidate;best=rank;
+        }
+        if(selected==nil){fail(c,source,"no overload matches function value: "+source.text,"E0120");}
+        if(selected.node.link_name!=""){fail(c,source,"QBE extern function values require a Y1 wrapper","E1910");}
+        return new Operand(type:type,value:"$"+selected.symbol);
+    }
+    return c.expression(c,source);
+}
+fn indirect_signature(Context c,ast.Node callee)ast.Node {
+    if(callee.kind!="name"&&callee.kind!="member"){return callable_signature(c.compiler,c.infer(c,callee));}
+    return callable_signature(c.compiler,storage_type(c,callee));
+}
+fn cleanup(Context c){
+    for(str active:c.traversals){line(c,"call $y1_g1_array_traverse(l "+active+", l -1)");}
+    for(Operand held:c.loop_holds){release(c,held);}
+    for(Slot local:c.locals){
+        if(owning_scalar(local.type)){release(c,new Operand(type:local.type,value:instruction(c,"l","loadl "+local.address)));}
+        else if(struct_type(local.type)){
+            Record record=record_type(c.compiler,local.type);
+            if(record.managed){line(c,"call $"+record.drop+"(l "+local.address+")");}
+        }else if(array(local.type)&&local.declaration.kind=="variable"){
+            str descriptor=instruction(c,"l","loadl "+local.address);
+            line(c,"call $y1_g1_array_retire(l "+descriptor+")");
+        }
+    }
+    if(c.function!=nil){
+        for(i32 i=0;i<c.function.node.params.len;i+=1){
+            ast.Node formal=c.function.node.params[i];
+            if(owning_scalar(formal.type)&&formal.text=="_"){release(c,new Operand(type:formal.type,value:"%arg"+text(i)));}
+        }
+    }
+}
+fn element_address(Context c,Slot location,ast.Node n)str {
+    if(location.borrow!=""){
+        str flag=instruction(c,"l","add "+location.borrow+", 16");
+        guard(c,instruction(c,"w","loadw "+flag),n,"array position invalidated");
+    }
+    str current=array_generation(c,location.origin,n);
+    guard(c,instruction(c,"w","ceql "+current+", "+location.generation),n,"array position invalidated");
+    return instruction(c,"l","add "+array_field(c,location.origin,0)+", "+location.offset);
+}
+fn read(Context c,Slot location,ast.Node n,bool own=true)Operand {
+    validate_owner(c,location,n);
     if(location.unit!=""){
         str valid=instruction(c,"w","loadw "+location.ready);guard(c,valid,n,"module variable is not initialized");
     }
-    return new Operand(type:location.type,value:instruction(c,raw(location.type),"load"+raw(location.type)+" "+location.address),readonly:location.constant);
+    str opcode=location.owner!=""&&location.offset==""&&location.type=="bool"?"loadub":load_type(location.type);
+    str address=location.borrow!=""?element_address(c,location,n):location.address;
+    if(struct_type(location.type)){return record_snapshot(c,location.type,address);}
+    str value=instruction(c,raw(location.type),opcode+" "+address);
+    if(location.type=="str"){value=instruction(c,"l","call $y1_g1_string_or_empty(l "+value+")");}
+    Operand result=new(type:location.type,value:value,nonnegative:location.nonnegative,readonly:location.constant,access:location.access);
+    if(array(location.type)&&location.array_temp!=""){
+        // A temporary matrix must live as long as its borrowed row operand.
+        result.array_temp=location.array_temp;
+        location.array_temp="";
+    }
+    if(array(location.type)&&location.keeps_owner){
+        line(c,"call $y1_g1_resource_retain(l "+location.owner+")");
+        result.array_hold=location.owner;
+    }
+    return own?retain(c,result):result;
+}
+fn check_access(Context c,const str access,ast.Node site){
+    if(access!=""){
+        str writable=instruction(c,"w","ceqw "+access+", 0");
+        guard(c,writable,site,"write through const receiver");
+    }
+}
+fn access_value(Operand value)str {
+    return value.readonly?"1":value.access==""?"0":value.access;
 }
 fn store(Context c,Slot location,Operand value,ast.Node n){
     value=convert(c,value,location.type,false,n);
+    validate_owner(c,location,n);
     str address=location.address;
     if(location.origin!=""){
-        str current=array_generation(c,location.origin,n);
-        guard(c,instruction(c,"w","ceql "+current+", "+location.generation),n,"array position invalidated");
         // Growth can move the buffer while the saved logical element stays alive.
-        address=instruction(c,"l","add "+array_field(c,location.origin,0)+", "+location.offset);
+        address=element_address(c,location,n);
     }
     if(array(location.type)){
         if(location.initialized){
             str destination=instruction(c,"l","loadl "+location.address);
-            str mode=view(location.type)?"2":shape(location.type)=="*"?"0":"1";
-            line(c,"call $y1_g1_array_assign(l "+destination+", l "+value.value+", l "+text(size(element(value.type)))+", w "+mode+")");
+            str mode=view(location.type)||location.declaration.kind=="ref"||location.declaration.kind=="index"?
+                "2":shape(location.type)=="*"?"0":"1";
+            line(c,"call $y1_g1_array_assign(l "+destination+", l "+value.value+", l "+text(storage_size(c,element(value.type)))+", w "+mode+")");
+            release(c,value);
         }else{
-            str copy=instruction(c,"l","call $y1_g1_array_clone(l "+value.value+", l "+text(size(element(value.type)))+")");line(c,"storel "+copy+", "+location.address);
+            Operand owned=value.array_temp==value.value?value:clone_array(c,value);
+            str previous_array=instruction(c,"l","loadl "+location.address);
+            line(c,"call $y1_g1_array_retire(l "+previous_array+")");
+            line(c,"storel "+owned.value+", "+location.address);
         }
-    }else{line(c,"store"+raw(location.type)+" "+value.value+", "+address);}
+    }else if(struct_type(location.type)){
+        Record record=record_type(c.compiler,location.type);
+        str previous_record="";
+        if(record.managed){
+            previous_record=temporary(c,storage_size(c,location.type));
+            line(c,"call $memcpy(l "+previous_record+", l "+address+", l "+text(record.bytes)+")");
+        }
+        initialize_element(c,address,value);
+        if(record.managed){line(c,"call $"+record.drop+"(l "+previous_record+")");}
+    }else if(owning_scalar(location.type)){
+        str previous=instruction(c,"l","loadl "+address);
+        line(c,"storel "+value.value+", "+address);
+        release(c,new Operand(type:location.type,value:previous));
+    }else{
+        str opcode=location.owner!=""&&location.offset==""&&location.type=="bool"?"storeb":store_type(location.type);
+        line(c,opcode+" "+value.value+", "+address);
+    }
     if(location.unit!=""){line(c,"storew 1, "+location.ready);}location.initialized=true;
+    if(location.local_storage&&location.constant&&location.type=="i32"){location.nonnegative=value.nonnegative;}
 }
 fn literal(Context c,ast.Node n)Operand {
     if(n.token_kind==tok.STRING){return pool(c,n.text);}
+    if(n.token_kind==tok.CHARACTER){return new Operand(type:"char",value:n.text==""?"1114112":sprintf("%d",i64(ord(n.text))));}
+    if(n.text=="nil"){return new Operand(type:"nil",value:"0");}
     if(n.text=="true"||n.text=="false"){return new Operand(type:"bool",value:n.text=="true"?"1":"0");}
     if(n.token_kind!=tok.NUMBER){fail(c,n,"unsupported literal");}
     frontend.Value value=literals.literal_number(n.text);
     if(!supported(value.type)){fail(c,n,"unsupported scalar type: "+value.type);}
-    str immediate=value.type=="i32"||value.type=="i64"?frontend.integer_text(value.integer):
+    if(extended_integer(value.type)){
+        Operand digits=pool(c,frontend.numeric_text(value));
+        return integer_call(c,"y1_qbe_int_parse",", l "+digits.value,value.type);
+    }
+    str immediate=value.small_valid?text(value.small_integer):frontend.is_integer(value.type)?frontend.numeric_text(value):
         (value.type=="f32"?"s_":"d_")+sprintf("%.17g",value.real);
-    return new Operand(type:value.type,value:immediate);
+    return new Operand(type:value.type,value:immediate,nonnegative:value.type=="i32"&&value.small_integer>=0);
 }
-fn target(Context c,ast.Node name,ast.Node checked=nil)Function {
+fn parameter_type(Context c,ast.Node n)str {
+    if(n.text=="$#"){return "i32";}
+    if(n.text=="$0"||c.function==nil){return "str";}
+    return c.function.node.params[i32(int(substr(n.text,1)))-1].type;
+}
+fn parameter_value(Context c,ast.Node n)Operand {
+    if(n.text=="$0"){return pool(c,c.function==nil?c.compiler.graph.units[0].path:c.function.node.text);}
+    if(n.text=="$#"){
+        str count=c.function==nil?instruction(c,"w","call $y1_g1_argument_count()"):text(c.function.node.params.len);
+        return new Operand(type:"i32",value:count,readonly:true);
+    }
+    str index_text=substr(n.text,1);
+    if(c.function==nil){
+        if(length(index_text)>10||int(index_text)>2147483647){return pool(c,"");}
+        return new Operand(type:"str",value:instruction(c,"l","call $y1_g1_argument_at_owned(w "+index_text+")"),readonly:true);
+    }
+    i32 argument=i32(int(index_text))-1;
+    ast.Node formal=c.function.node.params[argument];
+    if(formal.text=="_"){return retain(c,new Operand(type:formal.type,value:"%arg"+text(argument),readonly:true));}
+    for(Slot local:c.locals){
+        if(local.declaration==formal){
+            Operand live=read(c,local,n);live.readonly=true;return live;
+        }
+    }
+    fail(c,n,"parameter has no storage");
+    return nil;
+}
+fn call_argument_types(Context c,ast.Node call)str[*] {
+    str[*] types;
+    for(ast.Node actual:call.args){
+        types.append(actual.kind=="array"||actual.kind=="new"&&actual.type==""?"":c.infer(c,actual));
+    }
+    return types;
+}
+fn score_call(Function function,ast.Node call,const str[] types)CallMatch {
+    i32 count=types.len;
+    if(count>function.node.params.len||count<function.node.params.len&&function.node.params[count].right==nil){return nil;}
+    CallMatch candidate=new(function:function,defaults:function.node.params.len-count);
+    for(i32 i=0;i<count;i+=1){
+        ast.Node actual=call.args[i];ast.Node formal=function.node.params[i];
+        str source=types[i];
+        i32 quality=1000000;
+        if(actual.kind=="array"){if(array(formal.type)){quality=500;}}
+        else if(actual.kind=="new"&&actual.type==""){if(reference(formal.type)){quality=100;}}
+        else if(source=="nil"&&(reference(formal.type)||callable(formal.type))){quality=1;}
+        else{quality=semantics.argument_rank(source,formal.type,false,false);}
+        if(quality>=1000000){return nil;}
+        candidate.quality.append(quality);
+    }
+    return candidate;
+}
+fn select_call(Context c,ast.Node call,const CallMatch[] candidates,const str subject)Function {
+    Function selected;
+    for(CallMatch candidate:candidates){
+        bool dominated=false;
+        for(CallMatch other:candidates){
+            if(semantics.better(other.quality,other.defaults,candidate.quality,candidate.defaults)){dominated=true;break;}
+        }
+        if(!dominated){
+            if(selected!=nil){fail(c,call,"ambiguous "+subject+": "+call.left.text,"E0120");}
+            selected=candidate.function;
+        }
+    }
+    if(selected==nil){fail(c,call,"no matching "+subject+": "+call.left.text,"E0120");}
+    return selected;
+}
+fn method_target(Context c,ast.Node call,const str receiver)Function {
+    Record definition=record_type(c.compiler,receiver);
+    if(definition==nil){return nil;}
+    str name=call.left.text;
+    bool private=substr(name,0,1)=="_";
+    bool inside=c.function!=nil&&c.function.receiver==receiver;
+    CallMatch[*] candidates;
+    str[*] types;
+    bool types_known;
+    bool found;
+    Function head=c.compiler.symbols[definition.unit.id].function_heads[name_bucket(name)];
+    for(Function method=head;method!=nil;method=method.next){
+        if(method.receiver!=receiver||method.node.text!=name){continue;}
+        found=true;
+        if(private&&!inside){fail(c,call,"private class method: "+name);}
+        if(inside&&!visible(method.node,c.function.node)){continue;}
+        if(!types_known){types=call_argument_types(c,call);types_known=true;}
+        CallMatch candidate=score_call(method,call,types);
+        if(candidate!=nil){candidates.append(candidate);}
+    }
+    if(!found){return nil;}
+    return select_call(c,call,candidates,"class method overload");
+}
+fn target(Context c,ast.Node call)Function {
+    ast.Node name=call.left;
     if(module_builtin(c,name)!=""){return nil;}
-    if(name.kind=="name"){for(Slot local:c.locals){if(local.name==name.text){fail(c,name,"function values are not supported yet");}}}
+    if(name.kind=="member"&&!module_member(c,name)){
+        str receiver_type=c.infer(c,name.left);
+        if(record_type(c.compiler,receiver_type)!=nil){
+            Function method=method_target(c,call,receiver_type);
+            if(method!=nil){return method;}
+        }
+        fail(c,name,"unknown class method: "+name.text,"E0140");
+    }
+    if(name.kind=="name"){for(ref local:c.locals){if(local.name==name.text){fail(c,name,"call target does not hold a function");}}}
+    if(name.kind=="name"&&c.function!=nil&&c.function.receiver!=""){
+        Function implicit_method=method_target(c,call,c.function.receiver);
+        if(implicit_method!=nil){return implicit_method;}
+    }
     m.Unit unit=find_unit(c,name);
     Function result;
-    for(Function function:c.compiler.functions){if(function.unit.path==unit.path&&function.node.text==name.text){
-        if(checked!=nil&&checked!=function.node){continue;}
+    Function[*] overloads;
+    bool later;
+    Function head=c.compiler.symbols[unit.id].function_heads[name_bucket(name.text)];
+    for(Function function=head;function!=nil;function=function.next){if(function.receiver==""&&function.node.text==name.text){
+        if(call.call_target!=nil&&call.call_target!=function.source){continue;}
         bool is_current=c.function!=nil&&c.function.symbol==function.symbol;
-        if(unit.path==c.unit.path&&!is_current&&!visible(function.node,c.function==nil?name:c.function.node)){fail(c,name,"function used before definition");}
-        if(result!=nil){fail(c,name,"overloaded call requires statically resolved arguments");}
-        result=function;
+        if(unit==c.unit&&!is_current&&!visible(function.node,c.function==nil?name:c.function.node)){later=true;continue;}
+        if(result==nil){result=function;}
+        else{overloads.append(function);}
     }}
+    if(overloads.len>0){
+        str[*] types=call_argument_types(c,call);
+        CallMatch[*] matches;
+        CallMatch first=score_call(result,call,types);if(first!=nil){matches.append(first);}
+        for(Function alternate:overloads){
+            CallMatch scored=score_call(alternate,call,types);if(scored!=nil){matches.append(scored);}
+        }
+        return select_call(c,call,matches,"function overload");
+    }
+    if(result==nil&&later){fail(c,name,"function used before definition");}
     return result;
+}
+// Consecutive reads of scalar and class fields at the same named index share one checked address.
+fn indexed_record_fields(Context c,const ast.Node[] sources,Operand[*] fields)bool {
+    ast.Node first=sources[0];
+    if(first.kind!="member"||first.left.kind!="index"){return false;}
+    ast.Node index=first.left;
+    if(index.left.kind!="name"||index.args.len!=1||index.args[0].kind!="name"){return false;}
+    for(ast.Node source:sources){
+        if(source.kind!="member"||source.left.kind!="index"){return false;}
+        ast.Node access=source.left;
+        if(access.left.kind!="name"||access.left.text!=index.left.text||access.args.len!=1||
+           access.args[0].kind!="name"||access.args[0].text!=index.args[0].text){return false;}
+    }
+    str type=c.infer(c,index);
+    if(!struct_type(type)){return false;}
+    Record record=record_type(c.compiler,type);
+    Field[*] layout;
+    for(ast.Node selection:sources){
+        Field field=field_of(c,record,selection);
+        if(!reference(field.type)&&(!m.array_scalar(field.type)||field.type=="str"||extended_integer(field.type))){return false;}
+        layout.append(field);
+    }
+    Slot row=indexed(c,index);
+    validate_owner(c,row,index);
+    for(Field member:layout){
+        str address=member.offset==0?row.address:instruction(c,"l","add "+row.address+", "+text(member.offset));
+        str loaded=instruction(c,raw(member.type),load_type(member.type)+" "+address);
+        fields.append(retain(c,new Operand(type:member.type,value:loaded,
+            readonly:row.constant||member.node.constant,access:row.access)));
+    }
+    finish_field(c,row);
+    return true;
+}
+// A sequence of field reads from one named class slot can share its payload.
+fn named_class_fields(Context c,const ast.Node[] sources,Operand[*] values)bool {
+    ast.Node first=sources[0];
+    if(first.kind!="member"||first.left.kind!="name"||substr(first.left.text,0,1)=="$"||module_member(c,first)){return false;}
+    str name=first.left.text;
+    for(ast.Node selection:sources){
+        if(selection.kind!="member"||selection.left.kind!="name"||selection.left.text!=name){return false;}
+    }
+    str type=c.infer(c,first.left);
+    if(!reference(type)){return false;}
+    Record record=record_type(c.compiler,type);
+    if(record==nil){return false;}
+    Field[*] fields;
+    for(ast.Node site:sources){
+        Field field=field_of(c,record,site);
+        if(!reference(field.type)&&(!m.array_scalar(field.type)||field.type=="str"||extended_integer(field.type))){return false;}
+        fields.append(field);
+    }
+    Slot owner=c.locate(c,first.left);
+    Operand handle=read(c,owner,first.left,false);
+    str payload=instruction(c,"l","call $y1_g1_resource_pointer(l "+handle.value+")");
+    guard(c,instruction(c,"w","cnel "+payload+", 0"),first,"nil or expired class reference");
+    for(Field member:fields){
+        str address=instruction(c,"l","add "+payload+", "+text(member.offset));
+        str loaded=instruction(c,raw(member.type),load_type(member.type)+" "+address);
+        values.append(retain(c,new Operand(type:member.type,value:loaded,
+            readonly:owner.constant||member.node.constant,access:owner.access)));
+    }
+    finish_field(c,owner);
+    return true;
 }
 fn stable_expression(Context c,ast.Node n)bool {
     if(n==nil){return true;}
     if(n.kind=="call"){
-        if(n.left.kind=="member"&&n.left.text=="append"){return false;}
+        if(n.left.kind=="name"&&n.left.text=="cstr"){return false;}
+        if(n.left.kind=="member"&&(n.left.text=="append"||n.left.text=="pop")){return false;}
         if(!(n.left.kind=="name"&&supported(n.left.text))){
-            if(target(c,n.left,n.call_target)!=nil){return false;}
+            if(indirect_signature(c,n.left)!=nil||target(c,n)!=nil){return false;}
             bi.Builtin spec=builtin(c,n);if((spec.effects&4)!=0){return false;}
         }
     }
@@ -377,15 +1295,48 @@ fn stable_expression(Context c,ast.Node n)bool {
     for(ast.Node argument:n.args){if(!stable_expression(c,argument)){return false;}}
     return true;
 }
+fn default_symbol(Function function,i32 index)str {
+    return function.symbol+"__default_"+text(index);
+}
+fn argument_value(Context c,ast.Node actual_node,ast.Node parameter)Operand {
+    if(actual_node.kind=="new"&&actual_node.type==""){actual_node.type=parameter.type;}
+    Operand actual=actual_node.kind=="array"&&array(parameter.type)?
+        array_literal(c,parameter.type,actual_node):expression_as(c,actual_node,parameter.type);
+    if(array(parameter.type)&&semantics.argument_rank(actual.type,parameter.type,actual.readonly,!parameter.constant)>=1000000){
+        fail(c,actual_node,"array argument is incompatible with parameter shape or readonly constraint");
+    }
+    if(parameter.type=="str"&&!parameter.constant&&actual.readonly){fail(c,actual_node,"mutable parameter requires writable argument","E0122");}
+    if(!parameter.constant&&(array(parameter.type)||parameter.type=="str")){check_access(c,actual.access,actual_node);}
+    return convert(c,actual,parameter.type,false,actual_node);
+}
 fn infer(Context c,ast.Node n)str {
     if(n.kind=="literal"){
         if(n.token_kind==tok.STRING){return "str";}
+        if(n.token_kind==tok.CHARACTER){return "char";}
         if(n.text=="true"||n.text=="false"){return "bool";}
+        if(n.text=="nil"){return "nil";}
         if(n.token_kind!=tok.NUMBER){fail(c,n,"unsupported literal");}
-        return literals.literal_number(n.text).type;
+        return semantics.literal_type(n);
     }
-    if(n.kind=="index"){return element(c.infer(c,n.left));}
-    if(n.kind=="member"&&n.text=="len"){return "i32";}
+    if(n.kind=="index"){
+        str indexed_type=c.infer(c,n.left);
+        return rank(indexed_type)==2&&n.args.len==1?row_type(indexed_type):element(indexed_type);
+    }
+    if(n.kind=="new"){return resolve_type(c,n.type,n);}
+    if(n.kind=="member"&&!module_member(c,n)){
+        if(n.text=="len"&&axis_query(n.left)>=0){return "i32";}
+        str receiver_type=c.infer(c,n.left);
+        if(n.text=="len"&&array(receiver_type)){return rank(receiver_type)==1?"i32":"u64";}
+        if(n.text=="len"&&receiver_type=="str"){return "i32";}
+        Record record=record_type(c.compiler,receiver_type);
+        if(record==nil){fail(c,n,"field receiver requires a named class");}
+        return field_of(c,record,n).type;
+    }
+    if(n.kind=="name"&&substr(n.text,0,1)=="$"){return parameter_type(c,n);}
+    if(n.kind=="name"){
+        Field field=receiver_field(c,n.text);
+        if(field!=nil){return field.type;}
+    }
     if(n.kind=="name"||n.kind=="member"){return slot(c,n).type;}
     if(n.kind=="unary"){return n.text=="!"?"bool":c.infer(c,n.left);}
     if(n.kind=="binary"){
@@ -395,68 +1346,260 @@ fn infer(Context c,ast.Node n)str {
     }
     if(n.kind=="conditional"){return common(c,new Operand(type:c.infer(c,n.left)),new Operand(type:c.infer(c,n.right)),n);}
     if(n.kind=="call"){
+        if(n.left.kind=="name"&&n.left.text=="cstr"){return "class";}
+        if(n.left.kind=="member"&&(n.left.text=="pop"||n.left.text=="append")&&!module_member(c,n.left)){
+            str candidate=c.infer(c,n.left.left);
+            if(array(candidate)){return n.left.text=="pop"?element(candidate):"";}
+        }
         if(n.left.kind=="name"&&supported(n.left.text)){return n.left.text;}
-        Function function=target(c,n.left,n.call_target);
+        ast.Node contract_type=indirect_signature(c,n.left);
+        if(contract_type!=nil){return contract_type.returns.len==0?"":contract_type.returns.len>1?"@results":contract_type.returns[0];}
+        Function function=target(c,n);
         if(function!=nil){return function.node.returns.len==0?"":function.node.returns.len>1?"@results":function.node.returns[0];}
         if(n.left.kind=="name"||module_builtin(c,n.left)!=""){
             bi.Builtin contract=builtin(c,n);
-            if(contract.results.len>1){fail(c,n,"multiple builtin results are not supported yet: "+contract.id);}
-            return contract.results.len==0?"":contract.results[0];
+            return contract.results.len==0?"":contract.results.len>1?"@results":contract.results[0];
         }
         fail(c,n,"unknown function: "+n.left.text);
     }
     fail(c,n,"unsupported expression: "+n.kind);return "";
 }
+fn resource_result(Context c,Operand value,bool as_position)Operand {
+    if(as_position){
+        str address=temporary(c,8);
+        line(c,"storel "+value.value+", "+address);
+        return new Operand(type:value.type,value:address,ephemeral:true);
+    }
+    return value;
+}
+fn host_adapter(Context c,ast.Node n,bi.Builtin contract)Operand {
+    str inputs=temporary(c,n.args.len==0?8:n.args.len*8);
+    bool changes_string=contract.adapter=="CHOP"||contract.adapter=="CHOMP";
+    str outputs=temporary(c,(contract.results.len+1)*8);
+    Operand[*] held;
+    Slot writeback;
+    for(i32 arg=0;arg<n.args.len;arg+=1){
+        ast.Node source=n.args[arg];
+        Operand value;
+        if(changes_string){
+            writeback=slot(c,source);
+            if(writeback.constant){fail(c,source,"mutable string argument requires a writable position","E0122");}
+            check_access(c,writeback.access,source);
+            value=read(c,writeback,source);
+        }else{
+            str parameter=contract.parameters[arg];
+            Operand supplied=array(parameter)&&source.kind=="array"?array_literal(c,parameter,source):c.expression(c,source);
+            value=convert(c,supplied,parameter,false,source);
+        }
+        held.append(value);
+        if(array(value.type)){array_generation(c,value.value,source);}
+        str payload=value.type=="class"?instruction(c,"l","call $y1_g1_resource_pointer(l "+value.value+")"):value.value;
+        str address=arg==0?inputs:instruction(c,"l","add "+inputs+", "+text(arg*8));
+        if(raw(value.type)=="w"||raw(value.type)=="s"){line(c,"storel 0, "+address);}
+        line(c,"store"+raw(value.type)+" "+payload+", "+address);
+    }
+    str runtime_context=instruction(c,"l","loadl $y1_g1_context");
+    str status=instruction(c,"w","call $y1_qbe_host_"+contract.id+"(l "+runtime_context+", l "+inputs+", l "+outputs+")");
+    line(c,"call $y1_g1_check(w "+status+")");
+    for(Operand input:held){release(c,input);}
+    if(writeback!=nil){
+        str updated=instruction(c,"l","loadl "+instruction(c,"l","add "+outputs+", 8"));
+        str adopted=instruction(c,"l","call $y1_g1_string_adopt(l "+updated+")");
+        store(c,writeback,new Operand(type:"str",value:adopted),n);
+        finish_field(c,writeback);
+    }
+    Operand result=new Operand(type:"@results");
+    for(i32 i=0;i<contract.results.len;i+=1){
+        str type=contract.results[i];
+        str result_address=i==0?outputs:instruction(c,"l","add "+outputs+", "+text(i*8));
+        str raw_result=instruction(c,raw(type),load_type(type)+" "+result_address);
+        if(type=="class"){raw_result=instruction(c,"l","call $y1_g1_resource_wrap(l "+raw_result+")");}
+        else if(type=="str"){raw_result=instruction(c,"l","call $y1_g1_string_adopt(l "+raw_result+")");}
+        else if(array(type)&&element(type)=="str"){
+            raw_result=instruction(c,"l","call $y1_g1_string_array_wrap(l "+raw_result+", w 0)");
+        }
+        result.items.append(array(type)?array_result(type,raw_result):new Operand(type:type,value:raw_result));
+    }
+    return result.items.len==0?new Operand():result.items.len==1?result.items[0]:result;
+}
 fn call(Context c,ast.Node n,bool as_position=false)Operand {
     str name=n.left.text;
-    if(as_position){
-        Function place_function=target(c,n.left,n.call_target);
-        if(place_function==nil||!place_function.node.returns_position){fail(c,n,"assignment requires a position-returning function");}
+    if(n.left.kind=="name"&&name=="cstr"){
+        if(as_position||n.args.len!=1){fail(c,n,"cstr requires one string argument");}
+        Operand c_string=c.expression(c,n.args[0]);
+        if(c_string.type!="str"){fail(c,n,"cstr requires a string");}
+        str buffer=instruction(c,"l","call $y1_g1_cstr(l "+c_string.value+")");
+        release(c,c_string);
+        return new Operand(type:"class",value:buffer);
     }
-    if(n.left.kind=="member"&&name=="append"){
+    if(n.left.kind=="member"&&(name=="append"||name=="pop")&&!module_member(c,n.left)&&array(c.infer(c,n.left.left))){
+        if(as_position){fail(c,n,name+" has no result position");}
         Operand receiver=c.expression(c,n.left.left);
-        if(!array(receiver.type)||shape(receiver.type)!="*"||receiver.readonly||n.args.len!=1){fail(c,n,"append requires a writable dynamic array and one value");}
+        if(!array(receiver.type)||shape(receiver.type)!="*"||receiver.readonly){fail(c,n,name+" requires a writable dynamic array");}
+        check_access(c,receiver.access,n);
+        if(name=="pop"){
+            if(n.args.len!=0){fail(c,n,"pop takes no arguments");}
+            str removed_type=element(receiver.type);
+            str removed_address=instruction(c,"l","call $y1_g1_array_pop(l "+receiver.value+", l "+text(storage_size(c,removed_type))+")");
+            if(struct_type(removed_type)){
+                Record record=record_type(c.compiler,removed_type);
+                str removed_record=temporary(c,storage_size(c,removed_type));
+                line(c,"call $memcpy(l "+removed_record+", l "+removed_address+", l "+text(record.bytes)+")");
+                release(c,receiver);
+                return new Operand(type:removed_type,value:removed_record,record_temp:true);
+            }
+            str removed=instruction(c,raw(removed_type),load_type(removed_type)+" "+removed_address);
+            if(removed_type=="str"){removed=instruction(c,"l","call $y1_g1_string_or_empty(l "+removed+")");}
+            if(owning_scalar(removed_type)){line(c,"storel 0, "+removed_address);}
+            release(c,receiver);
+            return new Operand(type:removed_type,value:removed);
+        }
+        if(n.args.len!=1){fail(c,n,"append takes one argument");}
+        if(n.args[0].kind=="new"&&n.args[0].type==""){n.args[0].type=element(receiver.type);}
         Operand appended=convert(c,c.expression(c,n.args[0]),element(receiver.type),false,n);
-        str cell=instruction(c,"l","call $y1_g1_array_push(l "+receiver.value+", l "+text(size(appended.type))+")");
-        line(c,"store"+raw(appended.type)+" "+appended.value+", "+cell);return new Operand();
+        str cell=instruction(c,"l","call $y1_g1_array_push(l "+receiver.value+", l "+text(storage_size(c,appended.type))+")");
+        initialize_element(c,cell,appended);release(c,receiver);return new Operand();
     }
     if(n.left.kind=="name"&&supported(name)){
+        if(as_position){fail(c,n,"conversion has no result position");}
         if(n.args.len!=1){fail(c,n,"cast requires one argument");}
-        return convert(c,c.expression(c,n.args[0]),name,true,n);
+        Operand cast_value=c.expression(c,n.args[0]);
+        if(cast_value.type=="str"&&name=="u8[*]"){
+            str bytes=instruction(c,"l","call $y1_g1_string_to_bytes(l "+cast_value.value+")");
+            release(c,cast_value);
+            return array_result(name,bytes);
+        }
+        if(name=="str"&&array(cast_value.type)&&element(cast_value.type)=="u8"&&rank(cast_value.type)==1){
+            array_generation(c,cast_value.value,n);
+            str converted=instruction(c,"l","call $y1_g1_bytes_to_string_owned(l "+cast_value.value+")");
+            release(c,cast_value);return new Operand(type:"str",value:converted);
+        }
+        return convert(c,cast_value,name,true,n);
     }
-    Function function=target(c,n.left,n.call_target);
+    ast.Node indirect=indirect_signature(c,n.left);
+    Function function=indirect==nil?target(c,n):new Function(node:indirect);
     if(function!=nil){
-        if(n.args.len!=function.node.params.len){fail(c,n,"function argument count mismatch");}
-        str arguments;str result_buffer;
+        str callee;
+        if(indirect==nil){callee="$"+function.symbol;}
+        else{
+            if(n.args.len!=indirect.params.len){fail(c,n,"function value argument count mismatch","E0120");}
+            callee=c.expression(c,n.left).value;
+            guard(c,instruction(c,"w","cnel "+callee+", 0"),n,"nil function value");
+        }
+        bool resource_return=function.node.returns.len==1&&reference(function.node.returns[0]);
+        if(as_position&&!function.node.returns_position&&!resource_return){fail(c,n,"assignment requires a result position");}
+        if(n.args.len>function.node.params.len){fail(c,n,"function argument count mismatch");}
+        str arguments;str result_buffer;Operand[*] holds;
         if(function.node.returns.len>1){result_buffer=temporary(c,function.node.returns.len*8);arguments="l "+result_buffer;}
-        for(i32 i=0;i<n.args.len;i+=1){
+        if(function.receiver!=""){
+            ast.Node receiver_node=n.left.kind=="member"?n.left.left:this_name(n);
+            Operand method_receiver=c.expression(c,receiver_node);
+            str payload=instruction(c,"l","call $y1_g1_resource_pointer(l "+method_receiver.value+")");
+            guard(c,instruction(c,"w","cnel "+payload+", 0"),n,"nil or expired class receiver");
+            arguments+=(arguments==""?"":", ")+"l "+method_receiver.value+", w "+access_value(method_receiver);
+        }
+        for(i32 i=0;i<function.node.params.len;i+=1){
             ast.Node parameter=function.node.params[i];
-            Operand actual=n.args[i].kind=="array"&&array(parameter.type)?array_literal(c,parameter.type,n.args[i]):c.expression(c,n.args[i]);
-            if(array(parameter.type)&&semantics.argument_rank(actual.type,parameter.type,actual.readonly,!parameter.constant)>=1000000){
-                fail(c,n.args[i],"array argument is incompatible with parameter shape or readonly constraint");
+            str argument_data;
+            if(i<n.args.len){
+                Operand actual=argument_value(c,n.args[i],parameter);
+                argument_data=actual.value;
+                if(function.node.link_name!=""&&parameter.type=="class"){
+                    argument_data=instruction(c,"l","call $y1_g1_resource_pointer(l "+actual.value+")");
+                    holds.append(actual);
+                }else if(actual.array_hold!=""||actual.array_temp!=""){holds.append(actual);}
             }
-            Operand argument=convert(c,actual,parameter.type,false,n.args[i]);
-            arguments+=(arguments==""?"":", ")+raw(argument.type)+" "+argument.value;
+            else{
+                if(parameter.right==nil){fail(c,n,"function argument count mismatch");}
+                argument_data=instruction(c,raw(parameter.type),"call $"+default_symbol(function,i)+"()");
+                if(array(parameter.type)){holds.append(array_result(parameter.type,argument_data));}
+            }
+            arguments+=(arguments==""?"":", ")+raw(parameter.type)+" "+argument_data;
         }
-        str operation="call $"+function.symbol+"("+arguments+")";
+        str operation="call "+callee+"("+arguments+")";
+        str invoked;
+        if(function.node.returns_position){invoked=instruction(c,"l",operation);}
+        else if(function.node.returns.len==1){invoked=instruction(c,raw(function.node.returns[0]),operation);}
+        else{line(c,operation);}
+        for(Operand held:holds){release(c,held);}
         if(function.node.returns_position){
-            str address=instruction(c,"l",operation);
             str position_type=function.node.returns[0];
-            str payload=as_position?address:instruction(c,raw(position_type),"load"+raw(position_type)+" "+address);
-            return new Operand(type:position_type,value:payload,readonly:function.node.result_readonly);
+            if(as_position){return new Operand(type:position_type,value:invoked,readonly:function.node.result_readonly);}
+            return read(c,new Slot(type:position_type,address:invoked,constant:function.node.result_readonly),n);
         }
-        if(function.node.returns.len==0){line(c,operation);return new Operand();}
+        if(function.node.returns.len==0){return new Operand();}
         if(function.node.returns.len>1){
-            line(c,operation);Operand aggregate=new(type:"@results");
+            Operand aggregate=new(type:"@results");
             for(i32 result_index=0;result_index<function.node.returns.len;result_index+=1){
                 str item_type=function.node.returns[result_index];str result_address=instruction(c,"l","add "+result_buffer+", "+text(result_index*8));
-                aggregate.items.append(new Operand(type:item_type,value:instruction(c,raw(item_type),"load"+raw(item_type)+" "+result_address)));
+                str item=instruction(c,raw(item_type),load_type(item_type)+" "+result_address);
+                aggregate.items.append(array_result(item_type,item));
             }return aggregate;
         }
-        str type=function.node.returns[0];return new Operand(type:type,value:instruction(c,raw(type),operation));
+        str type=function.node.returns[0];
+        return resource_result(c,array_result(type,invoked),as_position);
     }
     if(n.left.kind!="name"&&module_builtin(c,n.left)==""){fail(c,n,"unknown module function: "+name);}
     bi.Builtin contract=builtin(c,n);str adapter=contract.adapter;
+    if(as_position&&adapter!="OPEN"){fail(c,n,"builtin has no result position");}
+    if(adapter=="CHR"){
+        Operand codepoint=convert(c,c.expression(c,n.args[0]),"i64",false,n);
+        str fits=instruction(c,"w","culel "+codepoint.value+", 1114111");
+        str distance=instruction(c,"l","sub "+codepoint.value+", 55296");
+        str not_surrogate=instruction(c,"w","cugtl "+distance+", 2047");
+        guard(c,instruction(c,"w","and "+fits+", "+not_surrogate),n,"invalid Unicode scalar");
+        return new Operand(type:"char",value:instruction(c,"w","copy "+codepoint.value));
+    }
+    if(adapter=="ORDCHAR"||adapter=="ORDSTR"){
+        Operand ordinal=c.expression(c,n.args[0]);
+        str ordinal_context=instruction(c,"l","loadl $y1_g1_context");
+        str ordinal_abi=adapter=="ORDCHAR"?"w":":y1_string";
+        str ordinal_status=instruction(c,"w","call $"+contract.symbol+"(l "+ordinal_context+", "+ordinal_abi+" "+ordinal.value+", l %runtime_result)");
+        line(c,"call $y1_g1_check(w "+ordinal_status+")");
+        release(c,ordinal);
+        return new Operand(type:"u32",value:instruction(c,"w","loadw %runtime_result"));
+    }
+    if(adapter=="OPEN"){
+        Operand path=c.expression(c,n.args[0]);Operand mode=c.expression(c,n.args[1]);
+        str file_context=instruction(c,"l","loadl $y1_g1_context");
+        str open_status=instruction(c,"w","call $"+contract.symbol+"(l "+file_context+", :y1_string "+path.value+", :y1_string "+mode.value+", l %runtime_result)");
+        line(c,"call $y1_g1_check(w "+open_status+")");
+        release(c,path);release(c,mode);
+        str native_handle=instruction(c,"l","loadl %runtime_result");
+        return resource_result(c,new Operand(type:"class",value:instruction(c,"l","call $y1_g1_resource_wrap(l "+native_handle+")")),as_position);
+    }
+    if(adapter=="CLOSE"||adapter=="READ"||adapter=="PRINT"){
+        Operand resource=convert(c,c.expression(c,n.args[0]),"class",false,n.args[0]);
+        Operand file_value;
+        if(n.args.len==2){file_value=c.expression(c,n.args[1]);}
+        str file_handle=instruction(c,"l","call $y1_g1_resource_pointer(l "+resource.value+")");
+        str io_context=instruction(c,"l","loadl $y1_g1_context");
+        if(adapter=="READ"){
+            guard(c,instruction(c,"w","csgew "+file_value.value+", 0"),n,"negative read count");
+            str file_count=instruction(c,"l","extsw "+file_value.value);
+            str file_array=instruction(c,"l","call $y1_g1_array_new(l "+file_count+", l 1, l 1)");
+            str file_buffer=array_field(c,file_array,0);
+            str read_status=instruction(c,"w","call $"+contract.symbol+"(l "+io_context+", l "+file_handle+", l "+file_buffer+", l "+file_count+", l %runtime_result)");
+            line(c,"call $y1_g1_check(w "+read_status+")");
+            str read_count=instruction(c,"l","loadl %runtime_result");
+            str read_length=instruction(c,"l","add "+file_array+", 16");
+            line(c,"storel "+read_count+", "+read_length);
+            release(c,resource);
+            return new Operand(type:"u8[*]",value:file_array);
+        }
+        str file_arguments="l "+io_context+", l "+file_handle;
+        if(adapter=="PRINT"){
+            str print_buffer=array_field(c,file_value.value,0);
+            str print_count=array_field(c,file_value.value,8);
+            file_arguments+=", l "+print_buffer+", l "+print_count;
+        }
+        str file_status=instruction(c,"w","call $"+contract.symbol+"("+file_arguments+", l %runtime_result)");
+        line(c,"call $y1_g1_check(w "+file_status+")");
+        if(file_value!=nil){release(c,file_value);}
+        release(c,resource);
+        if(adapter=="CLOSE"){return new Operand(type:"bool",value:instruction(c,"w","loadub %runtime_result"));}
+        return new Operand();
+    }
     if(adapter=="OUTPUT"||adapter=="OUTPUT_I"){
         Operand value=c.expression(c,n.args[0]);
         str output_context=instruction(c,"l","loadl $y1_g1_context");
@@ -465,39 +1608,102 @@ fn call(Context c,ast.Node n,bool as_position=false)Operand {
             output_arguments+=":y1_string "+value.value;
         }else{output_arguments+="w "+value.value;}
         str output_status=instruction(c,"w","call $"+contract.symbol+"("+output_arguments+")");
-        line(c,"call $y1_g1_check(w "+output_status+")");return new Operand();
+        line(c,"call $y1_g1_check(w "+output_status+")");release(c,value);return new Operand();
     }
     if(adapter=="ARGS"){
-        return new Operand(type:"str[*]",value:instruction(c,"l","call $y1_g1_process_args()"));
+        return array_result("str[*]",instruction(c,"l","call $y1_g1_process_args_owned()"));
+    }
+    if(adapter=="JOIN"){
+        Operand separator=c.expression(c,n.args[0]);
+        Operand pieces=n.args[1].kind=="array"?array_literal(c,"str[]",n.args[1]):c.expression(c,n.args[1]);
+        array_generation(c,pieces.value,n);
+        str joined=instruction(c,"l","call $y1_g1_join_owned(l "+separator.value+", l "+pieces.value+")");
+        release(c,pieces);
+        release(c,separator);
+        return new Operand(type:"str",value:joined);
+    }
+    if(adapter=="RUN0"||adapter=="RUN1"||adapter=="RUN2"){
+        ast.Node argv_node=n.args[0];
+        Operand argv=argv_node.kind=="array"?array_literal(c,"str[]",argv_node):c.expression(c,argv_node);
+        Operand process_input=n.args.len>1?c.expression(c,n.args[1]):pool(c,"");
+        Operand directory=n.args.len>2?c.expression(c,n.args[2]):pool(c,"");
+        array_generation(c,argv.value,n);
+        str run_results=temporary(c,40);
+        line(c,"call $y1_g1_process_run(l "+argv.value+", l "+process_input.value+", l "+directory.value+", l "+run_results+")");
+        release(c,argv);
+        release(c,process_input);
+        release(c,directory);
+        Operand process_results=new(type:"@results");
+        process_results.items.append(new Operand(type:"i32",value:instruction(c,"w","loadw "+run_results)));
+        for(i32 offset=8;offset<=24;offset+=16){
+            str captured_source=instruction(c,"l","add "+run_results+", "+text(offset));
+            str captured=instruction(c,"l","call $y1_g1_string_wrap(l "+captured_source+", w 1)");
+            process_results.items.append(new Operand(type:"str",value:captured));
+        }
+        return process_results;
+    }
+    if(adapter=="FS_STR"||adapter=="FS_STR2"||adapter=="FS_BOOL"||adapter=="FS_BOOL2"||adapter=="CWD"||
+       adapter=="TERMINAL"||adapter=="LENGTH"||adapter=="STR1"||adapter=="SUBSTR2"||adapter=="SUBSTR3"||
+       adapter=="FIND2"||adapter=="FIND3"||adapter=="FMT_S"||adapter=="FMT_I"||adapter=="FMT_C"){
+        str runtime_context=instruction(c,"l","loadl $y1_g1_context");
+        str runtime_arguments="l "+runtime_context;
+        Operand[*] temporary_inputs;
+        for(ast.Node input_node:n.args){
+            Operand runtime_input=c.expression(c,input_node);
+            if(runtime_input.type=="str"){temporary_inputs.append(runtime_input);}
+            if(runtime_input.type=="i32"&&adapter!="TERMINAL"){
+                runtime_arguments+=", l "+instruction(c,"l","extsw "+runtime_input.value);
+                continue;
+            }
+            str abi_type=runtime_input.type=="str"?":y1_string":runtime_input.type=="i64"?"l":"w";
+            runtime_arguments+=", "+abi_type+" "+runtime_input.value;
+        }
+        if(adapter=="SUBSTR2"){runtime_arguments+=", l 0, ub 0";}
+        if(adapter=="SUBSTR3"){runtime_arguments+=", ub 1";}
+        if(adapter=="FIND2"){runtime_arguments+=contract.name=="rindex"?", l 9223372036854775807":", l 0";}
+        str runtime_result=contract.results[0];bool string_result=runtime_result=="str";
+        str destination=string_result?instruction(c,"l","call $y1_g1_string_new(w 1)"):"%runtime_result";
+        str status=instruction(c,"w","call $"+contract.symbol+"("+runtime_arguments+", l "+destination+")");
+        line(c,"call $y1_g1_check(w "+status+")");
+        for(Operand consumed:temporary_inputs){release(c,consumed);}
+        if(string_result){return new Operand(type:"str",value:destination);}
+        return new Operand(type:runtime_result,value:instruction(c,"w",(runtime_result=="bool"?"loadub ":"loadw ")+destination));
     }
     if(adapter=="PINT"){
         Operand input=c.expression(c,n.args[0]);str parse_context=instruction(c,"l","loadl $y1_g1_context");
         str parse_status=instruction(c,"w","call $"+contract.symbol+"(l "+parse_context+", :y1_string "+input.value+", l %runtime_result)");
-        line(c,"call $y1_g1_check(w "+parse_status+")");return new Operand(type:"i64",value:instruction(c,"l","loadl %runtime_result"));
+        line(c,"call $y1_g1_check(w "+parse_status+")");release(c,input);return new Operand(type:"i64",value:instruction(c,"l","loadl %runtime_result"));
     }
+    if(adapter=="ICAST"){return convert(c,c.expression(c,n.args[0]),"i64",true,n);}
     if(adapter=="FMT_F"){
         Operand format=c.expression(c,n.args[0]);Operand formatted=convert(c,c.expression(c,n.args[1]),"f64",false,n);
-        str format_context=instruction(c,"l","loadl $y1_g1_context");str descriptor=instruction(c,"l","call $y1_g1_alloc(l 16)");
+        str format_context=instruction(c,"l","loadl $y1_g1_context");str descriptor=instruction(c,"l","call $y1_g1_string_new(w 1)");
         str format_status=instruction(c,"w","call $"+contract.symbol+"(l "+format_context+", :y1_string "+format.value+", d "+formatted.value+", l "+descriptor+")");
-        line(c,"call $y1_g1_check(w "+format_status+")");return new Operand(type:"str",value:descriptor);
+        line(c,"call $y1_g1_check(w "+format_status+")");release(c,format);return new Operand(type:"str",value:descriptor);
     }
     if(adapter=="ASSERT0"||adapter=="ASSERT1"){
         Operand test=c.expression(c,n.args[0]);if(test.type!="bool"){fail(c,n,"assert requires bool");}
-        str message="assertion failed";
-        if(n.args.len==2){
-            if(n.args[1].kind!="literal"||n.args[1].token_kind!=tok.STRING){fail(c,n,"assert message must currently be a string literal");}
-            message=n.args[1].text;
-        }
-        guard(c,test.value,n,message);return new Operand();
+        Operand assert_message=n.args.len==2?c.expression(c,n.args[1]):nil;
+        guard(c,test.value,n,"assertion failed",assert_message);
+        if(assert_message!=nil){release(c,assert_message);}
+        return new Operand();
     }
     bool math=adapter=="MATH1"||adapter=="MATH2"||adapter=="FABS"||adapter=="IABS";
-    if(!math){fail(c,n,"unsupported builtin ABI adapter: "+contract.id+" / "+adapter);}
+    if(!math){return host_adapter(c,n,contract);}
     Operand first=c.expression(c,n.args[0]);
     if(adapter=="IABS"){
-        if(first.type!="i32"){fail(c,n,"unsupported integer abs width: "+first.type);}
-        guard(c,instruction(c,"w","cnew "+first.value+", -2147483648"),n,"integer overflow");
-        str sign=instruction(c,"w","sar "+first.value+", 31");str flipped=instruction(c,"w","xor "+first.value+", "+sign);
-        return new Operand(type:"i32",value:instruction(c,"w","sub "+flipped+", "+sign));
+        if(substr(first.type,0,1)=="u"){return first;}
+        if(extended_integer(first.type)){
+            Operand magnitude=integer_call(c,"y1_qbe_abs_extended",", l "+first.value,first.type);
+            release(c,first);return magnitude;
+        }
+        bool wide=first.type=="i64";
+        str base=wide?"l":"w";
+        str minimum=wide?"-9223372036854775808":first.type=="i8"?"-128":first.type=="i16"?"-32768":"-2147483648";
+        guard(c,instruction(c,"w","cne"+base+" "+first.value+", "+minimum),n,"integer overflow");
+        str sign=instruction(c,base,"sar "+first.value+", "+(wide?"63":"31"));
+        str flipped=instruction(c,base,"xor "+first.value+", "+sign);
+        return new Operand(type:first.type,value:instruction(c,base,"sub "+flipped+", "+sign));
     }
     str result_type=contract.results[0];
     first=convert(c,first,"f64",false,n);str math_context=instruction(c,"l","loadl $y1_g1_context");
@@ -513,24 +1719,117 @@ fn call(Context c,ast.Node n,bool as_position=false)Operand {
 fn condition(Context c,ast.Node n)Operand {
     Operand result=c.expression(c,n);if(result.type!="bool"){fail(c,n,"condition requires bool");}return result;
 }
+fn field_initial_value(Context c,Field field,ast.Node initializer)Operand {
+    if(array(field.type)&&initializer.kind=="array"){return array_literal(c,field.type,initializer);}
+    if(initializer.kind=="new"&&initializer.type==""){initializer.type=field.type;}
+    Operand value=convert(c,expression_as(c,initializer,field.type),field.type,false,initializer);
+    return array(field.type)&&value.array_temp!=value.value?clone_array(c,value):value;
+}
+fn construct(Context c,ast.Node node)Operand {
+    str type=resolve_type(c,node.type,node);
+    Record record=record_type(c.compiler,type);
+    if(record==nil){fail(c,node,"construction requires a supported named type");}
+    Operand[*] values;
+    for(_:record.fields){values.append(nil);}
+    for(ast.Node initializer:node.args){
+        Field selected=field_of(c,record,initializer);
+        i32 index=selected.ordinal;
+        if(values[index]!=nil){fail(c,initializer,"duplicate class field initializer");}
+        values[index]=field_initial_value(c,selected,initializer.right);
+    }
+    for(i32 i=0;i<record.fields.len;i+=1){
+        Field field=record.fields[i];
+        if(values[i]==nil){
+            if(field.initializer!=""){values[i]=new Operand(type:field.type,value:instruction(c,raw(field.type),"call $"+field.initializer+"()"));}
+            else if(array(field.type)){values[i]=array_default(c,field.type,node);}
+            else{values[i]=new Operand(type:field.type,value:default_scalar(field.type));}
+        }
+    }
+    str payload=struct_type(type)?temporary(c,storage_size(c,type)):instruction(c,"l","call $y1_g1_alloc(l "+text(record.bytes)+")");
+    if(struct_type(type)){line(c,"call $memset(l "+payload+", w 0, l "+text(record.bytes)+")");}
+    for(i32 j=0;j<values.len;j+=1){
+        str address=instruction(c,"l","add "+payload+", "+text(record.fields[j].offset));
+        str opcode=values[j].type=="bool"?"storeb":store_type(values[j].type);
+        line(c,opcode+" "+values[j].value+", "+address);
+    }
+    if(struct_type(type)){return new Operand(type:type,value:payload,record_temp:true);}
+    return new Operand(type:type,value:instruction(c,"l","call $y1_g1_object_wrap(l "+payload+", l $"+record.drop+")"));
+}
+// The source slot keeps its class reference alive until this immediate load
+// finishes. A position used by assignment or a call still uses member_slot.
+fn read_scalar_class_field(Context c,ast.Node n)Operand {
+    ast.Node receiver=n.left;
+    if(receiver.kind!="name"&&receiver.kind!="index"){return nil;}
+    if(receiver.kind=="name"&&substr(receiver.text,0,1)=="$"){return nil;}
+    str type=c.infer(c,receiver);
+    if(!reference(type)){return nil;}
+    Record record=record_type(c.compiler,type);
+    if(record==nil){return nil;}
+    Field field=field_of(c,record,n);
+    if(!m.array_scalar(field.type)||field.type=="str"||extended_integer(field.type)){return nil;}
+    Slot owner=c.locate(c,receiver);
+    Operand handle=read(c,owner,receiver,false);
+    str payload=instruction(c,"l","call $y1_g1_resource_pointer(l "+handle.value+")");
+    guard(c,instruction(c,"w","cnel "+payload+", 0"),n,"nil or expired class reference");
+    str address=instruction(c,"l","add "+payload+", "+text(field.offset));
+    str value=instruction(c,raw(field.type),load_type(field.type)+" "+address);
+    finish_field(c,owner);
+    return new Operand(type:field.type,value:value,readonly:owner.constant||field.node.constant,access:owner.access);
+}
 fn expression(Context c,ast.Node n)Operand {
     if(n.kind=="literal"){
         return literal(c,n);
     }
-    if(n.kind=="member"&&n.text=="len"){
-        Operand container=c.expression(c,n.left);
-        if(!array(container.type)||rank(container.type)!=1){fail(c,n,"len currently requires a one-dimensional array");}
-        array_generation(c,container.value,n);str length_address=instruction(c,"l","add "+container.value+", 16");
-        return new Operand(type:"i32",value:instruction(c,"w","loadw "+length_address));
+    if(n.kind=="new"){return construct(c,n);}
+    if(n.kind=="member"&&n.text=="len"&&!module_member(c,n)){
+        i32 axis=axis_query(n.left);
+        ast.Node array_node=axis>=0?n.left.left:n.left;
+        str container_type=c.infer(c,array_node);
+        if(axis<0&&container_type=="str"){
+            Operand text_operand=c.expression(c,array_node);
+            str text_length=instruction(c,"w","call $y1_g1_string_utf16_length(l "+text_operand.value+")");
+            release(c,text_operand);return new Operand(type:"i32",value:text_length);
+        }
+        if(array(container_type)){
+            Operand container=c.expression(c,array_node);
+            i32 dimensions=rank(container.type);
+            if(axis>=dimensions){fail(c,n,"array axis is outside its rank");}
+            array_generation(c,container.value,n);
+            str count=array_field(c,container.value,axis==1?24:16);
+            bool total=axis<0&&dimensions==2;
+            if(total){count=instruction(c,"l","mul "+count+", "+array_field(c,container.value,24));}
+            else{count=instruction(c,"w","copy "+count);}
+            release(c,container);return new Operand(type:total?"u64":"i32",value:count);
+        }
+        if(axis>=0){fail(c,n,"axis length requires an array");}
     }
-    if(n.kind=="name"||n.kind=="member"||n.kind=="index"){return read(c,slot(c,n),n);}
+    if(n.kind=="name"&&substr(n.text,0,1)=="$"){return parameter_value(c,n);}
+    if(n.kind=="member"&&!module_member(c,n)){
+        Operand immediate=read_scalar_class_field(c,n);
+        if(immediate!=nil){return immediate;}
+    }
+    if(n.kind=="name"||n.kind=="member"||n.kind=="index"){
+        Slot source=slot(c,n);
+        Operand result=read(c,source,n);
+        finish_field(c,source);
+        return result;
+    }
     if(n.kind=="call"){return call(c,n);}
     if(n.kind=="unary"){
         Operand value=c.expression(c,n.left);
         if(n.text=="!"&&value.type=="bool"){return new Operand(type:"bool",value:instruction(c,"w","ceqw "+value.value+", 0"));}
-        if(n.text=="+"&&numeric(value.type)){return value;}
+        if(n.text=="+"&&(numeric(value.type)||wide_integer(value.type))){return value;}
+        if(n.text=="+"&&(small_integer(value.type)||extended_integer(value.type))){return value;}
         if(n.text=="~"&&value.type=="i32"){return new Operand(type:"i32",value:instruction(c,"w","xor "+value.value+", -1"));}
-        if(n.text=="-"&&numeric(value.type)){
+        if(n.text=="~"&&wide_integer(value.type)){return new Operand(type:value.type,value:instruction(c,"l","xor "+value.value+", -1"));}
+        if(n.text=="~"&&extended_integer(value.type)){
+            Operand complement=integer_call(c,"y1_qbe_int_not",", l "+value.value,value.type);
+            release(c,value);return complement;
+        }
+        if(n.text=="-"&&(extended_integer(value.type)||small_integer(value.type))){
+            return binary(c,"-",new Operand(type:value.type,value:"0"),value,n);
+        }
+        if(n.text=="-"&&(numeric(value.type)||wide_integer(value.type))){
             return binary(c,"-",new Operand(type:value.type,value:value.type=="f32"?"s_0":value.type=="f64"?"d_0":"0"),value,n);
         }
         fail(c,n,"unsupported unary operation");
@@ -554,15 +1853,135 @@ fn expression(Context c,ast.Node n)Operand {
         line(c,"jnz "+test.value+", "+choice_yes+", "+choice_no);c.terminated=true;
         begin(c,choice_yes);Operand a=convert(c,c.expression(c,n.left),type,false,n);str a_block=label(c);jump(c,a_block);begin(c,a_block);jump(c,choice_end);
         begin(c,choice_no);Operand b=convert(c,c.expression(c,n.right),type,false,n);str b_block=label(c);jump(c,b_block);begin(c,b_block);jump(c,choice_end);
-        begin(c,choice_end);return new Operand(type:type,value:instruction(c,raw(type),"phi "+a_block+" "+a.value+", "+b_block+" "+b.value));
+        begin(c,choice_end);
+        Operand chosen=new(type:type,value:instruction(c,raw(type),"phi "+a_block+" "+a.value+", "+b_block+" "+b.value),
+            readonly:a.readonly&&b.readonly);
+        if(!chosen.readonly&&(access_value(a)!="0"||access_value(b)!="0")){
+            chosen.access=instruction(c,"w","phi "+a_block+" "+access_value(a)+", "+b_block+" "+access_value(b));
+        }
+        if(a.array_hold!=""||b.array_hold!=""){
+            chosen.array_hold=instruction(c,"l","phi "+a_block+" "+(a.array_hold==""?"0":a.array_hold)+", "+
+                b_block+" "+(b.array_hold==""?"0":b.array_hold));
+        }
+        if(a.array_temp!=""||b.array_temp!=""){
+            chosen.array_temp=instruction(c,"l","phi "+a_block+" "+(a.array_temp==""?"0":a.array_temp)+", "+
+                b_block+" "+(b.array_temp==""?"0":b.array_temp));
+        }
+        return chosen;
     }
     fail(c,n,"unsupported expression: "+n.kind);return nil;
 }
 fn snapshot(Context c)bool[*] {bool[*] result;for(Slot local:c.locals){result.append(local.initialized);}return result;}
 fn restore(Context c,const bool[] flags){for(i32 i=0;i<c.locals.len;i+=1){c.locals[i].initialized=flags[i];}}
+fn foreach_array(Context c,ast.Node n){
+    Operand iterable;
+    if(n.ref_each){
+        Slot source=c.locate(c,n.right);
+        if(!array(source.type)||source.ephemeral){fail(c,n,"ref foreach requires an array position");}
+        iterable=read(c,source,n.right);
+        finish_field(c,source);
+    }else{iterable=c.expression(c,n.right);}
+    bool string_source=iterable.type=="str";
+    if(iterable.type=="str"){
+        Operand characters=array_result("char[*]",instruction(c,"l","call $y1_g1_string_to_chars(l "+iterable.value+")"));
+        release(c,iterable);
+        iterable=characters;
+        iterable.readonly=true;
+    }
+    if(!array(iterable.type)){fail(c,n,"foreach requires array or str","E1910");}
+    bool matrix=rank(iterable.type)==2;
+    ast.Node binding=n.left;
+    Slot destination;
+    ast.Node receiver_binding;
+    if(n.ref_each){
+        if(storage_type(c,new ast.Node(kind:"name",text:binding.text))!=""){
+            fail(c,binding,"duplicate declaration: "+binding.text);
+        }
+    }else if(binding.kind=="variable"){
+        if(binding.constant||binding.right!=nil){fail(c,binding,"foreach declaration requires a mutable variable without an initializer");}
+        c.statement(c,binding);
+        destination=slot(c,new ast.Node(kind:"name",text:binding.text,line:binding.line,column:binding.column));
+    }else{
+        if(binding.kind!="expression"||binding.args.len!=1||binding.args[0].kind!="name"){fail(c,binding,"foreach requires one variable");}
+        if(binding.args[0].text!="_"){
+            if(binding.args[0].text=="this"){fail(c,binding,"foreach requires a writable variable");}
+            if(receiver_field(c,binding.args[0].text)!=nil){receiver_binding=binding.args[0];}
+            else{destination=slot(c,binding.args[0]);}
+            if(destination!=nil&&destination.constant){fail(c,binding,"foreach requires a writable variable");}
+            if(destination!=nil&&destination.unit!=""){
+                guard(c,instruction(c,"w","loadw "+destination.ready),binding,"module variable is not initialized");
+            }
+        }
+    }
+    array_generation(c,iterable.value,n);
+    line(c,"call $y1_g1_array_traverse(l "+iterable.value+", l 1)");
+    c.traversals.append(iterable.value);
+    if(!string_source&&n.right.kind=="name"){
+        str view_address=temporary(c,8);
+        line(c,"storel "+iterable.value+", "+view_address);
+        c.loop_bindings.append(new Slot(name:n.right.text,type:element(iterable.type)+(matrix?"[,]":"[]"),
+            address:view_address,access:iterable.access,constant:iterable.readonly,initialized:true,declaration:n.right));
+    }
+    str count=array_field(c,iterable.value,16);
+    str cursor=temporary(c,8);
+    line(c,"storel 0, "+cursor);
+    bool[*] before=snapshot(c);
+    str header=label(c);str body=label(c);str step=label(c);str done=label(c);
+    jump(c,header);begin(c,header);
+    str position=instruction(c,"l","loadl "+cursor);
+    str more=instruction(c,"w","cultl "+position+", "+count);
+    line(c,"jnz "+more+", "+body+", "+done);c.terminated=true;
+    begin(c,body);
+    array_generation(c,iterable.value,n);
+    str current_length=array_field(c,iterable.value,16);
+    guard(c,instruction(c,"w","cultl "+position+", "+current_length),n,"array index out of bounds");
+    if(receiver_binding!=nil){destination=slot(c,receiver_binding);}
+    if(destination!=nil||n.ref_each){
+        str item_type=element(iterable.type);
+        str width=text(storage_size(c,item_type));
+        str offset=instruction(c,"l","mul "+position+", "+width);
+        str address=instruction(c,"l","add "+array_field(c,iterable.value,0)+", "+offset);
+        str row_descriptor="";
+        if(matrix){
+            row_descriptor=temporary(c,96);
+            line(c,"call $y1_g1_array_row(l "+row_descriptor+", l "+iterable.value+", l "+position+", l "+width+")");
+            address=temporary(c,8);
+            line(c,"storel "+row_descriptor+", "+address);
+            item_type=row_type(iterable.type);
+        }
+        if(n.ref_each){
+            c.loop_bindings.append(new Slot(name:binding.text,type:item_type,address:address,
+                constant:iterable.readonly,access:iterable.access,initialized:true,declaration:binding));
+        }else{
+        if(destination.constant){fail(c,binding,"foreach requires a writable variable");}
+        check_access(c,destination.access,binding);
+        if(matrix){store(c,destination,new Operand(type:item_type,value:row_descriptor),n);}
+        else if(struct_type(item_type)){store(c,destination,record_snapshot(c,item_type,address),n);}
+        else{
+            str item_value=instruction(c,raw(item_type),load_type(item_type)+" "+address);
+            if(item_type=="str"){item_value=instruction(c,"l","call $y1_g1_string_or_empty(l "+item_value+")");}
+            store(c,destination,retain(c,new Operand(type:item_type,value:item_value)),n);
+        }
+        finish_field(c,destination);
+        }
+    }
+    c.breaks.append(done);c.continues.append(step);c.break_used.append(false);
+    bool owns_iterable=iterable.array_hold!=""||iterable.array_temp!="";
+    if(owns_iterable){c.loop_holds.append(iterable);}
+    c.statement(c,n.body);jump(c,step);
+    if(n.ref_each){c.loop_bindings.pop();}
+    if(!string_source&&n.right.kind=="name"){c.loop_bindings.pop();}
+    c.traversals.pop();
+    if(owns_iterable){c.loop_holds.pop();}
+    begin(c,step);str next=instruction(c,"l","add "+position+", 1");
+    line(c,"storel "+next+", "+cursor);jump(c,header);
+    c.break_used.pop();c.breaks.pop();c.continues.pop();restore(c,before);begin(c,done);
+    line(c,"call $y1_g1_array_traverse(l "+iterable.value+", l -1)");
+    release(c,iterable);
+}
 fn statement(Context c,ast.Node n){
     if(n==nil||c.terminated){return;}
-    if(n.kind=="empty"||n.kind=="function"){return;}
+    if(n.kind=="empty"||n.kind=="function"||n.kind=="class"||n.kind=="struct"||n.kind=="alias"||n.kind=="extern"){return;}
     if(n.kind=="block"){for(ast.Node child:n.nodes){c.statement(c,child);}return;}
     if(n.kind=="import"){
         if(c.function!=nil){fail(c,n,"function-local imports are not supported yet");}
@@ -571,32 +1990,63 @@ fn statement(Context c,ast.Node n){
     }
     if(n.kind=="variable"){
         Slot location;
-        if(c.function==nil){for(Slot global:c.compiler.globals){if(global.unit==c.unit.path&&global.name==n.text){location=global;}}}
+        if(c.function==nil){for(Slot global:c.compiler.symbols[c.unit.id].globals){if(global.name==n.text){location=global;}}}
         else {for(Slot local:c.locals){if(local.name==n.text){location=local;}}}
         if(location==nil){fail(c,n,"missing declaration slot");}
         Operand initial;
         if(array(n.type)&&n.right!=nil&&n.right.kind=="array"){initial=array_literal(c,n.type,n.right);}
-        else if(n.right!=nil){initial=c.expression(c,n.right);}
+        else if(n.right!=nil){
+            if(n.right.kind=="new"&&n.right.type==""){n.right.type=n.type;}
+            initial=expression_as(c,n.right,n.type);
+        }
         else if(array(n.type)){initial=array_default(c,n.type,n);}
+        else if(struct_type(n.type)){initial=construct(c,new ast.Node(kind:"new",type:n.type,line:n.line,column:n.column));}
         else if(n.type=="str"){initial=pool(c,"");}
-        else{initial=new Operand(type:n.type,value:n.type=="f32"?"s_0":n.type=="f64"?"d_0":"0");}
+        else{initial=new Operand(type:n.type,value:default_scalar(n.type));}
         if(c.function!=nil){location.initialized=false;}
         store(c,location,initial,n);return;
     }
     if(n.kind=="expression"){
-        for(ast.Node item:n.args){c.expression(c,item);}return;
+        for(ast.Node item:n.args){
+            Operand discarded=c.expression(c,item);
+            release(c,discarded);
+            for(Operand discarded_result:discarded.items){release(c,discarded_result);}
+        }return;
     }
     if(n.kind=="assignment"){
         if(n.text!="="&&n.args.len!=1){fail(c,n,"compound assignment requires one target");}
+        bool may_invalidate=n.args.len>1;
+        if(!may_invalidate&&n.args.len==1&&(n.args[0].kind=="index"||n.args[0].kind=="member")){
+            for(ast.Node rhs:n.nodes){if(!stable_expression(c,rhs)){may_invalidate=true;}}
+        }
         Slot[*] locations;
         for(ast.Node destination:n.args){
             Slot target_location;
             if(destination.kind!="name"||destination.text!="_"){
+                if(destination.kind=="name"&&destination.text=="this"){fail(c,destination,"assignment requires writable location","E0130");}
                 target_location=slot(c,destination);
                 if(target_location.constant){fail(c,destination,"write through const binding");}
+                check_access(c,target_location.access,destination);
+                if(may_invalidate&&target_location.origin!=""){
+                    target_location.borrow=temporary(c,24);
+                    line(c,"call $y1_g1_array_borrow(l "+target_location.origin+", l "+target_location.offset+
+                        ", l "+target_location.borrow+")");
+                }
                 for(Slot previous:locations){if(previous!=nil){
-                    if(previous.address==target_location.address){fail(c,n,"duplicate assignment target");}
-                    guard(c,instruction(c,"w","cnel "+previous.address+", "+target_location.address),n,"duplicate assignment target");
+                    if(previous.local_storage&&target_location.local_storage){
+                        if(previous.address==target_location.address){fail(c,n,"duplicate assignment target");}
+                        continue;
+                    }
+                    str distinct;
+                    if(previous.origin!=""&&target_location.origin!=""){
+                        str other_array=instruction(c,"w","cnel "+previous.origin+", "+target_location.origin);
+                        str other_index=instruction(c,"w","cnel "+previous.offset+", "+target_location.offset);
+                        distinct=instruction(c,"w","or "+other_array+", "+other_index);
+                    }else{
+                        if(previous.address==target_location.address){fail(c,n,"duplicate assignment target");}
+                        distinct=instruction(c,"w","cnel "+previous.address+", "+target_location.address);
+                    }
+                    guard(c,distinct,n,"duplicate assignment target");
                 }}
                 if(target_location.unit!=""){guard(c,instruction(c,"w","loadw "+target_location.ready),destination,"module variable is not initialized");}
             }
@@ -605,12 +2055,20 @@ fn statement(Context c,ast.Node n){
         Operand old;
         if(n.text!="="){if(locations[0]==nil){fail(c,n,"discarded compound assignment target");}old=read(c,locations[0],n);}
         Operand[*] results;
-        for(i32 i=0;i<n.nodes.len;i+=1){
-            Operand value=c.expression(c,n.nodes[i]);
+        bool direct_fields=n.text=="="&&n.nodes.len>1&&
+            (indexed_record_fields(c,n.nodes,results)||named_class_fields(c,n.nodes,results));
+        for(i32 i=0;!direct_fields&&i<n.nodes.len;i+=1){
+            if(n.nodes[i].kind=="new"&&n.nodes[i].type==""&&i<locations.len&&locations[i]!=nil){
+                n.nodes[i].type=locations[i].type;
+            }
+            Operand value;
+            if(n.nodes[i].kind=="array"&&i<locations.len&&locations[i]!=nil&&array(locations[i].type)){
+                value=array_literal(c,locations[i].type,n.nodes[i]);
+            }else{value=expression_as(c,n.nodes[i],i<locations.len&&locations[i]!=nil?locations[i].type:"");}
             if(n.text!="="){value=binary(c,substr(n.text,0,length(n.text)-1),old,value,n);}
             if(value.type=="@results"){for(Operand part:value.items){results.append(part);}}
             else{
-                if(array(value.type)){value.value=instruction(c,"l","call $y1_g1_array_clone(l "+value.value+", l "+text(size(element(value.type)))+")");}
+                if(array(value.type)&&value.array_temp!=value.value){value=clone_array(c,value);}
                 results.append(value);
             }
         }
@@ -618,14 +2076,24 @@ fn statement(Context c,ast.Node n){
         for(i32 conversion=0;conversion<results.len;conversion+=1){
             if(locations[conversion]!=nil){results[conversion]=convert(c,results[conversion],locations[conversion].type,false,n);}
         }
-        bool unchanged=true;for(ast.Node right:n.nodes){if(!stable_expression(c,right)){unchanged=false;}}
-        // An earlier whole-array write can invalidate a later saved element
-        // position, even when every right-hand expression has no side effects.
-        for(Slot destination_slot:locations){if(destination_slot!=nil&&array(destination_slot.type)){unchanged=false;}}
         for(i32 j=0;j<locations.len;j+=1){if(locations[j]!=nil){
-            if(unchanged){locations[j].origin="";}
+            if(!may_invalidate){locations[j].origin="";}
             store(c,locations[j],results[j],n);
-        }}return;
+        }else{release(c,results[j]);}}
+        for(i32 borrow_index=locations.len-1;borrow_index>=0;borrow_index-=1){
+            Slot borrowed=locations[borrow_index];
+            if(borrowed!=nil&&borrowed.borrow!=""){
+                line(c,"call $y1_g1_array_unborrow(l "+borrowed.origin+", l "+borrowed.borrow+")");
+            }
+        }
+        for(Slot temporary_target:locations){
+            if(temporary_target!=nil){finish_field(c,temporary_target);}
+            if(temporary_target!=nil&&temporary_target.ephemeral&&reference(temporary_target.type)){
+                str owned=instruction(c,"l","loadl "+temporary_target.address);
+                release(c,new Operand(type:"class",value:owned));
+            }
+        }
+        return;
     }
     if(n.kind=="return"){
         if(c.function==nil){fail(c,n,"return outside function");}
@@ -634,25 +2102,32 @@ fn statement(Context c,ast.Node n){
             ast.Node source=n.args[0];
             if(source.kind!="name"&&source.kind!="member"&&source.kind!="call"){fail(c,source,"QBE position result requires a global scalar or another position result");}
             Slot position=slot(c,source);
+            if(position.ephemeral){fail(c,source,"cannot return a temporary reference slot");}
             if(source.kind!="call"&&position.unit==""){fail(c,source,"QBE position result cannot return local storage");}
             if(position.type!=c.function.node.returns[0]||position.constant&&!c.function.node.result_readonly){
                 fail(c,source,"position result does not match the declared type or readonly constraint");
             }
             if(position.unit!=""){guard(c,instruction(c,"w","loadw "+position.ready),source,"module variable is not initialized");}
-            line(c,"ret "+position.address);c.terminated=true;return;
+            cleanup(c);line(c,"ret "+position.address);c.terminated=true;return;
         }
         str result;Operand[*] returns;
         for(i32 return_index=0;return_index<n.args.len;return_index+=1){
-            Operand return_value=convert(c,c.expression(c,n.args[return_index]),c.function.node.returns[return_index],false,n);
-            if(array(return_value.type)){return_value.value=instruction(c,"l","call $y1_g1_array_clone(l "+return_value.value+", l "+text(size(element(return_value.type)))+")");}
+            if(n.args[return_index].kind=="new"&&n.args[return_index].type==""){
+                n.args[return_index].type=c.function.node.returns[return_index];
+            }
+            str result_type=c.function.node.returns[return_index];
+            ast.Node returned_item=n.args[return_index];
+            Operand return_value=returned_item.kind=="array"&&array(result_type)?array_literal(c,result_type,returned_item):
+                convert(c,expression_as(c,returned_item,result_type),result_type,false,n);
+            if(array(return_value.type)&&return_value.array_temp!=return_value.value){return_value=clone_array(c,return_value);}
             returns.append(return_value);
         }
         if(returns.len==1){result=" "+returns[0].value;}
         if(returns.len>1){for(i32 output_index=0;output_index<returns.len;output_index+=1){
             str output_address=instruction(c,"l","add %results, "+text(output_index*8));
-            line(c,"store"+raw(returns[output_index].type)+" "+returns[output_index].value+", "+output_address);
+            line(c,store_type(returns[output_index].type)+" "+returns[output_index].value+", "+output_address);
         }}
-        line(c,"ret"+result);c.terminated=true;return;
+        cleanup(c);line(c,"ret"+result);c.terminated=true;return;
     }
     if(n.kind=="if"){
         Operand test=condition(c,n.condition);bool[*] incoming=snapshot(c);
@@ -664,6 +2139,7 @@ fn statement(Context c,ast.Node n){
         begin(c,end);
         for(i32 flag=0;flag<c.locals.len;flag+=1){c.locals[flag].initialized=yes_end?no_flags[flag]:no_end?yes_flags[flag]:yes_flags[flag]&&no_flags[flag];}return;
     }
+    if(n.kind=="each"){foreach_array(c,n);return;}
     if(n.kind=="for"||n.kind=="while"){
         c.statement(c,n.left);bool[*] before=snapshot(c);
         str start=label(c);str body=label(c);str step=label(c);str exit_label=label(c);jump(c,start);begin(c,start);
@@ -688,77 +2164,284 @@ fn collect(Context c,ast.Node n){
     if(n==nil){return;}
     if(n.kind=="function"){if(c.function!=nil){fail(c,n,"nested function");}return;}
     if(n.kind=="variable"){
+        n.type=resolve_type(c,n.type,n);
         if(!supported(n.type)){fail(c,n,"QBE cannot represent variable '"+n.text+"' of type "+n.type,"E1910");}
         if(view(n.type)){fail(c,n,"array views are currently supported as parameters only");}
         if(c.function==nil){
-            for(Slot previous:c.compiler.globals){if(previous.unit==c.unit.path&&previous.name==n.text){fail(c,n,"duplicate global: "+n.text);}}
-            for(Function function:c.compiler.functions){if(function.unit.path==c.unit.path&&function.node.text==n.text){fail(c,n,"duplicate symbol: "+n.text);}}
+            ModuleSymbols symbols=c.compiler.symbols[c.unit.id];
+            for(Slot previous:symbols.globals){if(previous.name==n.text){fail(c,n,"duplicate global: "+n.text);}}
+            for(Function function=symbols.function_heads[name_bucket(n.text)];function!=nil;function=function.next){
+                if(function.receiver==""&&function.node.text==n.text){fail(c,n,"duplicate symbol: "+n.text);}
+            }
             str symbol="$"+c.unit.prefix+"__v_"+m.escape(n.text);
-            c.compiler.globals.append(new Slot(name:n.text,type:n.type,address:symbol,ready:symbol+"__ready",unit:c.unit.path,constant:n.constant,declaration:n));
+            symbols.globals.append(new Slot(name:n.text,type:n.type,address:symbol,ready:symbol+"__ready",unit:c.unit.path,constant:n.constant,declaration:n));
         }else{
+            if(receiver_field(c,n.text)!=nil){fail(c,n,"local name conflicts with class field: "+n.text);}
             for(Slot local:c.locals){if(local.name==n.text){fail(c,n,"duplicate local: "+n.text);}}
-            c.locals.append(new Slot(name:n.text,type:n.type,address:"%slot"+text(c.locals.len),constant:n.constant,declaration:n));
+            c.locals.append(new Slot(name:n.text,type:n.type,address:"%slot"+text(c.locals.len),local_storage:true,constant:n.constant,declaration:n));
         }
         if(n.constant&&n.right==nil){fail(c,n,"const requires initializer");}return;
     }
-    if(n.kind=="class"||n.kind=="struct"||n.kind=="alias"||n.kind=="each"){fail(c,n,"unsupported construct: "+n.kind);}
+    if(n.kind=="class"||n.kind=="struct"){
+        if(c.function!=nil){fail(c,n,"QBE record declarations require module scope");}
+        return;
+    }
+    if(n.kind=="alias"&&c.function==nil){return;}
+    if(n.kind=="extern"&&c.function==nil){return;}
+    if(n.kind=="alias"){fail(c,n,"unsupported construct: "+n.kind);}
     if(n.kind=="import"&&c.function!=nil){fail(c,n,"function-local import");}
     for(ast.Node child:n.nodes){collect(c,child);}
     collect(c,n.left);collect(c,n.body);collect(c,n.other);collect(c,n.step);
 }
 fn context(Compiler compiler,m.Unit unit,Function function)Context {
-    return new Context(compiler:compiler,unit:unit,function:function,expression:expression,call_expression:call,infer:infer,statement:statement);
+    return new Context(compiler:compiler,unit:unit,function:function,record:function==nil?nil:record_type(compiler,function.receiver),
+        expression:expression,call_expression:call,infer:infer,statement:statement,locate:slot);
 }
 fn compile_function(Compiler compiler,Function function)str {
     Context c=context(compiler,function.unit,function);ast.Node n=function.node;str parameters=n.returns.len>1?"l %results":"";
+    if(function.receiver!=""){
+        parameters+=(parameters==""?"":", ")+"l %receiver, w %receiver_readonly";
+        c.locals.append(new Slot(name:"this",type:function.receiver,address:"%this_slot",
+            access:"%receiver_readonly",initialized:true,declaration:n));
+    }
     for(i32 i=0;i<n.params.len;i+=1){
         ast.Node parameter=n.params[i];parameters+=(parameters==""?"":", ")+raw(parameter.type)+" %arg"+text(i);
         if(parameter.text!="_"){
+            if(receiver_field(c,parameter.text)!=nil){fail(c,parameter,"parameter name conflicts with class field: "+parameter.text);}
             for(Slot prior:c.locals){if(prior.name==parameter.text){fail(c,parameter,"duplicate parameter");}}
-            c.locals.append(new Slot(name:parameter.text,type:parameter.type,address:"%slot"+text(c.locals.len),constant:parameter.constant,initialized:true,declaration:parameter));
+            c.locals.append(new Slot(name:parameter.text,type:parameter.type,address:"%slot"+text(c.locals.len),local_storage:true,constant:parameter.constant,initialized:true,declaration:parameter));
         }
     }
     collect(c,n.body);
     str return_type=n.returns_position?"l ":n.returns.len==1?raw(n.returns[0])+" ":"";
     str header=(substr(n.text,0,1)=="_"?"":"export ")+"function "+return_type+"$"+function.symbol+"("+parameters+") {\n@entry\n    %runtime_result =l alloc8 16\n";
-    for(Slot location:c.locals){header+="    "+location.address+" =l alloc8 8\n";}
+    for(Slot location:c.locals){
+        i32 bytes=struct_type(location.type)?storage_size(c,location.type):8;
+        header+="    "+location.address+" =l alloc8 "+text(bytes)+"\n";
+        if(struct_type(location.type)){header+="    call $memset(l "+location.address+", w 0, l "+text(bytes)+")\n";}
+        if(owning_scalar(location.type)||array(location.type)){header+="    storel 0, "+location.address+"\n";}
+    }
+    if(function.receiver!=""){header+="    storel %receiver, %this_slot\n";}
     for(i32 argument=0;argument<n.params.len;argument+=1){
         if(n.params[argument].text!="_"){for(Slot parameter_slot:c.locals){if(parameter_slot.name==n.params[argument].text){
-            header+="    store"+raw(parameter_slot.type)+" %arg"+text(argument)+", "+parameter_slot.address+"\n";
+            header+="    "+store_type(parameter_slot.type)+" %arg"+text(argument)+", "+parameter_slot.address+"\n";
         }}}
     }
     c.statement(c,n.body);
-    if(!c.terminated){if(n.returns.len!=0){fail(c,n,"function may fall through without a result");}line(c,"ret");}
-    return header+c.prologue+c.code+"}\n";
+    if(!c.terminated){if(n.returns.len!=0){fail(c,n,"function may fall through without a result");}cleanup(c);line(c,"ret");}
+    return header+function_body(c);
 }
-fn compile_module(Compiler compiler,m.Unit unit)str {
+fn compile_defaults(Compiler compiler,Function function)str {
+    str code;
+    for(i32 i=0;i<function.node.params.len;i+=1){
+        ast.Node parameter=function.node.params[i];
+        if(parameter.right==nil){continue;}
+        Context c=context(compiler,function.unit,nil);
+        Operand value=argument_value(c,parameter.right,parameter);
+        if(array(value.type)&&value.array_temp!=value.value){value=clone_array(c,value);}
+        line(c,"ret "+value.value);
+        code+=(substr(function.node.text,0,1)=="_"?"":"export ")+"function "+raw(parameter.type)+
+            " $"+default_symbol(function,i)+"() {\n@entry\n    %runtime_result =l alloc8 16\n"+function_body(c);
+    }
+    return code;
+}
+fn layout(Compiler compiler,Record record){
+    Context c=context(compiler,record.unit,nil);
+    c.record=record;
+    i32 alignment=1;
+    for(ast.Node member:record.node.body.nodes){
+        if(member.kind=="function"||member.kind=="class"){continue;}
+        if(member.kind!="variable"){fail(c,member,"QBE class member kind is unsupported","E1910");}
+        str type=resolve_type(c,member.type,member);
+        if(!supported(type)||view(type)){
+            fail(c,member,"QBE class field type is unsupported: "+type,"E1910");
+        }
+        if(struct_type(type)||struct_type(record.type)&&(array(type)||extended_integer(type))){
+            fail(c,member,"nested inline aggregate fields are unsupported","E1910");
+        }
+        if(struct_type(record.type)&&owning_scalar(type)){record.managed=true;}
+        for(Field prior:record.fields){if(prior.node.text==member.text){fail(c,member,"duplicate class field");}}
+        i32 width=type=="bool"?1:size(type);
+        i32 offset=(record.bytes+width-1)/width*width;
+        Field field=new(node:member,type:type,ordinal:record.fields.len,offset:offset);
+        record.bytes=offset+width;
+        if(width>alignment){alignment=width;}
+        if(member.right!=nil){field.initializer=record.drop+"__init_"+m.escape(member.text);}
+        record.fields.append(field);
+    }
+    record.bytes=(record.bytes+alignment-1)/alignment*alignment;
+}
+fn compile_record_equality(Compiler compiler,Record record)str {
+    Context c=context(compiler,record.unit,nil);
+    str same=label(c);str different=label(c);
+    str left="%left";str right="%right";str pair="%path";
+    if(!struct_type(record.type)){
+        str fields=label(c);str check_refs=label(c);
+        str find_pair=label(c);str scan_pair=label(c);str next_pair=label(c);
+        str identity=instruction(c,"w","ceql %left, %right");
+        line(c,"jnz "+identity+", "+same+", "+check_refs);c.terminated=true;
+        begin(c,check_refs);
+        left=instruction(c,"l","call $y1_g1_resource_pointer(l %left)");
+        right=instruction(c,"l","call $y1_g1_resource_pointer(l %right)");
+        str has_left=instruction(c,"w","cnel "+left+", 0");
+        str has_right=instruction(c,"w","cnel "+right+", 0");
+        str both=instruction(c,"w","and "+has_left+", "+has_right);
+        line(c,"jnz "+both+", "+find_pair+", "+different);c.terminated=true;
+        begin(c,find_pair);
+        str cursor=fresh(c);
+        str next_cursor=fresh(c);
+        line(c,cursor+" =l phi "+check_refs+" %path, "+next_pair+" "+next_cursor);
+        str present=instruction(c,"w","cnel "+cursor+", 0");
+        line(c,"jnz "+present+", "+scan_pair+", "+fields);c.terminated=true;
+        begin(c,scan_pair);
+        str prior_left=instruction(c,"l","loadl "+cursor);
+        str prior_right=instruction(c,"l","loadl "+instruction(c,"l","add "+cursor+", 8"));
+        str left_match=instruction(c,"w","ceql %left, "+prior_left);
+        str right_match=instruction(c,"w","ceql %right, "+prior_right);
+        str visited=instruction(c,"w","and "+left_match+", "+right_match);
+        line(c,"jnz "+visited+", "+same+", "+next_pair);c.terminated=true;
+        begin(c,next_pair);
+        str parent=instruction(c,"l","add "+cursor+", 16");
+        line(c,next_cursor+" =l loadl "+parent);jump(c,find_pair);
+        begin(c,fields);
+        pair=temporary(c,24);
+        line(c,"storel %left, "+pair);
+        line(c,"storel %right, "+instruction(c,"l","add "+pair+", 8"));
+        line(c,"storel %path, "+instruction(c,"l","add "+pair+", 16"));
+    }
+    for(Field field:record.fields){
+        str left_address=instruction(c,"l","add "+left+", "+text(field.offset));
+        str right_address=instruction(c,"l","add "+right+", "+text(field.offset));
+        str load=field.type=="bool"?"loadub":load_type(field.type);
+        str a=instruction(c,raw(field.type),load+" "+left_address);
+        str b=instruction(c,raw(field.type),load+" "+right_address);
+        Record nested=record_type(compiler,field.type);
+        str matches;
+        if(array(field.type)){
+            matches=compare_arrays(c,field.type,a,b,pair);
+        }else if(nested!=nil){
+            matches=instruction(c,"w","call $"+nested.equal+"__visit(l "+a+", l "+b+", l "+pair+")");
+        }else if(extended_integer(field.type)){
+            matches=instruction(c,"w","call $y1_g1_equal_int(l "+a+", l "+b+", l 0)");
+        }else if(field.type=="str"){
+            a=instruction(c,"l","call $y1_g1_string_or_empty(l "+a+")");
+            b=instruction(c,"l","call $y1_g1_string_or_empty(l "+b+")");
+            str comparison=instruction(c,"w","call $y1_g1_string_compare(l "+a+", l "+b+")");
+            matches=instruction(c,"w","ceqw "+comparison+", 0");
+        }else{matches=instruction(c,"w","ceq"+raw(field.type)+" "+a+", "+b);}
+        str next=label(c);
+        line(c,"jnz "+matches+", "+next+", "+different);c.terminated=true;
+        begin(c,next);
+    }
+    jump(c,same);
+    begin(c,same);line(c,"ret 1");c.terminated=true;
+    begin(c,different);line(c,"ret 0");
+    return "export function w $"+record.equal+"(l %left, l %right) {\n@entry\n"+
+        "    %equal =w call $"+record.equal+"__visit(l %left, l %right, l 0)\n    ret %equal\n}\n"+
+        "export function w $"+record.equal+"__visit(l %left, l %right, l %path) {\n@entry\n"+function_body(c);
+}
+fn compile_record(Compiler compiler,Record record)str {
+    bool inline_record=struct_type(record.type);
+    str code=compile_record_equality(compiler,record);
+    if(inline_record){
+        code+="export function $"+record.retain_fields+"(l %payload) {\n@entry\n";
+        for(Field ref_field:record.fields){
+            if(owning_scalar(ref_field.type)){
+                str retain_offset=text(ref_field.offset);
+                code+="    %address"+retain_offset+" =l add %payload, "+retain_offset+"\n"+
+                      "    %field"+retain_offset+" =l loadl %address"+retain_offset+"\n"+
+                      "    call $"+(ref_field.type=="str"?"y1_g1_string_retain":"y1_g1_resource_retain")+"(l %field"+retain_offset+")\n";
+            }
+        }
+        code+="    ret\n}\n";
+        if(record_defaults(record)){
+            Context defaults=context(compiler,record.unit,nil);
+            for(Field initial_field:record.fields){
+                if(initial_field.initializer==""&&initial_field.type!="char"){continue;}
+                str value=initial_field.initializer==""?default_scalar(initial_field.type):
+                    instruction(defaults,raw(initial_field.type),"call $"+initial_field.initializer+"()");
+                str address=instruction(defaults,"l","add %payload, "+text(initial_field.offset));
+                line(defaults,(initial_field.type=="bool"?"storeb":store_type(initial_field.type))+" "+value+", "+address);
+            }
+            line(defaults,"ret");
+            code+="export function $"+record.drop+"__init(l %payload) {\n@entry\n"+function_body(defaults);
+        }
+    }
+    code+="export function $"+record.drop+"(l %payload) {\n@entry\n";
+    for(Field field:record.fields){
+        if(owning_scalar(field.type)||array(field.type)){
+            str suffix=text(field.offset);
+            code+="    %address"+suffix+" =l add %payload, "+suffix+"\n";
+            code+="    %field"+suffix+" =l loadl %address"+suffix+"\n";
+            str helper=array(field.type)?"y1_g1_array_retire":field.type=="str"?"y1_g1_string_release":"y1_g1_resource_release";
+            code+="    call $"+helper+"(l %field"+suffix+")\n";
+        }
+    }
+    if(!inline_record){code+="    %ctx =l loadl $y1_g1_context\n    call $y1_free(l %ctx, l %payload)\n";}
+    code+="    ret\n}\n";
+    for(Field default_field:record.fields){
+        if(default_field.initializer==""){continue;}
+        Context c=context(compiler,record.unit,nil);
+        c.record=record;
+        ast.Node initializer=default_field.node.right;
+        Operand result=field_initial_value(c,default_field,initializer);
+        line(c,"ret "+result.value);
+        code+="export function "+raw(result.type)+" $"+default_field.initializer+"() {\n@entry\n    %runtime_result =l alloc8 16\n"+function_body(c);
+    }
+    return code;
+}
+fn compile_module(Compiler compiler,m.Unit unit,const str destination){
+    if(compiler.graph.trace){err("lower "+unit.path+"\n");}
+    unit.output=fs.open(destination,"wb");
+    assert(unit.output!=nil,"cannot open "+destination);
+    fs.print(unit.output,"# Y1 raw scalar module: "+unit.logical+"\ntype :y1_string = { l, l }\n");
     Context c=context(compiler,unit,nil);
-    str state="$"+unit.prefix+"__state";unit.data+="data "+state+" = { w 0 }\n";
-    for(Slot global:compiler.globals){if(global.unit==unit.path){
+    str state="$"+unit.prefix+"__state";fs.print(unit.output,"data "+state+" = { w 0 }\n");
+    ModuleSymbols symbols=compiler.symbols[unit.id];
+    for(Slot global:symbols.globals){
         str linkage=substr(global.name,0,1)=="_"?"":"export ";
-        unit.data+=linkage+"data "+global.address+" = align 8 { "+raw(global.type)+" "+(global.type=="f32"?"s_0":global.type=="f64"?"d_0":"0")+" }\n";
-        unit.data+=linkage+"data "+global.ready+" = { w 0 }\n";
-    }}
+        str contents=struct_type(global.type)?"z "+text(storage_size(c,global.type)):
+            raw(global.type)+" "+(global.type=="f32"?"s_0":global.type=="f64"?"d_0":"0");
+        fs.print(unit.output,linkage+"data "+global.address+" = align 8 { "+contents+" }\n");
+        fs.print(unit.output,linkage+"data "+global.ready+" = { w 0 }\n");
+    }
     str current=instruction(c,"w","loadw "+state);str done=instruction(c,"w","ceqw "+current+", 2");
     str finish=label(c);str initialize=label(c);line(c,"jnz "+done+", "+finish+", "+initialize);c.terminated=true;
     begin(c,initialize);guard(c,instruction(c,"w","ceqw "+current+", 0"),unit.tree,"recursive module initialization");line(c,"storew 1, "+state);
     c.statement(c,unit.tree);line(c,"storew 2, "+state);jump(c,finish);begin(c,finish);line(c,"ret");
-    str code="export function $"+unit.prefix+"__module_main() {\n@entry\n    %runtime_result =l alloc8 16\n"+c.prologue+c.code+"}\n";
-    for(Function function:compiler.functions){if(function.unit.path==unit.path){code+=compile_function(compiler,function);}}
-    return "# Y1 raw scalar module: "+unit.logical+"\ntype :y1_string = { l, l }\n"+unit.data+code;
+    fs.print(unit.output,"export function $"+unit.prefix+"__module_main() {\n@entry\n    %runtime_result =l alloc8 16\n"+function_body(c));
+    for(Function function:symbols.functions){
+        if(function.node.link_name!=""){continue;}
+        fs.print(unit.output,compile_defaults(compiler,function));
+        fs.print(unit.output,compile_function(compiler,function));
+        function.node.body=nil;
+        function.source.body=nil;
+    }
+    for(Record record:symbols.records){fs.print(unit.output,compile_record(compiler,record));}
+    assert(fs.close(unit.output),"cannot close "+destination);
+    unit.output=nil;
+    for(ref entry:symbols.strings){entry=nil;}
+    unit.tree=nil;
+}
+fn release_bodies(Compiler compiler,m.Unit unit){
+    for(Function function:compiler.symbols[unit.id].functions){
+        function.node.body=nil;function.source.body=nil;
+    }
+    unit.tree=nil;
 }
 fn prepare(m.Graph graph,m.Unit unit){
-    if(unit.semantic_scope!=nil){return;}
     semantics.Scope scope=new();
-    for(i32 i=0;i<unit.dependencies.len;i+=1){
-        if(unit.dependencies[i]>=0){
-            m.Unit dependency=graph.units[unit.dependencies[i]];
-            prepare(graph,dependency);
-            scope.import_scope(unit.imports[i],dependency.semantic_scope);
+    for(ast.Node imported:unit.imports){
+        if(imported.module_id>=0){
+            m.Unit dependency=graph.units[imported.module_id];
+            scope.import_scope(imported.text,dependency.semantic_scope);
+            dependency.export_users-=1;
+            if(dependency.export_users==0){dependency.semantic_scope=nil;}
         }
     }
+    if(graph.trace){err("check "+unit.path+"\n");}
     semantics.check(unit.tree,scope,substr(unit.path,-3)!=".y0",unit.path);
-    unit.semantic_scope=scope;
+    if(unit.export_users>0){unit.semantic_scope=scope.exports();}
 }
 fn duplicate_signature(ast.Node first,ast.Node second)bool {
     if(first.params.len!=second.params.len||first.returns.len!=second.returns.len){return false;}
@@ -766,23 +2449,99 @@ fn duplicate_signature(ast.Node first,ast.Node second)bool {
     for(i32 j=0;j<first.returns.len;j+=1){if(first.returns[j]!=second.returns[j]){return false;}}
     return true;
 }
-fn compile(m.Graph graph)Compiler {
-    Compiler compiler=new(graph:graph,builtins:bi.catalog());
-    for(m.Unit source:graph.units){prepare(graph,source);}
-    for(m.Unit unit:graph.units){
-        Context c=context(compiler,unit,nil);
-        for(ast.Node n:unit.tree.nodes){if(n.kind=="function"){
-            if(n.returns_position&&(n.returns.len!=1||array(n.returns[0]))){fail(c,n,"QBE position result requires one scalar");}
-            for(str type:n.returns){if(!supported(type)||view(type)){fail(c,n,"unsupported result type: "+type);}}
-            for(ast.Node parameter:n.params){if(!supported(parameter.type)||parameter.right!=nil){fail(c,parameter,"unsupported parameter type or default argument");}}
-            for(Function previous:compiler.functions){
-                if(previous.unit==unit&&previous.node.text==n.text&&duplicate_signature(previous.node,n)){fail(c,n,"duplicate function signature");}
-            }
-            compiler.functions.append(new Function(unit:unit,node:n,symbol:unit.prefix+"__f_"+m.escape(n.text)+"__s_"+m.escape(signature(n))));
-        }}
-        collect(c,unit.tree);
+fn c_scalar(const str type)bool {
+    return type=="i32"||type=="u32"||wide_integer(type)||type=="f32"||type=="f64";
+}
+fn check_extern(Context c,ast.Node n){
+    if(n.link_library!=""&&n.link_library!="c"){fail(c,n,"QBE extern supports the target C library","E1910");}
+    bool first=true;
+    for(char part:n.link_name){
+        if(!(part=='_'||part>='a'&&part<='z'||part>='A'&&part<='Z'||!first&&part>='0'&&part<='9')){
+            fail(c,n,"QBE extern requires a C identifier as link name","E1910");
+        }
+        first=false;
     }
-    // All checking/lowering finishes before the driver writes any output file.
-    for(m.Unit output_unit:graph.units){output_unit.output=compile_module(compiler,output_unit);}
+    if(first||n.returns_position||n.returns.len>1||n.returns.len==1&&!c_scalar(n.returns[0])){
+        fail(c,n,"QBE extern requires void or one scalar result","E1910");
+    }
+    for(ast.Node formal:n.params){
+        if(formal.right!=nil||formal.type!="class"&&!c_scalar(formal.type)){
+            fail(c,formal,"QBE extern parameter requires a scalar or anonymous class pointer","E1910");
+        }
+    }
+}
+fn register_function(Context c,ast.Node source,const str receiver,const str prefix){
+    // Importers continue to read the Y1 signature after this module is lowered.
+    ast.Node n=new(kind:source.kind,text:source.text,line:source.line,column:source.column,body:source.body,
+        returns_position:source.returns_position,result_readonly:source.result_readonly,
+        link_name:source.link_name,link_library:source.link_library);
+    for(str result:source.returns){n.returns.append(resolve_type(c,result,source));}
+    for(ast.Node formal:source.params){
+        n.params.append(new ast.Node(kind:formal.kind,text:formal.text,type:resolve_type(c,formal.type,formal),
+            line:formal.line,column:formal.column,constant:formal.constant,right:formal.right));
+    }
+    if(n.link_name!=""){check_extern(c,n);}
+    if(n.returns_position){
+        if(receiver!=""){fail(c,n,"QBE class method position returns are unsupported","E1910");}
+        if(n.returns.len!=1||array(n.returns[0])){fail(c,n,"QBE position result requires one scalar");}
+    }
+    for(str type:n.returns){if(!supported(type)||view(type)||struct_type(type)){fail(c,n,"unsupported result type: "+type);}}
+    for(ast.Node parameter:n.params){if(!supported(parameter.type)||struct_type(parameter.type)){fail(c,parameter,"unsupported parameter type");}}
+    ModuleSymbols symbols=c.compiler.symbols[c.unit.id];
+    i32 bucket=name_bucket(n.text);
+    for(Function previous=symbols.function_heads[bucket];previous!=nil;previous=previous.next){
+        if(previous.receiver==receiver&&previous.node.text==n.text&&duplicate_signature(previous.node,n)){
+            fail(c,n,"duplicate function signature");
+        }
+    }
+    Function registered=new(unit:c.unit,node:n,source:source,receiver:receiver,
+        symbol:n.link_name!=""?n.link_name:prefix+m.escape(n.text)+"__s_"+m.escape(signature(n)));
+    Function tail=symbols.function_tails[bucket];
+    if(tail==nil){symbols.function_heads[bucket]=registered;}
+    else{tail.next=registered;}
+    symbols.function_tails[bucket]=registered;
+    symbols.functions.append(registered);
+}
+fn register_record(Compiler compiler,m.Unit unit,ast.Node declaration,Record parent){
+    str name=parent==nil?declaration.text:parent.name+"."+declaration.text;
+    str symbol=unit.prefix+"__"+declaration.kind+"_"+m.escape(name);
+    Record record=new(unit:unit,node:declaration,parent:parent,name:name,type:"@"+declaration.kind+"/"+symbol,
+        drop:symbol+"__drop",retain_fields:symbol+"__retain",equal:symbol+"__equal");
+    compiler.symbols[unit.id].records.append(record);compiler.records.append(record);
+    for(ast.Node member:declaration.body.nodes){
+        if(member.kind=="class"||member.kind=="struct"){register_record(compiler,unit,member,record);}
+    }
+}
+fn prepare_compiler(m.Graph graph)Compiler {
+    Compiler compiler=new(graph:graph,builtins:bi.catalog());
+    for(i32 id=0;id<graph.units.len;id+=1){compiler.symbols.append(new ModuleSymbols());}
+    i32 byte;
+    for(ref initializer:compiler.data_bytes){initializer="b "+text(byte);byte+=1;}
     return compiler;
+}
+fn prepare_module(Compiler compiler,m.Unit unit){
+    prepare(compiler.graph,unit);
+    ModuleSymbols symbols=compiler.symbols[unit.id];
+    for(ast.Node declaration:unit.tree.nodes){
+        if(declaration.kind=="class"||declaration.kind=="struct"){register_record(compiler,unit,declaration,nil);}
+        if(declaration.kind=="alias"){symbols.aliases.append(declaration);}
+    }
+    for(Record definition:symbols.records){
+        layout(compiler,definition);
+        Context declaring=context(compiler,unit,nil);
+        declaring.record=definition;
+        for(ast.Node member:definition.node.body.nodes){
+            if(member.kind=="function"){
+                if(struct_type(definition.type)){fail(declaring,member,"struct methods are unsupported","E1910");}
+                if(find_field(definition,member.text)!=nil){fail(declaring,member,"method name conflicts with class field");}
+                register_function(declaring,member,definition.type,substr(definition.type,7)+"__method_");
+            }
+        }
+    }
+    Context c=context(compiler,unit,nil);
+    for(ast.Node n:unit.tree.nodes){
+        if(n.kind=="function"&&n.body!=nil){register_function(c,n,"",unit.prefix+"__f_");}
+        if(n.kind=="extern"){for(ast.Node external:n.nodes){register_function(c,external,"","");}}
+    }
+    collect(c,unit.tree);
 }

@@ -1,0 +1,15 @@
+// coding: utf-8
+// test: {"phase":"runtime","error":"invalidated interior binding"}
+class Counter {
+    i32 value;
+    fn read() i32 { return value; }
+};
+Counter current=new(value:3);
+fn clear() i32 {
+    current=nil;
+    i32 steps=0;
+    while (steps<300) { steps+=1; }
+    return 5;
+}
+out("before\n");
+current.value=clear();

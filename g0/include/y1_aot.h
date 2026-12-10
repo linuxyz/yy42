@@ -1,6 +1,6 @@
 #ifndef Y1_AOT_H
 #define Y1_AOT_H
-#define Y1_AOT_ABI 9
+#define Y1_AOT_ABI 11
 #define Y1_AOT_JOIN_INNER(a,b) a##b
 #define Y1_AOT_JOIN(a,b) Y1_AOT_JOIN_INNER(a,b)
 #define Y1_AOT_ABI_LINK Y1_AOT_JOIN(y_c_abi_,Y1_AOT_ABI)

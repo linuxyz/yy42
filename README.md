@@ -2,7 +2,9 @@
 
 YY42 is Yet Your final Answer — YY42 Programming Language.
 
-Y0 定义类型、表达式、数组、类、函数和控制流，源文件后缀为 `.y0`。Y1 在此基础上提供脚本装载、模块、资源管理、解释器服务和 C ABI，源文件后缀为 `.y1`。语言定义见 [NFR-Y0.md](NFR-Y0.md)、[NFR-Y1.md](NFR-Y1.md)，紧凑编码约定见 [AGENT-y1.md](AGENT-y1.md)。
+Y0 定义类型、表达式、数组、类、函数和控制流，源文件后缀为 `.y0`。Y1 在此基础上提供脚本装载、模块、资源管理、解释器服务和 C ABI，源文件后缀为 `.y1`。语言定义见 [NFR-Y0.md](NFR-Y0.md)、[NFR-Y1.md](NFR-Y1.md)，紧凑编码约定见 [AGENTS-y1.md](AGENTS-y1.md)。
+
+各代入口、backend、runtime 和自举路径见 [Y1 工具链总览](docs/TOOLCHAIN-OVERVIEW.md)。
 
 ## 构建和执行
 
@@ -35,6 +37,8 @@ ctest --test-dir build/cmake-g0-c11 --output-on-failure
 ## 源码与接口
 
 实现结构及运行文件见 [g0 README](g0/README.md) 与 [实现说明](docs/IMPLEMENTATION.md)。`y1_core` 包含解释器；独立的 `y1_runtime` 提供静态库和动态库，默认静态链接。内建函数的 ID、模块、Y1 签名、运行符号、适配方式和副作用集中在 `g0/builtins/table.def`。公共接口与扩展共享方式见 [公共运行库](docs/RUNTIME.md)。
+
+`y1-g0x` 复用 g0 frontend 和 C11 emitter，通过 TinyCC 在内存执行 Y1 或生成 native executable。构建方式和运行命令见 [g0x](g0x/README.md)。
 
 - [增加内建函数](docs/ADDING_BUILTINS.md)
 - [已注册签名](docs/BUILTINS.md)
@@ -75,7 +79,7 @@ build/g0/builtin_registry_test.exe
 python tools/generations.py my-g0-build --binary build/g0/y1-g0.exe
 ```
 
-g1 用 Y1 编写，通过固定的 g0 宿主运行。`y1-g1` 提供解释器，`y1-g1c` 按模块输出 QBE `.il`，并可调用 QBE 和本机工具链生成执行文件；LLVM 后端未实现。构建、用法与支持范围见 [g1 README](g1/README.md)，执行模型见 [架构说明](g1/ARCHITECTURE.md)。
+g1 用 Y1 编写，可以通过 g0 host 运行，也可以原生自举。`y1-g1` 提供解释器，`y1-g1c` 按 module 输出 QBE `.il`，并可并行调用 QBE 和 assembler 生成 object files，再链接为 executable。构建、用法与支持范围见 [g1 README](g1/README.md)，执行模型见 [架构说明](g1/ARCHITECTURE.md)。
 
 `build/g0/generation.json` 记录实现语言、执行文件及源码哈希。`g1/` 保存 Y1 编写的引导解释器，使用独立目录和固定的宿主文件。
 

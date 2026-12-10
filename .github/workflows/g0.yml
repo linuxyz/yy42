@@ -25,18 +25,27 @@ jobs:
       fail-fast: false
       matrix:
         platform:
-          - name: Windows x64
+          - name: Windows amd64
             runner: windows-2022
-            artifact: windows-x64
+            artifact: windows-amd64
             cc: C:/yy42-ci/msys64/ucrt64/bin/gcc.exe
             generator: MinGW Makefiles
             suffix: .exe
-          - name: Linux x64
+            ffi_headers: bundled
+          - name: Linux x64 (amd64)
             runner: ubuntu-24.04
             artifact: linux-x64
             cc: gcc
             generator: Unix Makefiles
             suffix: ""
+            ffi_headers: bundled
+          - name: Linux arm64
+            runner: ubuntu-24.04-arm
+            artifact: linux-arm64
+            cc: gcc
+            generator: Unix Makefiles
+            suffix: ""
+            ffi_headers: system
         linkage: [static, shared]
     defaults:
       run:
@@ -82,13 +91,13 @@ jobs:
       - name: Check generated runtime interfaces
         run: python tools/generate_runtime_api.py --check
 
-      # Static jobs exercise the default Python build, including fallback FFI headers.
+      # Static jobs exercise the Python build with the target's libffi headers.
       # The build itself tests both static and shared standalone runtime clients.
       - name: Build with Python
         if: matrix.linkage == 'static'
         run: >-
           python tools/build.py --cc "${{ matrix.platform.cc }}"
-          --build-dir build/g0 --ffi-headers bundled --jobs 2
+          --build-dir build/g0 --ffi-headers ${{ matrix.platform.ffi_headers }} --jobs 2
 
       - name: Test language and algorithm examples
         if: matrix.linkage == 'static'
@@ -98,6 +107,26 @@ jobs:
         if: matrix.linkage == 'static'
         run: python tools/test_corners.py --jobs 2 --report build/reports/corners.json
 
+      - name: Test native compiler policies and runtime linkage
+        if: matrix.linkage == 'static'
+        run: python tools/test_compiler_modes.py --report build/reports/compiler-policy.json
+
+      - name: Test compiled language programs
+        if: matrix.linkage == 'static'
+        run: python tools/test_compiler.py --modes 2 --jobs 2 --report build/reports/compiler-native.json
+
+      - name: Test generated module interfaces and separate compilation
+        if: matrix.linkage == 'static'
+        run: python tools/test_compiler_modules.py --report build/reports/compiler-modules.json
+
+      - name: Test compiler source protection and native deployment
+        if: matrix.linkage == 'static'
+        run: python tools/test_compiler_deployment.py --report build/reports/compiler-deployment.json
+
+      - name: Test numeric optimization error writeback
+        if: matrix.linkage == 'static'
+        run: python tools/test_compiler_optimization.py --report build/reports/compiler-optimization.json
+
       - name: Test wide integers against Python
         if: matrix.linkage == 'static'
         run: python tools/test_integer.py
@@ -105,6 +134,16 @@ jobs:
       - name: Test persistent REPL
         if: matrix.linkage == 'static'
         run: python tools/test_repl.py
+
+      - name: Test language server
+        if: matrix.linkage == 'static'
+        run: python tools/test_lsp.py --server build/g0/y1-lsp${{ matrix.platform.suffix }}
+
+      - name: Test g1 interpreter hosted by g0
+        if: matrix.linkage == 'static'
+        run: >-
+          python tools/test_g1.py --host build/g0/y1-g0${{ matrix.platform.suffix }}
+          --jobs 2 --report build/reports/g1-hosted.json
 
       - name: Test process interfaces
         if: matrix.linkage == 'static'
@@ -158,7 +197,7 @@ jobs:
           OUTPUT_DIR: ${{ matrix.linkage == 'static' && 'build/g0' || 'build/cmake/g0' }}
         run: >-
           tar --exclude='*.o' --exclude='runtime-tests'
-          -czf build/y1-g0-linux-x64-${{ matrix.linkage }}.tar.gz
+          -czf build/y1-g0-${{ matrix.platform.artifact }}-${{ matrix.linkage }}.tar.gz
           -C "$OUTPUT_DIR" .
 
       - name: Upload reports and build outputs
@@ -170,8 +209,9 @@ jobs:
           if-no-files-found: warn
           path: |
             build/reports/
-            build/y1-g0-linux-x64-*.tar.gz
+            build/y1-g0-${{ matrix.platform.artifact }}-${{ matrix.linkage }}.tar.gz
             build/g0/y1-g0*
+            build/g0/y1-lsp${{ matrix.platform.suffix }}
             build/g0/*.dll
             build/g0/*.so
             build/g0/*.a
@@ -179,6 +219,8 @@ jobs:
             build/g0/include/
             build/g0/generation.json
             build/g0/compile-settings.json
+            build/g0/compiler.path
+            build/g0/builtins/
             build/cmake/g0/
             build/cmake/*.a
             build/cmake/Testing/Temporary/

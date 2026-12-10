@@ -74,6 +74,35 @@ def main():
                             'source_sha256': hashlib.sha256(source.read_bytes()).hexdigest(),
                             'native_sha256': hashlib.sha256(binary.read_bytes()).hexdigest()})
             print(f'PASS {stem} -O{mode}: {len(kernels)} typed C kernels; output matches g0', flush=True)
+    cases = [
+        ('function-values', ROOT / 'tests/cases/function.y1', 0, 'ok\n', ''),
+        ('bound-methods', ROOT / 'tests/corners/methods/direct_bound_lifetime.y0', 0, 'ok\n', ''),
+        ('readonly-method', ROOT / 'tests/corners/methods/readonly_receiver.y0', 1, 'before\n', 'write through const binding'),
+        ('expired-class-field', ROOT / 'tests/corners/methods/direct_expired_field.y0', 1, 'before\n', 'invalidated interior binding'),
+        ('scalar-positions', ROOT / 'tests/corners/position_returns/direct_scalar_method.y0', 0, 'ok\n', ''),
+        ('expired-position', ROOT / 'tests/corners/position_returns/direct_expired_method.y0', 1, 'before\n', 'invalidated interior binding'),
+        ('class-defaults', ROOT / 'tests/corners/methods/direct_class_defaults.y0', 0, 'explicit\nfallback\nok\n', ''),
+    ]
+    for name, source, code, stdout, diagnostic in cases:
+        for mode in ('0', '1', '2'):
+            binary = work / (name + '-O' + mode + ('.exe' if os.name == 'nt' else ''))
+            compiled = subprocess.run([str(args.compiler), '-O' + mode, '--keep-c', str(source), '-o', str(binary)],
+                                      capture_output=True, text=True, encoding='utf-8', timeout=180)
+            assert compiled.returncode == 0, (name, mode, compiled.stderr)
+            actual = subprocess.run([str(binary)], capture_output=True, text=True, encoding='utf-8', timeout=120)
+            assert (actual.returncode, actual.stdout) == (code, stdout) and diagnostic in actual.stderr, (name, mode, actual)
+            manifest = json.loads(Path(str(binary) + '.build.json').read_text())
+            assert manifest['lowering'] == 'direct', (name, mode)
+            generated = Path(manifest['c_directory'])
+            sources = [path.read_text(encoding='utf-8') for path in generated.rglob('*')
+                       if path.suffix in ('.c', '.h')]
+            assert sources and all(not re.search(r'\b(?:YValue|YCell|YNode)\b', text) for text in sources), (name, mode)
+            if name in ('function-values', 'bound-methods'):
+                assert any(re.search(r'typedef int32_t \(\*Y1Code_\d+\)\(Y1DirectContext \*, void \*, bool(?:, int32_t)?\);', text)
+                           for text in sources), (name, mode)
+            assert not any('liby1_native.a' in arg for arg in manifest['command']), (name, mode)
+            results.append({'benchmark': name, 'mode': 'O' + mode, 'passed': True, 'stdout': actual.stdout})
+            print(f'PASS {name} -O{mode}: typed C11 without interpreter value or slot types', flush=True)
     args.report.parent.mkdir(parents=True, exist_ok=True)
     args.report.write_text(json.dumps(results, indent=2), encoding='utf-8')
 

@@ -13,4 +13,29 @@ assert(result.root.nodes[0].params[0].type=="i32[]");
 assert(result.root.nodes[0].returns.len==1 && result.root.nodes[0].returns[0]=="i32");
 assert(result.root.nodes[1].type=="fn(const i32[]) i32");
 assert(result.root.nodes[2].right.text=="raw \\n content");
+
+parser.Parsed qualified=parser.parse(R"SOURCE(
+import ./model;
+model.Type item=model.create();
+model.Type[*] items;
+fn(model.Type) model.Result transform;
+model.create();
+model.item[0]=item;
+)SOURCE");
+assert(qualified.error=="",qualified.error);
+assert(qualified.root.nodes[1].type=="model.Type");
+assert(qualified.root.nodes[2].type=="model.Type[*]");
+assert(qualified.root.nodes[3].type=="fn(model.Type) model.Result");
+assert(qualified.root.nodes[4].kind=="expression");
+assert(qualified.root.nodes[5].kind=="assignment");
+
+parser.Parsed deferred=parser.parse("fn word()str {\r\n    return R“(中})”;\r\n}\r\n",true);
+assert(deferred.error=="" && deferred.root.nodes[0].body==nil);
+assert(deferred.outline.pending[0].start < deferred.outline.pending[0].end);
+parser.Demand[*] units=[new parser.Demand(parsed:deferred,source:"<inline>")];
+parser.materialize(units,true);
+assert(deferred.outline==nil);
+assert(deferred.root.nodes[0].body.nodes[0].args[0].text=="中}");
+assert(deferred.root.nodes[0].body.nodes[0].line==2);
+
 out("ok\n");

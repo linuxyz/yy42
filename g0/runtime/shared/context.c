@@ -76,7 +76,8 @@ void y1_rt_resource_init(Y1Context *ctx,Y1Resource *r,int kind,bool (*close)(Y1R
 Y1Status y1_rt_resource_check(Y1Context *ctx,Y1Resource *r,int kind,bool closed) {
     if(!r || r->owner!=ctx || r->kind!=kind || (!closed&&r->closed))
         return y1_rt_error(ctx,Y1_ERROR_ARGUMENT,kind==Y1_RESOURCE_FILE?"invalid or closed file handle":
-            kind==Y1_RESOURCE_DIRECTORY?"invalid or closed directory handle":"invalid or closed socket handle");
+            kind==Y1_RESOURCE_DIRECTORY?"invalid or closed directory handle":
+            kind==Y1_RESOURCE_CHILD?"invalid or completed process handle":"invalid or closed socket handle");
     return Y1_OK;
 }
 Y1Status y1_resource_close(Y1Context *ctx,Y1Resource *r,bool *out) {

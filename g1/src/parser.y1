@@ -2,47 +2,60 @@
 import ./tokens as tok;
 import ./lexer;
 import ./ast;
+import ./diagnostics;
+import std/fs as files;
+
+class Body {
+    ast.Node declaration;
+    i32 start;
+    i32 end;
+    i32 type_count;
+    Body next;
+};
 
 class Reader {
-    tok.Token[*] input;
+    lexer.Scanner tokens;
     i32 position;
     str error;
     i32 error_line;
     i32 error_column;
     str[*] types;
-    fn peek(i32 offset) tok.Token {
+    Body[*] pending;
+    bool nested_import;
+    i32 type_limit = -1;
+    i32 type_tail;
+    fn peek(i32 offset) i32 {
         i32 at = this.position + offset;
-        if (at >= this.input.len) { return this.input[-1]; }
-        return this.input[at];
+        return at < this.tokens.count() ? at : this.tokens.count() - 1;
     }
-    fn at(const str value) bool {
-        tok.Token token = this.peek(0);
-        return token.kind != tok.STRING && token.kind != tok.CHARACTER && token.text == value;
-    }
-    fn take() tok.Token {
-        tok.Token result = this.peek(0);
-        if (this.position < this.input.len - 1) { this.position += 1; }
+    fn take() i32 {
+        i32 result = this.peek(0);
+        if (this.position < this.tokens.count() - 1) { this.position += 1; }
         return result;
     }
-    fn eat(const str value) bool {
-        if (this.at(value)) { this.take(); return true; }
+    fn at(i64 code, i32 offset = 0) bool {
+        return this.tokens.code(this.peek(offset)) == code;
+    }
+    fn eat(i64 code) bool {
+        if (this.at(code)) { this.take(); return true; }
         return false;
     }
     fn report(const str description) {
-        if (this.error == "") { this.error = description; this.error_line = this.peek(0).line; this.error_column = this.peek(0).column; }
+        if (this.error == "") { this.error = description; this.error_line = this.tokens.row(this.peek(0)); this.error_column = this.tokens.col(this.peek(0)); }
     }
-    fn need(const str value) {
-        if (!this.eat(value)) {
-            tok.Token found=this.peek(0);
-            if(found.kind==tok.END){this.report("expected '"+value+"' before end of file");}
-            else{this.report("expected '"+value+"', got '"+found.text+"'");}
+    fn need(i64 code) {
+        if (!this.eat(code)) {
+            str value=tok.grammar_text(code);
+            i32 found=this.peek(0);
+            if(this.tokens.kind(found)==tok.END){this.report("expected '"+value+"' before end of file");}
+            else{this.report("expected '"+value+"', got '"+lexer.text(this.tokens, found)+"'");}
         }
     }
-    fn lines() { while (this.peek(0).kind == tok.NEWLINE) { this.take(); } }
+    fn lines() { while (this.tokens.kind(this.peek(0)) == tok.NEWLINE) { this.take(); } }
     fn ending() {
-        if (this.eat(";")) { this.lines(); return; }
-        if (this.peek(0).kind == tok.NEWLINE) { this.lines(); return; }
-        if (!this.at("}") && this.peek(0).kind != tok.END) { this.report("expected statement end; insert ';' or a newline"); }
+        if (this.eat(tok.SEMI)) { this.lines(); return; }
+        if (this.tokens.kind(this.peek(0)) == tok.NEWLINE) { this.lines(); return; }
+        if (!this.at(tok.RBRACE) && this.tokens.kind(this.peek(0)) != tok.END) { this.report("expected statement end; insert ';' or a newline"); }
     }
 };
 
@@ -51,269 +64,373 @@ fn base_type(const str name) bool {
 }
 fn _known_type(Reader reader, const str name) bool {
     if (base_type(name) || name == "fn") { return true; }
-    for (str item : reader.types) { if (item == name) { return true; } }
+    for (i32 i = 0; i < reader.types.len; i += 1) {
+        if (reader.type_limit >= 0 && i >= reader.type_limit && i < reader.type_tail) { i = reader.type_tail - 1; continue; }
+        if (reader.types[i] == name) { return true; }
+    }
     return false;
 }
-fn _node(const str kind, tok.Token token) ast.Node {
-    return new ast.Node(kind: kind, text: token.text, token_kind: token.kind, line: token.line, column: token.column);
+fn _qualified_end(Reader reader) i32 {
+    if (reader.tokens.kind(reader.peek(0)) != tok.NAME) { return -1; }
+    i32 position = 1;
+    while (reader.tokens.kind(reader.peek(position)) == tok.SYMBOL && reader.at(tok.DOT, position) &&
+           reader.tokens.kind(reader.peek(position + 1)) == tok.NAME) {
+        position += 2;
+    }
+    return position > 1 ? position : -1;
+}
+fn _qualified_declaration(Reader reader) bool {
+    i32 position = _qualified_end(reader);
+    if (position < 0) { return false; }
+    while (reader.tokens.kind(reader.peek(position)) == tok.SYMBOL && reader.at(tok.LBRACKET, position)) {
+        i32 brackets = 1;
+        position += 1;
+        while (brackets > 0) {
+            i32 current = reader.peek(position);
+            if (reader.tokens.kind(current) == tok.END || reader.tokens.kind(current) == tok.NEWLINE) { return false; }
+            if (reader.tokens.kind(current) == tok.SYMBOL) {
+                if (reader.tokens.code(current) == tok.LBRACKET) { brackets += 1; }
+                if (reader.tokens.code(current) == tok.RBRACKET) { brackets -= 1; }
+            }
+            position += 1;
+        }
+    }
+    return reader.tokens.kind(reader.peek(position)) == tok.NAME;
+}
+fn _node(Reader reader, const str kind, i32 token, bool spelling = false) ast.Node {
+    return new ast.Node(kind: kind, text: spelling ? lexer.text(reader.tokens, token) : "",
+        token_kind: reader.tokens.kind(token), line: reader.tokens.row(token), column: reader.tokens.col(token));
 }
 fn _type(Reader reader) str {
-    str result = reader.take().text;
+    str result = lexer.text(reader.tokens, reader.take());
     if (result == "fn") {
-        reader.need("("); result += "("; reader.lines();
-        while (!reader.at(")") && reader.error == "") {
-            if (reader.eat("const")) { result += "const "; }
+        reader.need(tok.LPAREN); result += "("; reader.lines();
+        while (!reader.at(tok.RPAREN) && reader.error == "") {
+            if (reader.eat(tok.KW_CONST)) { result += "const "; }
             result += _type(reader); reader.lines();
-            if (!reader.eat(",")) { break; }
+            if (!reader.eat(tok.COMMA)) { break; }
             result += ","; reader.lines();
         }
-        reader.need(")"); result += ")";
-        if (reader.at("(")) {
+        reader.need(tok.RPAREN); result += ")";
+        if (reader.at(tok.LPAREN)) {
             reader.take(); result += "(";
-            while (!reader.at(")") && reader.error == "") {
+            while (!reader.at(tok.RPAREN) && reader.error == "") {
                 result += _type(reader);
-                if (!reader.eat(",")) { break; }
+                if (!reader.eat(tok.COMMA)) { break; }
                 result += ",";
             }
-            reader.need(")"); result += ")";
+            reader.need(tok.RPAREN); result += ")";
         }
-        else if (_known_type(reader, reader.peek(0).text)) { result += " " + _type(reader); }
+        else if (_known_type(reader, lexer.text(reader.tokens, reader.peek(0))) || _qualified_end(reader) > 0) {
+            result += " " + _type(reader);
+        }
     }
-    else { while (reader.eat(".")) { result += "." + reader.take().text; } }
-    while (reader.eat("[")) {
+    else { while (reader.eat(tok.DOT)) { result += "." + lexer.text(reader.tokens, reader.take()); } }
+    while (reader.eat(tok.LBRACKET)) {
         result += "[";
-        while (!reader.at("]") && reader.peek(0).kind != tok.END && reader.error == "") {
-            result += reader.take().text;
+        while (!reader.at(tok.RBRACKET) && reader.tokens.kind(reader.peek(0)) != tok.END && reader.error == "") {
+            result += lexer.text(reader.tokens, reader.take());
         }
-        reader.need("]"); result += "]";
+        reader.need(tok.RBRACKET); result += "]";
     }
     return result;
 }
-fn _precedence(const str operation) i32 {
-    if (operation == "||") { return 1; }
-    if (operation == "&&") { return 2; }
-    if (operation == "|") { return 3; }
-    if (operation == "^") { return 4; }
-    if (operation == "&") { return 5; }
-    if (operation == "==" || operation == "!=") { return 6; }
-    if (operation == "<" || operation == "<=" || operation == ">" || operation == ">=") { return 7; }
-    if (operation == "<<" || operation == ">>") { return 8; }
-    if (operation == "+" || operation == "-") { return 9; }
-    if (operation == "*" || operation == "/" || operation == "%") { return 10; }
+fn _precedence(i64 operation) i32 {
+    if (operation == tok.OR) { return 1; }
+    if (operation == tok.AND) { return 2; }
+    if (operation == tok.BAR) { return 3; }
+    if (operation == tok.CARET) { return 4; }
+    if (operation == tok.AMP) { return 5; }
+    if (operation == tok.EQ || operation == tok.NE) { return 6; }
+    if (operation == tok.LT || operation == tok.LE || operation == tok.GT || operation == tok.GE) { return 7; }
+    if (operation == tok.SHL || operation == tok.SHR) { return 8; }
+    if (operation == tok.PLUS || operation == tok.MINUS) { return 9; }
+    if (operation == tok.STAR || operation == tok.SLASH || operation == tok.PERCENT) { return 10; }
     return -1;
 }
+fn _aggregate_name(ast.Node expression) str {
+    if (expression.kind == "name") { return expression.text; }
+    if (expression.kind == "member") {
+        str owner = _aggregate_name(expression.left);
+        if (owner != "") { return owner + "." + expression.text; }
+    }
+    return "";
+}
 fn _expression(Reader reader, i32 minimum) ast.Node {
-    reader.lines(); tok.Token token = reader.take(); ast.Node result;
-    if (token.kind == tok.NUMBER || token.kind == tok.STRING || token.kind == tok.CHARACTER || token.text == "true" || token.text == "false" || token.text == "nil") {
-        result = _node("literal", token);
+    reader.lines(); i32 token = reader.take(); ast.Node result;
+    if (reader.tokens.kind(token) == tok.NUMBER || reader.tokens.kind(token) == tok.STRING || reader.tokens.kind(token) == tok.CHARACTER || reader.tokens.code(token) == tok.KW_TRUE || reader.tokens.code(token) == tok.KW_FALSE || reader.tokens.code(token) == tok.KW_NIL) {
+        result = _node(reader, "literal", token, true);
     }
-    else if (token.text == "sizeof") {
-        result = _node("sizeof", token); reader.need("("); result.type = _type(reader); reader.need(")");
+    else if (reader.tokens.code(token) == tok.KW_SIZEOF) {
+        result = _node(reader, "sizeof", token); reader.need(tok.LPAREN); result.type = _type(reader); reader.need(tok.RPAREN);
     }
-    else if (token.text == "new") {
-        result = _node("new", token);
-        if (!reader.at("(")) { result.type = _type(reader); }
-        reader.need("("); reader.lines();
-        while (!reader.at(")") && reader.error == "") {
-            ast.Node initializer = _node("initializer", reader.take()); reader.need(":");
+    else if (reader.tokens.code(token) == tok.KW_NEW) {
+        result = _node(reader, "new", token);
+        if (!reader.at(tok.LPAREN)) { result.type = _type(reader); }
+        reader.need(tok.LPAREN); reader.lines();
+        while (!reader.at(tok.RPAREN) && reader.error == "") {
+            ast.Node initializer = _node(reader, "initializer", reader.take(), true); reader.need(tok.COLON);
             initializer.right = _expression(reader, 0); result.args.append(initializer); reader.lines();
-            if (!reader.eat(",")) { break; } reader.lines();
+            if (!reader.eat(tok.COMMA)) { break; } reader.lines();
         }
-        reader.need(")");
+        reader.need(tok.RPAREN);
     }
-    else if (token.text == "(") { result = _expression(reader, 0); reader.need(")"); }
-    else if (token.text == "[") {
-        result = _node("array", token); reader.lines();
-        while (!reader.at("]") && reader.error == "") {
+    else if (reader.tokens.code(token) == tok.LPAREN) { result = _expression(reader, 0); reader.need(tok.RPAREN); }
+    else if (reader.tokens.code(token) == tok.LBRACKET) {
+        result = _node(reader, "array", token); reader.lines();
+        while (!reader.at(tok.RBRACKET) && reader.error == "") {
             result.args.append(_expression(reader, 0)); reader.lines();
-            if (!reader.eat(",")) { break; }
+            if (!reader.eat(tok.COMMA)) { break; }
             reader.lines();
         }
-        reader.need("]");
+        reader.need(tok.RBRACKET);
     }
-    else if (token.text == "+" || token.text == "-" || token.text == "!" || token.text == "~" || token.text == "*") {
-        result = _node("unary", token); result.left = _expression(reader, 11);
+    else if (reader.tokens.code(token) == tok.PLUS || reader.tokens.code(token) == tok.MINUS || reader.tokens.code(token) == tok.BANG || reader.tokens.code(token) == tok.TILDE || reader.tokens.code(token) == tok.STAR) {
+        result = _node(reader, "unary", token, true); result.left = _expression(reader, 11);
     }
-    else if (token.kind == tok.NAME && token.text != "new" && token.text != "sizeof") {
-        result = _node("name", token);
-        if (reader.at("[") && reader.peek(1).text == "*" && reader.peek(2).text == "]" && reader.peek(3).text == "(") {
+    else if (reader.tokens.kind(token) == tok.NAME && reader.tokens.code(token) != tok.KW_NEW && reader.tokens.code(token) != tok.KW_SIZEOF) {
+        result = _node(reader, "name", token, true);
+        if (reader.at(tok.LBRACKET) && reader.at(tok.STAR, 1) && reader.at(tok.RBRACKET, 2) && reader.at(tok.LPAREN, 3)) {
             reader.take(); reader.take(); reader.take(); result.text += "[*]";
         }
     }
-    else { reader.report("expected expression"); return _node("error", token); }
+    else { reader.report("expected expression"); return _node(reader, "error", token); }
     while (reader.error == "") {
-        if (reader.at("{") && result.kind == "name" && _known_type(reader, result.text)) {
-            reader.take(); ast.Node aggregate = _node("new", token); aggregate.type = result.text; reader.lines();
-            while (!reader.at("}") && reader.error == "") {
-                ast.Node field = _node("initializer", reader.take()); reader.need(":");
-                field.right = _expression(reader, 0); aggregate.args.append(field); reader.lines();
-                if (!reader.eat(",")) { break; } reader.lines();
+        str aggregate_name;
+        if (reader.at(tok.LBRACE)) {
+            if (result.kind == "name" && _known_type(reader, result.text) || result.kind == "member") {
+                aggregate_name = _aggregate_name(result);
             }
-            reader.need("}"); result = aggregate; continue;
         }
-        if (reader.eat("(")) {
-            ast.Node call = _node("call", token); call.left = result; reader.lines();
-            while (!reader.at(")") && reader.error == "") {
+        if (aggregate_name != "") {
+            reader.take(); ast.Node aggregate = _node(reader, "new", token); aggregate.type = aggregate_name; reader.lines();
+            while (!reader.at(tok.RBRACE) && reader.error == "") {
+                ast.Node field = _node(reader, "initializer", reader.take(), true); reader.need(tok.COLON);
+                field.right = _expression(reader, 0); aggregate.args.append(field); reader.lines();
+                if (!reader.eat(tok.COMMA)) { break; } reader.lines();
+            }
+            reader.need(tok.RBRACE); result = aggregate; continue;
+        }
+        if (reader.eat(tok.LPAREN)) {
+            ast.Node call = _node(reader, "call", token); call.left = result; reader.lines();
+            while (!reader.at(tok.RPAREN) && reader.error == "") {
                 call.args.append(_expression(reader, 0)); reader.lines();
-                if (!reader.eat(",")) { break; }
+                if (!reader.eat(tok.COMMA)) { break; }
                 reader.lines();
             }
-            reader.need(")"); result = call; continue;
+            reader.need(tok.RPAREN); result = call; continue;
         }
-        if (reader.eat(".")) {
-            ast.Node member = _node("member", reader.take()); member.left = result; result = member; continue;
+        if (reader.eat(tok.DOT)) {
+            ast.Node member = _node(reader, "member", reader.take(), true); member.left = result; result = member; continue;
         }
-        if (reader.eat("[")) {
-            ast.Node item = _node("index", token); item.left = result; reader.lines();
-            if (reader.at(",")) {
+        if (reader.eat(tok.LBRACKET)) {
+            ast.Node item = _node(reader, "index", token); item.left = result; reader.lines();
+            if (reader.at(tok.COMMA)) {
                 item.kind = "shape"; item.text = "";
-                while (reader.eat(",")) { item.text += ","; }
-                reader.need("]"); result = item; continue;
+                while (reader.eat(tok.COMMA)) { item.text += ","; }
+                reader.need(tok.RBRACKET); result = item; continue;
             }
-            while (!reader.at("]") && reader.error == "") {
+            while (!reader.at(tok.RBRACKET) && reader.error == "") {
                 item.args.append(_expression(reader, 0)); reader.lines();
-                if (!reader.eat(",")) { break; }
+                if (!reader.eat(tok.COMMA)) { break; }
             }
-            reader.need("]"); result = item; continue;
+            reader.need(tok.RBRACKET); result = item; continue;
         }
-        if (reader.peek(0).kind != tok.SYMBOL) { break; }
-        i32 precedence = _precedence(reader.peek(0).text);
+        if (reader.tokens.kind(reader.peek(0)) != tok.SYMBOL) { break; }
+        i32 precedence = _precedence(reader.tokens.code(reader.peek(0)));
         if (precedence < minimum || precedence < 0) { break; }
-        ast.Node binary = _node("binary", reader.take()); binary.left = result;
+        ast.Node binary = _node(reader, "binary", reader.take(), true); binary.left = result;
         binary.right = _expression(reader, precedence + 1); result = binary;
     }
-    if (minimum == 0 && reader.eat("?")) {
-        ast.Node conditional = _node("conditional", token); conditional.condition = result;
-        conditional.left = _expression(reader, 0); reader.need(":"); conditional.right = _expression(reader, 0); result = conditional;
+    if (minimum == 0 && reader.eat(tok.QUESTION)) {
+        ast.Node conditional = _node(reader, "conditional", token); conditional.condition = result;
+        conditional.left = _expression(reader, 0); reader.need(tok.COLON); conditional.right = _expression(reader, 0); result = conditional;
     }
     return result;
 }
 fn _simple(Reader reader, bool header) ast.Node {
-    tok.Token token = reader.peek(0);
+    i32 token = reader.peek(0);
     ast.Node result;
-    if (reader.at("const") || (token.kind == tok.NAME && _known_type(reader, token.text))) {
-        result = _node("variable", token); result.constant = reader.eat("const");
-        result.type = _type(reader); result.text = reader.take().text;
-        if (reader.eat("=")) { result.right = _expression(reader, 0); }
+    if (reader.at(tok.KW_CONST) || (reader.tokens.kind(token) == tok.NAME && _known_type(reader, lexer.text(reader.tokens, token))) ||
+        _qualified_declaration(reader)) {
+        result = _node(reader, "variable", token); result.constant = reader.eat(tok.KW_CONST);
+        result.type = _type(reader); result.text = lexer.text(reader.tokens, reader.take());
+        if (reader.eat(tok.ASSIGN)) { result.right = _expression(reader, 0); }
     }
     else {
-        result = _node("expression", token); result.args.append(_expression(reader, 0));
-        while (reader.eat(",")) { result.args.append(_expression(reader, 0)); }
-        str operation = reader.peek(0).text;
-        if (index(" = += -= *= /= %= &= |= ^= <<= >>= ", " " + operation + " ") >= 0) {
-            result.kind = "assignment"; result.text = reader.take().text;
+        result = _node(reader, "expression", token); result.args.append(_expression(reader, 0));
+        while (reader.eat(tok.COMMA)) { result.args.append(_expression(reader, 0)); }
+        i64 operation = reader.tokens.code(reader.peek(0));
+        if (operation==tok.ASSIGN || operation==tok.PLUS_ASSIGN || operation==tok.MINUS_ASSIGN ||
+            operation==tok.STAR_ASSIGN || operation==tok.SLASH_ASSIGN || operation==tok.PERCENT_ASSIGN ||
+            operation==tok.AMP_ASSIGN || operation==tok.BAR_ASSIGN || operation==tok.CARET_ASSIGN ||
+            operation==tok.SHL_ASSIGN || operation==tok.SHR_ASSIGN) {
+            result.kind = "assignment"; result.text = lexer.text(reader.tokens, reader.take());
             result.nodes.append(_expression(reader, 0));
-            while (reader.eat(",")) { result.nodes.append(_expression(reader, 0)); }
+            while (reader.eat(tok.COMMA)) { result.nodes.append(_expression(reader, 0)); }
         }
     }
     if (!header) { reader.ending(); }
     return result;
 }
-fn _statement(Reader reader) ast.Node {
-    reader.lines(); tok.Token token = reader.peek(0);
-    ast.Node result = _node("empty", token);
-    if (reader.eat(";")) { return result; }
-    if (reader.at("struct") || (reader.at("class") && reader.peek(2).text == "{")) {
-        result.kind = reader.take().text; result.text = reader.take().text; reader.types.append(result.text);
+fn _statement(Reader reader, bool defer_body = false, bool external = false) ast.Node {
+    reader.lines(); i32 token = reader.peek(0);
+    ast.Node result = _node(reader, "empty", token);
+    if (reader.eat(tok.SEMI)) { return result; }
+    if (reader.at(tok.KW_STRUCT) || (reader.at(tok.KW_CLASS) && reader.at(tok.LBRACE, 2))) {
+        result.kind = lexer.text(reader.tokens, reader.take()); result.text = lexer.text(reader.tokens, reader.take()); reader.types.append(result.text);
         result.body = _statement(reader); reader.ending(); return result;
     }
-    if (reader.eat("import")) {
+    if (reader.eat(tok.KW_IMPORT)) {
         result.kind = "import";
-        while (!reader.at(";") && !reader.at("as") && reader.peek(0).kind != tok.NEWLINE && reader.peek(0).kind != tok.END) { result.type += reader.take().text; }
+        while (!reader.at(tok.SEMI) && !reader.at(tok.KW_AS) && reader.tokens.kind(reader.peek(0)) != tok.NEWLINE && reader.tokens.kind(reader.peek(0)) != tok.END) { result.type += lexer.text(reader.tokens, reader.take()); }
         i32 separator = rindex(result.type, "/");
         result.text = separator < 0 ? result.type : substr(result.type, separator + 1);
-        if (reader.eat("as")) { result.text = reader.take().text; }
+        if (reader.eat(tok.KW_AS)) { result.text = lexer.text(reader.tokens, reader.take()); }
         reader.ending(); return result;
     }
-    if (reader.eat("{")) {
+    if (reader.eat(tok.LBRACE)) {
         result.kind = "block"; reader.lines();
-        while (!reader.at("}") && reader.peek(0).kind != tok.END && reader.error == "") {
+        while (!reader.at(tok.RBRACE) && reader.tokens.kind(reader.peek(0)) != tok.END && reader.error == "") {
             result.nodes.append(_statement(reader)); reader.lines();
         }
-        reader.need("}"); return result;
+        reader.need(tok.RBRACE); return result;
     }
-    if (reader.at("fn") && reader.peek(1).text != "(") {
-        reader.take(); result.kind = "function"; result.text = reader.take().text; reader.need("("); reader.lines();
-        while (!reader.at(")") && reader.error == "") {
-            ast.Node parameter = _node("parameter", reader.peek(0)); parameter.constant = reader.eat("const");
-            parameter.type = _type(reader); parameter.text = reader.take().text;
-            if (reader.eat("=")) { parameter.right = _expression(reader, 0); }
+    if (reader.at(tok.KW_FN) && !reader.at(tok.LPAREN, 1)) {
+        reader.take(); result.kind = "function"; result.text = lexer.text(reader.tokens, reader.take()); reader.need(tok.LPAREN); reader.lines();
+        while (!reader.at(tok.RPAREN) && reader.error == "") {
+            ast.Node parameter = _node(reader, "parameter", reader.peek(0)); parameter.constant = reader.eat(tok.KW_CONST);
+            parameter.type = _type(reader); parameter.text = lexer.text(reader.tokens, reader.take());
+            if (reader.eat(tok.ASSIGN)) { parameter.right = _expression(reader, 0); }
             result.params.append(parameter); reader.lines();
-            if (!reader.eat(",")) { break; }
+            if (!reader.eat(tok.COMMA)) { break; }
             reader.lines();
         }
-        reader.need(")");
-        result.result_readonly = reader.eat("const");
-        if (reader.eat("(")) {
+        reader.need(tok.RPAREN);
+        result.result_readonly = reader.eat(tok.KW_CONST);
+        if (reader.eat(tok.LPAREN)) {
             result.returns.append(_type(reader));
-            while (reader.eat(",")) { result.returns.append(_type(reader)); }
-            reader.need(")");
+            while (reader.eat(tok.COMMA)) { result.returns.append(_type(reader)); }
+            reader.need(tok.RPAREN);
         }
-        else if (!reader.at("{") && reader.peek(0).kind != tok.NEWLINE) { result.returns.append(_type(reader)); }
-        result.returns_position = reader.eat("&");
+        else if (!reader.at(tok.LBRACE) && reader.tokens.kind(reader.peek(0)) != tok.NEWLINE &&
+            (!external || !reader.at(tok.KW_AS) && !reader.at(tok.SEMI) && !reader.at(tok.RBRACE))) {
+            result.returns.append(_type(reader));
+        }
+        result.returns_position = reader.eat(tok.AMP);
         if (result.result_readonly && !result.returns_position) { reader.report("const result requires &"); }
         if (result.returns_position && result.returns.len != 1) { reader.report("position return requires one result"); }
-        reader.lines(); result.body = _statement(reader);
+        if (external) {
+            result.link_name = result.text;
+            if (reader.eat(tok.KW_AS)) {
+                if (reader.tokens.kind(reader.peek(0)) != tok.STRING) { reader.report("extern symbol must be a nonempty string"); }
+                else {
+                    result.link_name = lexer.text(reader.tokens, reader.take());
+                    if(result.link_name==""){reader.report("extern symbol must be a nonempty string");}
+                }
+            }
+            reader.ending(); return result;
+        }
+        reader.lines();
+        if (defer_body && reader.at(tok.LBRACE)) {
+            i32 opening = reader.peek(0);
+            Body body = new(declaration:result,start:reader.tokens.start(opening),type_count:reader.types.len);
+            i32 depth = 1;
+            reader.take();
+            while (depth > 0 && reader.position < reader.tokens.count() - 1) {
+                i32 part = reader.position;
+                reader.position += 1;
+                if (reader.tokens.kind(part) == tok.SYMBOL && reader.tokens.code(part) == tok.LBRACE) { depth += 1; }
+                if (reader.tokens.kind(part) == tok.SYMBOL && reader.tokens.code(part) == tok.RBRACE) { depth -= 1; }
+                if (reader.tokens.kind(part) == tok.NAME && reader.tokens.code(part) == tok.KW_IMPORT) { reader.nested_import = true; }
+            }
+            if (depth > 0) { reader.need(tok.RBRACE); }
+            body.end = reader.tokens.end(reader.position - 1);
+            reader.pending.append(body);
+        }
+        else { result.body = _statement(reader); }
         return result;
     }
-    if (reader.eat("if")) {
-        result.kind = "if"; reader.need("("); result.condition = _expression(reader, 0); reader.need(")");
+    if (reader.eat(tok.KW_IF)) {
+        result.kind = "if"; reader.need(tok.LPAREN); result.condition = _expression(reader, 0); reader.need(tok.RPAREN);
         reader.lines(); result.body = _statement(reader); reader.lines();
-        if (reader.eat("else")) { reader.lines(); result.other = _statement(reader); }
+        if (reader.eat(tok.KW_ELSE)) { reader.lines(); result.other = _statement(reader); }
         return result;
     }
-    if (reader.eat("while")) {
-        result.kind = "while"; reader.need("("); result.condition = _expression(reader, 0); reader.need(")");
+    if (reader.eat(tok.KW_WHILE)) {
+        result.kind = "while"; reader.need(tok.LPAREN); result.condition = _expression(reader, 0); reader.need(tok.RPAREN);
         reader.lines(); result.body = _statement(reader); return result;
     }
-    if (reader.eat("switch")) {
-        result.kind = "switch"; reader.need("("); result.condition = _expression(reader, 0); reader.need(")");
-        reader.lines(); reader.need("{"); reader.lines(); i32 defaults;
-        while (!reader.at("}") && reader.peek(0).kind != tok.END && reader.error == "") {
-            ast.Node arm = _node("case", reader.peek(0));
-            if (reader.eat("default")) { arm.kind = "default"; defaults += 1; }
+    if (reader.eat(tok.KW_SWITCH)) {
+        result.kind = "switch"; reader.need(tok.LPAREN); result.condition = _expression(reader, 0); reader.need(tok.RPAREN);
+        reader.lines(); reader.need(tok.LBRACE); reader.lines(); i32 defaults;
+        while (!reader.at(tok.RBRACE) && reader.tokens.kind(reader.peek(0)) != tok.END && reader.error == "") {
+            ast.Node arm = _node(reader, "case", reader.peek(0));
+            if (reader.eat(tok.KW_DEFAULT)) { arm.kind = "default"; defaults += 1; }
             else {
-                reader.need("case"); arm.args.append(_expression(reader, 0));
-                while (reader.eat(",")) { arm.args.append(_expression(reader, 0)); }
+                reader.need(tok.KW_CASE); arm.args.append(_expression(reader, 0));
+                while (reader.eat(tok.COMMA)) { arm.args.append(_expression(reader, 0)); }
             }
-            reader.need(":"); reader.lines(); arm.body = new ast.Node(kind: "block");
-            while (!reader.at("case") && !reader.at("default") && !reader.at("}") && reader.peek(0).kind != tok.END && reader.error == "") {
+            reader.need(tok.COLON); reader.lines(); arm.body = new ast.Node(kind: "block");
+            while (!reader.at(tok.KW_CASE) && !reader.at(tok.KW_DEFAULT) && !reader.at(tok.RBRACE) && reader.tokens.kind(reader.peek(0)) != tok.END && reader.error == "") {
                 arm.body.nodes.append(_statement(reader)); reader.lines();
             }
             result.nodes.append(arm);
         }
-        reader.need("}"); if (defaults != 1) { reader.report("switch requires exactly one default"); }
+        reader.need(tok.RBRACE); if (defaults != 1) { reader.report("switch requires exactly one default"); }
         return result;
     }
-    if (reader.eat("for")) {
-        result.kind = "for"; reader.need("(");
-        if (!reader.at(";")) { result.left = _simple(reader, true); }
-        if (reader.eat(":")) {
-            result.kind = "each"; result.right = _expression(reader, 0); reader.need(")");
+    if (reader.eat(tok.KW_FOR)) {
+        result.kind = "for"; reader.need(tok.LPAREN);
+        if (reader.eat(tok.KW_REF)) {
+            result.ref_each = true;
+            i32 name_token = reader.take();
+            result.left = _node(reader, "ref", name_token, true);
+            if(reader.tokens.kind(name_token)!=tok.NAME||result.left.text=="_"||result.left.text=="ref"||
+               substr(result.left.text,0,1)=="$"){reader.report("ref requires a binding name");}
+            if(!reader.at(tok.COLON)){reader.report("expected ':' after ref binding");}
+        }
+        else if (!reader.at(tok.SEMI)) { result.left = _simple(reader, true); }
+        if (reader.eat(tok.COLON)) {
+            result.kind = "each";
+            result.right = _expression(reader, 0); reader.need(tok.RPAREN);
         }
         else {
-            reader.need(";"); if (!reader.at(";")) { result.condition = _expression(reader, 0); }
-            reader.need(";"); if (!reader.at(")")) { result.step = _simple(reader, true); }
-            reader.need(")");
+            reader.need(tok.SEMI); if (!reader.at(tok.SEMI)) { result.condition = _expression(reader, 0); }
+            reader.need(tok.SEMI); if (!reader.at(tok.RPAREN)) { result.step = _simple(reader, true); }
+            reader.need(tok.RPAREN);
         }
         reader.lines(); result.body = _statement(reader); return result;
     }
-    if (reader.eat("return")) {
+    if (reader.eat(tok.KW_RETURN)) {
         result.kind = "return";
-        if (!reader.at(";") && !reader.at("}") && reader.peek(0).kind != tok.NEWLINE && reader.peek(0).kind != tok.END) {
+        if (!reader.at(tok.SEMI) && !reader.at(tok.RBRACE) && reader.tokens.kind(reader.peek(0)) != tok.NEWLINE && reader.tokens.kind(reader.peek(0)) != tok.END) {
             result.args.append(_expression(reader, 0));
-            while (reader.eat(",")) { result.args.append(_expression(reader, 0)); }
+            while (reader.eat(tok.COMMA)) { result.args.append(_expression(reader, 0)); }
         }
         reader.ending(); return result;
     }
-    if (reader.eat("break")) { result.kind = "break"; reader.ending(); return result; }
-    if (reader.eat("continue")) { result.kind = "continue"; reader.ending(); return result; }
-    if (reader.eat("using")) {
-        result.kind = "alias"; result.text = reader.take().text; reader.need("="); result.type = _type(reader);
+    if (reader.eat(tok.KW_BREAK)) { result.kind = "break"; reader.ending(); return result; }
+    if (reader.eat(tok.KW_CONTINUE)) { result.kind = "continue"; reader.ending(); return result; }
+    if (reader.eat(tok.KW_USING)) {
+        result.kind = "alias"; result.text = lexer.text(reader.tokens, reader.take()); reader.need(tok.ASSIGN); result.type = _type(reader);
         reader.types.append(result.text); reader.ending(); return result;
     }
-    if (reader.at("extern")) {
-        reader.report("construct pending in g1 bootstrap: " + token.text); return result;
+    if (reader.eat(tok.KW_EXTERN)) {
+        result.kind = "extern";
+        if (reader.eat(tok.LPAREN)) {
+            if (reader.tokens.kind(reader.peek(0)) != tok.STRING) { reader.report("extern library must be a string"); }
+            else { result.link_library = lexer.text(reader.tokens, reader.take()); }
+            reader.need(tok.RPAREN);
+        }
+        reader.lines(); reader.need(tok.LBRACE); reader.lines();
+        while (!reader.at(tok.RBRACE) && reader.tokens.kind(reader.peek(0)) != tok.END && reader.error == "") {
+            if (!reader.at(tok.KW_FN)) { reader.report("expected function declaration in extern block"); break; }
+            ast.Node declaration = _statement(reader,false,true);
+            declaration.link_library = result.link_library;
+            result.nodes.append(declaration);
+        }
+        reader.need(tok.RBRACE);reader.ending();return result;
     }
     return _simple(reader, false);
 }
@@ -323,37 +440,144 @@ class Parsed {
     str error;
     i32 line;
     i32 column;
+    Reader outline;
 };
-fn parse(const str source) Parsed {
-    Parsed result = new(); lexer.Scanner scanned = lexer.scan(source);
+fn parse_scanned(lexer.Scanner scanned, bool defer_bodies) Parsed {
+    Parsed result = new();
     if (scanned.error != "") {
         result.error = scanned.error; result.line = scanned.error_line; result.column = scanned.error_column; return result;
     }
-    Reader reader = new(input: scanned.output); result.root = new ast.Node(kind: "block"); reader.lines();
-    while (reader.peek(0).kind != tok.END && reader.error == "") { result.root.nodes.append(_statement(reader)); reader.lines(); }
+    Reader reader = new(tokens: scanned); result.root = new ast.Node(kind: "block"); reader.lines();
+    while (reader.tokens.kind(reader.peek(0)) != tok.END && reader.error == "") { result.root.nodes.append(_statement(reader,defer_bodies)); reader.lines(); }
     result.error = reader.error; result.line = reader.error_line; result.column = reader.error_column;
+    if (reader.pending.len > 0) { result.outline = reader; }
     return result;
+}
+
+fn parse(const str source, bool defer_bodies = false) Parsed {
+    return parse_scanned(lexer.scan(source), defer_bodies);
+}
+
+fn parse_file(const str path, bool defer_bodies = false, bool imports_only = false) Parsed {
+    lexer.Scanner scanned = new(input:files.read_bytes(path));
+    lexer.scan_source(scanned, imports_only);
+    return parse_scanned(scanned, defer_bodies);
+}
+
+// The slot index is per module. Overloads with the same name share a chain.
+class Demand {
+    Parsed parsed;
+    str source;
+    ast.Node[*] imports;
+    Body[127] buckets;
+    bool nested_import;
+};
+class RequestedBody { Demand owner; Body body; };
+fn _bucket(const str name) i32 {
+    for (char first : name) { return i32(ord(first) % u32(127)); }
+    return 0;
+}
+fn _request(Demand owner, const str name, RequestedBody[*] work) {
+    i32 slot = _bucket(name);
+    Body candidate = owner.buckets[slot];
+    Body previous;
+    while (candidate != nil) {
+        Body following = candidate.next;
+        if (candidate.declaration.text == name) {
+            if (previous == nil) { owner.buckets[slot] = following; }
+            else { previous.next = following; }
+            candidate.next = nil;
+            work.append(new RequestedBody(owner:owner,body:candidate));
+        } else {
+            previous = candidate;
+        }
+        candidate = following;
+    }
+}
+fn _references(const Demand[] units, Demand owner, ast.Node node, RequestedBody[*] work, bool top = false) {
+    if (node == nil || node.kind == "literal") { return; }
+    if (node.kind == "import") { if (!top) { owner.nested_import = true; } return; }
+    if (node.kind == "name") { _request(owner,node.text,work); return; }
+    if (node.kind == "member" && node.left != nil && node.left.kind == "name" && substr(node.text,0,1) != "_") {
+        for (ref imported : owner.imports) {
+            if (imported.text == node.left.text && imported.module_id >= 0) {
+                _request(units[imported.module_id],node.text,work);
+            }
+        }
+    }
+    if(node.left!=nil){_references(units,owner,node.left,work);}
+    if(node.right!=nil){_references(units,owner,node.right,work);}
+    if(node.condition!=nil){_references(units,owner,node.condition,work);}
+    if(node.step!=nil){_references(units,owner,node.step,work);}
+    if(node.body!=nil){_references(units,owner,node.body,work);}
+    if(node.other!=nil){_references(units,owner,node.other,work);}
+    for (ref argument : node.args) { _references(units,owner,argument,work); }
+    for (ref statement : node.nodes) { _references(units,owner,statement,work); }
+    for (ref parameter : node.params) { _references(units,owner,parameter,work); }
+}
+fn materialize(const Demand[] units, bool keep_all = false) {
+    bool dynamic_import = keep_all;
+    bool pending;
+    for (Demand owner : units) {
+        if (owner == nil || owner.parsed.outline == nil) { continue; }
+        pending = true;
+        Reader outline = owner.parsed.outline;
+        dynamic_import = dynamic_import || outline.nested_import;
+        for (ref declared : outline.pending) {
+            i32 slot = _bucket(declared.declaration.text);
+            declared.next = owner.buckets[slot]; owner.buckets[slot] = declared;
+        }
+    }
+    if (!pending) { return; }
+    RequestedBody[*] work;
+    for (Demand source : units) {
+        if (source == nil) { continue; }
+        for (ref statement : source.parsed.root.nodes) { _references(units,source,statement,work,true); }
+        dynamic_import = dynamic_import || source.nested_import;
+    }
+    for (Demand dependency : units) {
+        if (dependency == nil) { continue; }
+        if (dynamic_import && dependency.parsed.outline != nil) {
+            for (ref fallback : dependency.parsed.outline.pending) { _request(dependency,fallback.declaration.text,work); }
+        }
+    }
+    for (i32 item = 0; item < work.len; item += 1) {
+        RequestedBody request = work[item];
+        Reader reader = request.owner.parsed.outline;
+        Body body = request.body;
+        reader.position = reader.tokens.token_at(body.start);
+        reader.type_limit = body.type_count;
+        reader.type_tail = reader.types.len;
+        body.declaration.body = _statement(reader);
+        if (reader.error == "" && reader.tokens.end(reader.position - 1) != body.end) { reader.report("invalid function block"); }
+        if (reader.error != "") {
+            diagnostics.fail(request.owner.source,reader.error_line,reader.error_column,"parse",reader.error,"E0001");
+        }
+        while (reader.types.len > reader.type_tail) { reader.types.pop(); }
+        _references(units,request.owner,body.declaration.body,work);
+    }
+    for (Demand complete : units) { if (complete != nil) { complete.parsed.outline = nil; } }
 }
 
 fn function_signature(const str spelling)ast.Node {
     lexer.Scanner scanned=lexer.scan(spelling);
-    Reader reader=new(input:scanned.output);
-    for(tok.Token token:scanned.output){if(token.kind==tok.NAME){reader.types.append(token.text);}}
+    Reader reader=new(tokens:scanned);
+    for(i32 token=0;token<scanned.count();token+=1){if(scanned.kind(token)==tok.NAME){reader.types.append(lexer.text(scanned,token));}}
     ast.Node signature=new(kind:"signature");
-    reader.need("fn");reader.need("(");
-    while(!reader.at(")")&&reader.error==""){
-        bool readonly=reader.eat("const");
+    reader.need(tok.KW_FN);reader.need(tok.LPAREN);
+    while(!reader.at(tok.RPAREN)&&reader.error==""){
+        bool readonly=reader.eat(tok.KW_CONST);
         signature.params.append(new ast.Node(type:_type(reader),constant:readonly));
-        if(!reader.eat(",")){break;}
+        if(!reader.eat(tok.COMMA)){break;}
     }
-    reader.need(")");
-    if(reader.eat("(")){
-        while(!reader.at(")")&&reader.error==""){
+    reader.need(tok.RPAREN);
+    if(reader.eat(tok.LPAREN)){
+        while(!reader.at(tok.RPAREN)&&reader.error==""){
             signature.returns.append(_type(reader));
-            if(!reader.eat(",")){break;}
+            if(!reader.eat(tok.COMMA)){break;}
         }
-        reader.need(")");
-    }else if(reader.peek(0).kind!=tok.END){signature.returns.append(_type(reader));}
-    assert(scanned.error==""&&reader.error==""&&reader.peek(0).kind==tok.END,"invalid function signature: "+spelling);
+        reader.need(tok.RPAREN);
+    }else if(reader.tokens.kind(reader.peek(0))!=tok.END){signature.returns.append(_type(reader));}
+    assert(scanned.error==""&&reader.error==""&&reader.tokens.kind(reader.peek(0))==tok.END,"invalid function signature: "+spelling);
     return signature;
 }

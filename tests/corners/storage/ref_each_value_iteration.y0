@@ -1,0 +1,16 @@
+i32[*] values = [1, 2, 3];
+i32 total;
+for (i32 copy : values) {
+    total += copy;
+    values[0] = 9;
+}
+assert(total == 6 && copy == 3 && values[0] == 9);
+i32 last = 7;
+i32[*] empty;
+for (last : empty) { assert(false); }
+for (i32 defaulted : empty) { assert(false); }
+assert(last == 7 && defaulted == 0);
+for (last : values) { }
+for (_ : values) { }
+assert(last == 3);
+out("ok\n");

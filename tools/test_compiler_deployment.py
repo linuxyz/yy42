@@ -52,6 +52,20 @@ def main():
 
     source=work/'entry.y1';write(source,'import ./dependency;out("ok\\n");')
     dependency=work/'dependency.y1';write(dependency,'i32 value=1;')
+    ordered=work/'ordered';ordered.mkdir()
+    write(ordered/'leaf.y1','out("L");')
+    write(ordered/'branch.y1','import ./leaf;out("B");')
+    write(ordered/'entry.y1','out("E");import ./branch;import ./leaf;out("!");')
+    ordered_program=ordered/('ordered.exe' if os.name=='nt' else 'ordered')
+    run([compiler,'--keep-c',ordered/'entry.y1','-o',ordered_program])
+    ordered_build=json.loads(Path(str(ordered_program)+'.build.json').read_text(encoding='utf-8'))
+    expected_sources=['leaf.c','branch.c','entry.c','_main.c']
+    check('C11 units emitted in dependency order', [Path(path).name for path in ordered_build['sources']]==expected_sources)
+    check('final link uses one object per C11 unit',
+          [Path(path).name for path in ordered_build['objects']]==[path+'.o' for path in expected_sources]
+          and all(Path(path).is_file() and path in ordered_build['command'] for path in ordered_build['objects'])
+          and all(path not in ordered_build['command'] for path in ordered_build['sources']))
+    check('dependency build order preserves import execution order',run([ordered_program]).stdout=='ELB!')
     for target in [source,dependency]:
         before=target.read_bytes();result=run([compiler,source,'-o',target],1)
         check('source output protected: '+target.name,'would overwrite a source module' in result.stderr and target.read_bytes()==before)

@@ -52,6 +52,7 @@ YCallArguments *y_arguments_begin(Y *y, size_t count) {
 }
 void y_arguments_end(Y *y) { --y->argument_depth; }
 void y_append(Y *y, YAggregate *a, YValue v) {
+    y_check_traversal_edit(y, a, (YLoc){0});
     if (a->size >= INT32_MAX)
         y_fail(y, (YLoc){0}, "array length overflow");
     if (a->rank && !a->element) {a->element=v.type;a->element_size=y_storage_size(v.type);}
@@ -61,12 +62,25 @@ void y_append(Y *y, YAggregate *a, YValue v) {
             if(n>SIZE_MAX/a->element_size)y_fail(y,(YLoc){0},"array allocation overflow");
             unsigned char *data=y_alloc(y,n*a->element_size);
             if(a->size)memcpy(data,a->data,a->size*a->element_size);
-            a->data=data;
-            if(a->generations){uint64_t *generations=y_alloc(y,n*sizeof(*generations));memcpy(generations,a->generations,a->capacity*sizeof(*generations));a->generations=generations;}
-            if(a->items){YCell **items=y_alloc(y,n*sizeof(*items));memcpy(items,a->items,a->size*sizeof(*items));a->items=items;}
+            uint64_t *generations=NULL;
+            if(a->generations){
+                generations=y_alloc(y,n*sizeof(*generations));
+                memcpy(generations,a->generations,a->capacity*sizeof(*generations));
+            }
+            YCell **items=NULL;
+            if(a->items){
+                items=y_alloc(y,n*sizeof(*items));
+                memcpy(items,a->items,a->size*sizeof(*items));
+            }
+            // Positions resolve through the owner, so indices survive a buffer move.
+            y1_free(y_runtime(y),a->data);
+            y1_free(y_runtime(y),a->generations);
+            y1_free(y_runtime(y),a->items);
+            a->data=data;a->generations=generations;a->items=items;
         } else {
             YCell **items=y_alloc(y,n*sizeof(*items));
-            if(a->size)memcpy(items,a->items,a->size*sizeof(*items));a->items=items;
+            if(a->size)memcpy(items,a->items,a->size*sizeof(*items));
+            y1_free(y_runtime(y),a->items);a->items=items;
         }
         a->capacity=n;
     }
@@ -134,18 +148,30 @@ YValue y_copy(Y *y, YValue v) {
     }
     return out;
 }
-void y_end_storage(YAggregate *a) {
+void y_end_storage(Y *y, YAggregate *a) {
     if (!a || a->storage_dead) return;
     a->storage_dead = true;
-    for(size_t i=0;i<a->views.size;++i)y_end_storage(a->views.data[i]);
-    for(size_t i=0;i<a->size;++i) {
-        if(a->items && a->items[i])a->items[i]->alive=false;
-        if(!a->element || a->element->kind==Y_STRUCT || a->element->kind==Y_ARRAY)y_invalidate(y_item_value(a,i));
+    for(size_t i=0;i<a->views.size;++i)y_end_storage(y,a->views.data[i]);
+    bool nested=!a->element || a->element->kind==Y_STRUCT || a->element->kind==Y_ARRAY;
+    if(a->items || nested) {
+        for(size_t i=0;i<a->size;++i) {
+            if(a->items && a->items[i])a->items[i]->alive=false;
+            if(nested)y_invalidate(y,y_item_value(a,i));
+        }
+    }
+    if(a->element) {
+        // Retain the descriptor and individual position shells for stale bindings.
+        if(!a->borrow_source){y1_free(y_runtime(y),a->data);a->data=NULL;}
+        y1_free(y_runtime(y),a->items);a->items=NULL;
+        y1_free(y_runtime(y),a->generations);a->generations=NULL;
     }
 }
-void y_invalidate(YValue value) {
-    if (value.type && (value.type->kind == Y_STRUCT || value.type->kind == Y_ARRAY))
-        y_end_storage(value.aggregate);
+void y_invalidate(Y *y, YValue value) {
+    if (value.type && (value.type->kind == Y_STRUCT || value.type->kind == Y_ARRAY)) {
+        if (value.type->kind == Y_ARRAY && value.aggregate)
+            y_check_traversal_edit(y, value.aggregate, (YLoc){0});
+        y_end_storage(y,value.aggregate);
+    }
 }
 void y_write(Y *y, YCell *cell, YValue v, YLoc loc) {
     if ((y->native_checks & Y_CHECK_LIFETIME) && !y_cell_alive(cell))
@@ -156,7 +182,8 @@ void y_write(Y *y, YCell *cell, YValue v, YLoc loc) {
     YValue old = y_cell_value(cell);
     if ((y->native_checks & Y_CHECK_LIFETIME) && old.aggregate && old.aggregate->storage_dead)
         y_fail(y, loc, "invalidated interior binding");
-    if (old.type->kind == Y_ARRAY && v.type->kind == Y_ARRAY && v.type->shape[0] == -1) {
+    if (old.type->kind == Y_ARRAY && v.type->kind == Y_ARRAY &&
+        (old.type->shape[0] == -1 || v.type->shape[0] == -1 || old.aggregate->borrow_source)) {
         if ((y->native_checks & Y_CHECK_SHAPE) && (old.aggregate->rank != v.aggregate->rank ||
             memcmp(old.aggregate->shape, v.aggregate->shape, old.aggregate->rank * sizeof(int64_t))))
             y_fail(y, loc, "array view shape mismatch");
@@ -171,7 +198,7 @@ void y_write(Y *y, YCell *cell, YValue v, YLoc loc) {
         return;
     }
     YValue replacement = y_copy(y, v);
-    if (old.type->kind == Y_ARRAY) y_invalidate(old);
+    if (old.type->kind == Y_ARRAY) y_invalidate(y,old);
     y_cell_set(y,cell,replacement);
 }
 YValue y_convert(Y *y, YValue v, YType *t, YLoc loc) {
@@ -339,9 +366,9 @@ static bool equal_inner(Y *y, YValue a, YValue b, YVec *seen) {
             return false;
         if (!a.receiver || !b.receiver)
             return a.receiver == b.receiver;
-        if (y_cell_value(a.receiver).type->kind == Y_CLASS)
+        if (a.function && a.function->owner && a.function->owner->kind == Y_CLASS)
             return y_cell_value(a.receiver).aggregate == y_cell_value(b.receiver).aggregate;
-        return a.receiver == b.receiver;
+        return y_same_receiver_position(a.receiver, b.receiver);
     case Y_CLASS:
         if (a.aggregate == b.aggregate)
             return true;

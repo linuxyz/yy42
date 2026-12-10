@@ -1,0 +1,11 @@
+// coding: utf-8
+// test: {"phase":"runtime","error":"write through const binding"}
+class Counter {
+    i32 value;
+    fn set() { value=9; }
+    fn dispatch() { set(); }
+};
+const Counter fixed=new(value:1);
+fn() callback=fixed.dispatch;
+out("before\n");
+callback();

@@ -21,19 +21,18 @@ class Symbols {
         return this.parent==nil ? nil : this.parent.find(name);
     }
 };
+struct TypeAlias {str name;str type;i32 module_id;};
 class Checker {
     fn(Checker,ast.Node,Symbols)Info expression;
     fn(Checker,ast.Node,Symbols) walk;
     ast.Node function;
     ast.Node[*] types;
     ast.Node[*] functions;
-    str[*] aliases;
-    str[*] targets;
-    i32[*] alias_modules;
+    TypeAlias[*] aliases;
 };
 fn resolve(Checker checker,const str type)str {
     i32 bracket=index(type,"["); str base=bracket<0?type:substr(type,0,bracket); str tail=bracket<0?"":substr(type,bracket);
-    for(i32 i=checker.aliases.len-1;i>=0;i-=1){if(base==checker.aliases[i]&&checker.alias_modules[i]==checker.function.module_id){return checker.targets[i]+tail;}}
+    for(i32 i=checker.aliases.len-1;i>=0;i-=1){if(base==checker.aliases[i].name&&checker.aliases[i].module_id==checker.function.module_id){return checker.aliases[i].type+tail;}}
     for(ast.Node record:checker.types){if(record.module_id==checker.function.module_id&&record.text==base){return record.identity+tail;}}
     return type;
 }
@@ -114,9 +113,9 @@ fn globals(v.Environment environment,Symbols symbols){
         symbols.bind(environment.names[i],new Info(type:v.read(place).type,location:true,constant:place.constant));
     }
 }
-fn check(ast.Node function,v.Environment scope,const ast.Node[] types,const ast.Node[] functions,const str[] aliases,const str[] targets,const i32[] alias_modules){
+fn check(ast.Node function,v.Environment scope,const ast.Node[] types,const ast.Node[] functions,const TypeAlias[] aliases){
     if(!function.returns_position){return;}
-    Checker checker=new(function:function,types:types,functions:functions,aliases:aliases,targets:targets,alias_modules:alias_modules,expression:expression,walk:walk);
+    Checker checker=new(function:function,types:types,functions:functions,aliases:aliases,expression:expression,walk:walk);
     Symbols symbols=new();globals(scope,symbols);
     if(function.type!=""){
         symbols.bind("this",new Info(type:function.type,location:true));

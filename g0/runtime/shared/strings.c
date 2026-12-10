@@ -22,6 +22,12 @@ static Y1Status scalars(Y1Context *ctx, Y1String text, uint32_t **out, size_t *c
     *out = s; *count = n;
     return Y1_OK;
 }
+static bool ascii_text(Y1String text) {
+    for (size_t i = 0; i < text.size; ++i)
+        if ((unsigned char)text.data[i] >= 0x80)
+            return false;
+    return true;
+}
 Y1Status y1_str_length(Y1Context *ctx, Y1String text, int32_t *out) {
     size_t at = 0; uint32_t scalar; int32_t n = 0;
     while (at < text.size) {
@@ -41,9 +47,14 @@ Y1Status y1_str_reverse(Y1Context *ctx, Y1String text, Y1String *out) {
 }
 Y1Status y1_str_substr(Y1Context *ctx, Y1String text, int64_t start, int64_t count,
                         bool has_count, Y1String *out) {
-    uint32_t *s; size_t n;
-    Y1Status status = scalars(ctx, text, &s, &n);
-    if (status) return status;
+    uint32_t *s = NULL;
+    size_t n = text.size;
+    bool ascii = ascii_text(text);
+    Y1Status status = Y1_OK;
+    if (!ascii) {
+        status = scalars(ctx, text, &s, &n);
+        if (status) return status;
+    }
     if (n > INT64_MAX) { status = y1_rt_error(ctx, Y1_ERROR_RANGE, "string length overflow"); goto done; }
     if (start < 0) start += (int64_t)n;
     if (start < 0 || start > (int64_t)n) {
@@ -53,18 +64,44 @@ Y1Status y1_str_substr(Y1Context *ctx, Y1String text, int64_t start, int64_t cou
     else if (count < 0) count += (int64_t)n - start;
     if (count < 0) { status = y1_rt_error(ctx, Y1_ERROR_RANGE, "substring end precedes start"); goto done; }
     if (count > (int64_t)n - start) count = (int64_t)n - start;
-    status = y1_utf8_encode(ctx, s + start, (size_t)count, out);
+    if (ascii) {
+        const char *begin = start ? text.data + start : text.data;
+        status = y1_rt_copy(ctx, (Y1String){begin, (size_t)count}, out);
+    } else {
+        status = y1_utf8_encode(ctx, s + start, (size_t)count, out);
+    }
 done:
     y1_free(ctx, s); return status;
 }
+static Y1Status find_ascii(Y1Context *ctx, Y1String text, Y1String needle, uint64_t start,
+                           bool reverse, int32_t *out) {
+    *out = -1;
+    if (needle.size > text.size) return Y1_OK;
+    size_t last = text.size - needle.size;
+    if (!reverse && start > last) return Y1_OK;
+    size_t at = reverse && start > last ? last : (size_t)start;
+    for (;;) {
+        if (!needle.size || (text.data[at] == needle.data[0] &&
+            !memcmp(text.data + at, needle.data, needle.size))) {
+            if (at > INT32_MAX) return y1_rt_error(ctx, Y1_ERROR_RANGE, "string index overflow");
+            *out = (int32_t)at;
+            return Y1_OK;
+        }
+        if (reverse ? at == 0 : at == last) return Y1_OK;
+        if (reverse) --at;
+        else ++at;
+    }
+}
 static Y1Status find(Y1Context *ctx, Y1String text, Y1String needle, int64_t start,
                       bool reverse, int32_t *out) {
+    if (start < 0) start = 0;
+    if (ascii_text(needle) && ascii_text(text))
+        return find_ascii(ctx, text, needle, (uint64_t)start, reverse, out);
     uint32_t *s, *t; size_t n, m;
     Y1Status status = scalars(ctx, text, &s, &n);
     if (status) return status;
     status = scalars(ctx, needle, &t, &m);
     if (status) { y1_free(ctx, s); return status; }
-    if (start < 0) start = 0;
     *out = -1;
     for (size_t i = 0; i <= n && m <= n-i; ++i) {
         if ((reverse ? i <= (uint64_t)start : i >= (uint64_t)start) && !memcmp(s+i, t, m*sizeof(*s))) {

@@ -1,39 +1,58 @@
 # Y1 工具链总览
 
-`y1-g0` 和 `y1-g1` 直接执行 Y0/Y1 源程序。`y1-g0c` 和 `y1-g1c` 生成可交给本机工具链的中间文件，也能驱动工具链生成可执行文件。名称中的 `y1` 表示语言层级，`g0`／`g1` 表示实现代际，`c` 表示编译入口。四个入口的构建或启动流程均适用于 Windows x86-64 和 Linux x86-64。
+Y1 工具链有五个入口，运行 Y0/Y1 源码或生成 C11、QBE IL 和 native executable。名称中的 `y1` 表示语言层级，`g0` 和 `g1` 表示实现代际，`c` 表示 compiler，`x` 表示 TinyCC 执行入口。构建和自举已在 Windows x86-64 与 Linux x86-64 验证。
 
-## 共用规则与结构
+## 入口与依赖
 
-- **语言与入口。** Y0 和 Y1 是四个入口共同遵循的语言定义。运行从主源文件的顶层语句开始，源码模块在执行到导入处时初始化，每个模块执行一次。解释器负责启动主模块，编译器生成独立的程序入口调用主模块的顶层执行函数。支持的语言特性以各实现的范围为准。
-- **解析和执行分阶段。** 源码先经词法、语法分析形成 AST，再进行各入口支持的检查和准备。解释器执行准备后的节点，两代解释器均可为符合条件的数值区域准备专用执行计划。编译器将程序降低为 C11 或 QBE IL，生成的可执行程序直接运行本机代码，部署无需附带解释器和输入源码。
-- **模块隔离。** 两个编译器均按源码模块生成独立文件，保留逻辑目录结构。跨模块符号带有模块身份，函数符号还带有签名编码。C11 使用头文件声明和链接符号，QBE IL 使用跨模块符号引用，最终均由本机链接器解析。
-- **内建与公共运行服务。** 四个入口的内建接口以 `g0/builtins/table.def` 为统一来源。g0 解释器通过注册适配器调用公共服务，g0c 产物还链接私有 AOT 支持库。g1 解释器通过生成的宿主适配器调用内建，g1c 产物通过类型化桥接调用 `liby1_runtime.a`。各入口提供的签名子集和系统模块范围见下表。 [公共运行库](RUNTIME.md) · [内建注册](ADDING_BUILTINS.md)
-- **代际与验证。** g0 的执行文件和 SDK 默认放在 `build/g0/`。g1 的启动器、Y1 源码和固定的 g0 宿主副本放在 `build/g1/`，代际清单记录宿主及源码哈希。交叉验证对同一输入比较退出状态、输出以及适用的错误阶段和诊断。 [构建说明](BUILDING.md) · [g1 验证](../g1/README.md#源码与验证)
+| 入口 | 实现 | 用途 | 构建与运行依赖 |
+| --- | --- | --- | --- |
+| `y1-g0` | C11 | 解释执行、`--check`、REPL | C11 toolchain 构建 g0 SDK。运行使用公共 runtime，默认静态链接 |
+| `y1-g0c` | C11，与 g0 共用 frontend | `--emit-c` 输出逐 module 的 C11 和 header，也可生成 native executable | GCC 或 Clang、公共 runtime。managed lowering 还使用 `liby1_native.a` |
+| `y1-g0x` | C11，复用 g0 frontend 和 C11 emitter | 用 TinyCC 在内存执行 Y1，或用 `--native` 生成 executable。可构建 g1c seed | g0 SDK、TinyCC SDK。直编产物随附 g0x support library 及所需 FFI 依赖 |
+| `y1-g1` | Y1 | 解释执行、REPL。支持函数级 typed VM、循环执行计划和通用 AST evaluator | 可通过 g0 host 启动，也可由 g1c 编译成原生 executable |
+| `y1-g1c` | Y1，与 g1 共用 frontend | `--emit-il` 输出逐 module 的 QBE IL，`--native` 生成 executable | 可通过 g0 host 启动，也可原生自举。native 构建需要 QBE、assembler、linker 和目标平台的 `liby1_runtime.a` |
 
-## 四个入口对照
+默认 SDK 位于 `build/g0/`，g0x 位于 `build/g0x/`，g1 托管包位于 `build/g1/`。Windows 的 g0 入口使用 `.exe`，g1 托管入口使用 `.cmd`。Linux 使用无后缀入口。原生 g1 与 g1c 的输出位置由构建命令指定。 [构建说明](BUILDING.md) · [TinyCC 入口](../g0x/README.md) · [g1 用法](../g1/README.md)
 
-| 项目 | g0 · `y1-g0` | g0c · `y1-g0c` | g1 · `y1-g1` | g1c · `y1-g1c` |
-| --- | --- | --- | --- | --- |
-| 实现与启动 | C11，本机执行文件 | C11，本机执行文件，与 g0 共用前端 | Y1，固定的 g0 宿主启动 | Y1，固定的 g0 宿主启动，与 g1 共用词法和语法表示 |
-| 支持范围 | 两代中覆盖最广的解释入口，含宽整数、数组与视图、结构体、类、函数值、重载、位置返回及 C ABI | 与 g0 共享检查，生成路径覆盖类、数组及位置返回等托管语义，C ABI 依赖随平台部署 | 支持数组、结构体、类、函数值、重载、直接字段匹配、位置返回和源码模块；完整静态类型、确定初始化、用户 `extern` 和析构仍有缺口 | `i32`、`bool`、`f32`、`f64`、字符串、一／二维定长数组、一维变长数组及整数组视图、普通标量多返回值、全局标量位置返回、静态可解析的函数重载和控制流；类、结构体、函数值和 slice 暂无生成路径 |
-| 系统接口 | 全局内建及 `sys/fs`、`sys/socket`、`sys/process` 等 | 支持 g0 前端识别的内建及平台运行服务 | 全局内建及 `sys/fs`、`sys/socket`、`sys/process` 通过宿主适配 | 支持 `sys/process` 程序参数及部分输出、断言、数学、解析与格式化内建 |
-| 表示与执行 | 类型化变量槽与数组元素，通用边界使用 `YValue` | 数值路径用具体 C 类型，符合条件的纯标量函数可跨模块直接调用；通用表达式、位置及模块桥接使用托管 AOT 表示 | AST 执行使用 `Value`、`Cell`、`Place`，符合条件的 i32／bool 区域走寄存器计划 | 复用 g1 语义准备，生成 QBE `w/l/s/d`、原始数组元素、类型化描述符及运行库调用 |
-| 交互和诊断 | 无参数进入 REPL，支持 `:type` 和 `--check` | 编译前检查，生成 C 使用 `#line` 保留 Y1 源文件及行号 | 无参数进入 REPL，可继续输入来处理解析错误，运行错误结束会话 | 生成前检查所支持的类型与构造，由编译入口报告不支持项 |
-| 输出与优化 | 直接执行 | `--emit-c` 输出模块 `.c/.h`、`_main.c` 和 `_program.h`，采用严格语义；本机编译另有 `-O0/-O1/-O2/-Ox`，默认 `-O2`，`-Ox` 放宽运行检查和浮点策略 | 直接执行 | `--emit-il` 输出模块 `.il`、`_main.il`、`_runtime.il` 和 `modules.txt`；`--native` 调用 QBE、汇编器和链接器，使用 QBE 固定优化；LLVM 后端待实现 |
+## 共用结构
 
-g0 和 g0c 默认产物位于 `build/g0/`，Windows 使用 `.exe`。g1 和 g1c 默认位于 `build/g1/`，Windows 使用 `.cmd`，Linux 使用同名无后缀启动器。g0c 本机编译使用 GCC 或 Clang；g1c 本机编译还需要 QBE 和对应平台的公共运行库。 [g0 用法](../g0/README.md) · [C11 后端](C11-COMPILER.md) · [g1 用法](../g1/README.md) · [QBE 架构](../g1/ARCHITECTURE.md)
+- **Frontend 和执行。** 源码先经 lexer、parser 和语义准备形成 AST。两个解释器都有面向部分数值表达式或循环的执行计划。g0 的通用路径使用 `YValue`，g1 的通用路径使用 Y1 定义的值和位置对象。Y0 的按值遍历和 `for (ref v : array)` 均接入解释和 native 路径。位置借用支持值类型、struct 和 class 数组，`const` 来源产生只读绑定。
+- **Module。** 两条 compiler 路径按源 module 输出独立文件，并保留经过转义的逻辑路径。C11 使用 header 和链接符号，QBE 使用跨 module 符号。独立入口调用主文件的 module initializer。程序执行到 `import` 时初始化被导入的 module，每个 module 初始化一次。
+- **Runtime。** `liby1_core.a` 提供 g0 host，`liby1_native.a` 提供 managed C11 AOT 的语言对象和位置支持，`liby1_runtime.a` 及 DLL/SO 提供公共 typed runtime 和系统服务。内建签名统一来自 `g0/builtins/table.def`，驱动 C adapter、g1 host adapter、QBE builtin contracts 和签名文档。 [公共运行库](RUNTIME.md) · [内建签名](BUILTINS.md)
 
-## 交叉验证入口
+## Native backend
 
-| 要核对的行为 | 入口 |
+| 路径 | 输出与执行模型 |
 | --- | --- |
-| g0 的语言样例与边界行为 | `python tools/test.py`、`python tools/test_corners.py` |
-| g0 解释与 g0c 本机执行 | `python tools/test_compiler.py --all --corners --modes 0 1 2` |
-| g0 与 g1 的解释执行 | `python tools/test_g1.py --all` |
-| g1c 的模块链接、类型化内建与运行检查 | `python tools/test_g1_compiler.py` |
+| C11 | 按 module 生成 `.c/.h`，独立生成 `_main.c`。支持 direct lowering 的程序使用 typed C storage 和函数签名，其余使用 managed AOT。生成的 C 保留 `#line`。native 构建提供 `-O0/-O1/-O2/-Ox` |
+| TinyCC | 使用相同的 C11 emitter，逐 module 交给 `libtcc`，支持内存重定位执行及 native 输出 |
+| QBE | 使用 raw QBE scalar、typed descriptor 和公共 runtime。覆盖整型、浮点、字符串、函数值、命名 class、inline struct 以及一维和二维数组的已实现用法。LLVM backend 尚未实现 |
 
-比较文本结果时应明确是否统一换行。Windows 上，用同一个双模块样例调用 `out("42\n")` 时，g0、g0c 本机产物和 g1 输出 LF，g1c 本机产物输出 CRLF。
+g1c 按依赖顺序做 frontend 检查和 IL lowering。每份 IL 写完后即可提交 QBE 和 assembler，`--native` 默认 4 个任务槽，`--jobs 1` 可串行运行，最大 64。Driver 按 `modules.txt` 的顺序链接。工具失败时保留 `.partial` 和分 module 的 stdout/stderr。逐 module frontend worker 需要可独立读取的 module interface，目前由同一个 compiler 进程执行。 [C11 backend](C11-COMPILER.md) · [QBE 架构](../g1/ARCHITECTURE.md)
 
-Linux Benchmarks Game 记录覆盖 g0 解释、g0c 本机编译的 `-O0/-O1/-O2`、g1c 本机编译的 QBE 固定优化、Python3 和 Node.js。g1 解释器的测量方法另见性能文档。 [Linux 基准结果](reference/benchmarks/benchmarksgame-linux-20261208-emit-c.md) · [g1 性能验证](../g1/PERFORMANCE.md)
+## 自举与验证
 
-语言规则见 [NFR-Y0](../NFR-Y0.md) 和 [NFR-Y1](../NFR-Y1.md)。
+| 阶段 | 产物 | 构建方式 |
+| --- | --- | --- |
+| Stage0 | g0 SDK、g0x | C11 toolchain 构建 SDK，g0x 另用 TinyCC SDK |
+| Stage1 | s1-g1c | g0x 将 Y1 编写的 g1c 生成为 TinyCC native executable |
+| Stage2 | 原生 g1c、原生 g1 | g1c 生成 QBE IL，再经 assembler 和 linker 生成 executable |
+
+也可用 g0 或 g0x 直接托管 Y1 写的 g1c，取得第一份 QBE-native g1c。已有可信 native g1c 时，可用它重编自身和 g1。Windows、Linux 的自举各复现了 17 份字节一致的 compiler IL。串行与并行构建分别验证了 18 组一致的 interpreter IL、汇编和 object file，原生 interpreter 通过 REPL 测试。
+
+当前原生 g1c 由编译时 `$0` 定位 `runtime.il` 和标准库。可搬迁的 toolchain package、Y1 源码 formatter，以及公共 runtime 中语言逻辑的逐步迁移，属于完整工具链自举的后续工作。QBE、assembler、linker 和 OS/FFI adapter 可以保留。 [自举命令](../g1/README.md#g1c-自举验证)
+
+| 验证范围 | 命令 |
+| --- | --- |
+| g0 语言与边界行为 | `python tools/test.py`、`python tools/test_corners.py` |
+| g0 与 C11 native | `python tools/test_compiler.py --all --corners --modes 0 1 2` |
+| TinyCC 入口 | `python tools/test_g0x.py` |
+| g0 与 g1 interpreter | `python tools/test_g1.py --all` |
+| QBE module、runtime 和并行 driver | `python tools/test_g1_compiler.py` |
+| 原生 g1c 自举和 g1 REPL | `python tools/bootstrap_g1c.py --interpreter` |
+
+## 开发辅助
+
+`y1-g0` 和 `y1-g1` 无参数时进入 REPL。`y1-lsp` 复用 g0 frontend 为编辑器提供实时诊断，仓库提供 VS Code 和 Neovim 配置以及 Vim syntax。GitHub Actions 矩阵配置了 Windows amd64、Linux x64 和 Linux arm64 的 g0、g0c、LSP 及公共运行库构建和测试，也在三种目标上配置了 g0 托管的 g1 回归。 [构建矩阵](BUILDING.md#产物与测试) · [语言服务器](LSP.md) · [诊断编号](DIAGNOSTICS.md) · [性能验证](../g1/PERFORMANCE.md)
+
+语言规则见 [NFR-Y0](../NFR-Y0.md)、[NFR-Y1](../NFR-Y1.md) 和 [AGENTS-y1](../AGENTS-y1.md)。各入口的详细支持范围见对应 README。

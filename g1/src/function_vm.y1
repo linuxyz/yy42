@@ -1,0 +1,579 @@
+// coding: utf-8
+import ./ast;
+import ./value as v;
+
+const i32 _literal=1;
+const i32 _move=2;
+const i32 _element=4;
+const i32 _jump=5;
+const i32 _false=6;
+const i32 _return=7;
+const i32 _call=8;
+const i32 _add=9;
+const i32 _sub=10;
+const i32 _mul=11;
+const i32 _div=12;
+const i32 _mod=13;
+const i32 _eq=14;
+const i32 _ne=15;
+const i32 _lt=16;
+const i32 _le=17;
+const i32 _gt=18;
+const i32 _ge=19;
+const i32 _negate=20;
+const i32 _not=21;
+const i32 _capture=22;
+const i32 _load=23;
+const i32 _store=24;
+const i32 _distinct=25;
+const i32 _to_real=26;
+const i32 _float_op=32;
+const i32 _int=1;
+const i32 _bool=2;
+const i32 _array=3;
+const i32 _real=4;
+const i32 _real_array=5;
+
+struct Instruction {i32 opcode;i32 out;i32 a;i32 b;};
+struct Slot {i32 kind;i32 index;};
+struct Binding {str name;i32 slot;bool readonly;};
+struct Parameter {i32 kind;i32 index;bool readonly;};
+struct Destination {i32 kind;i32 index;i32 view=-1;};
+struct ArrayView {v.ArrayData data;i32 start;i32 count;i32 identity;};
+class Frame {i32[*] numbers;f64[*] reals;ArrayView[*] arrays;};
+class PlanCall {i32 target;Slot[*] arguments;Slot[*] results;};
+class Plan {
+    Instruction[*] code;
+    Parameter[*] parameters;
+    PlanCall[*] calls;
+    Slot[*] results;
+    Destination[*] array_targets;
+    i32[*] array_lengths;
+    f64[*] real_constants;
+    i32 numbers;
+    i32 reals;
+    i32 arrays;
+    bool rejected;
+};
+class Scope {
+    Scope parent;
+    Binding[*] bindings;
+    fn lookup(const str name)i32 {
+        for(ref binding:this.bindings){if(binding.name==name){return binding.slot;}}
+        return this.parent==nil?-1:this.parent.lookup(name);
+    }
+    fn writable(const str name)bool {
+        for(ref binding:this.bindings){if(binding.name==name){return !binding.readonly;}}
+        return this.parent!=nil&&this.parent.writable(name);
+    }
+};
+class Loop {Loop parent;i32[*] breaks;i32[*] continues;};
+class Builder {
+    Plan plan;
+    Slot[*] slots;
+    str[*] names;
+    Loop loop;
+};
+
+fn scalar_kind(const str type)i32 {
+    return type=="i32"?_int:type=="bool"?_bool:type=="f64"?_real:0;
+}
+
+fn array_kind(i32 kind)bool {return kind==_array||kind==_real_array;}
+fn element_kind(i32 kind)i32 {return kind==_real_array?_real:_int;}
+
+fn allocate(Builder builder,i32 kind)i32 {
+    i32 slot=builder.slots.len;
+    if(array_kind(kind)){
+        builder.slots.append(Slot{kind:kind,index:builder.plan.arrays});
+        builder.plan.array_lengths.append(-1);
+        builder.plan.arrays+=1;
+    }
+    else if(kind==_real){builder.slots.append(Slot{kind:kind,index:builder.plan.reals});builder.plan.reals+=1;}
+    else{builder.slots.append(Slot{kind:kind,index:builder.plan.numbers});builder.plan.numbers+=1;}
+    return slot;
+}
+
+fn reject(Builder builder)i32 {builder.plan.rejected=true;return -1;}
+
+fn emit(Builder builder,i32 opcode,i32 result=0,i32 first=0,i32 second=0)i32 {
+    i32 offset=builder.plan.code.len;
+    builder.plan.code.append(Instruction{opcode:opcode,out:result,a:first,b:second});
+    return offset;
+}
+
+fn typed_opcode(i32 opcode,i32 kind)i32 {return kind==_real?opcode+_float_op:opcode;}
+
+fn move(Builder builder,i32 kind,i32 target,i32 source) {
+    emit(builder,typed_opcode(_move,kind),target,source);
+}
+
+fn convert(Builder builder,i32 slot,i32 kind)i32 {
+    if(slot<0){return -1;}
+    i32 source=builder.slots[slot].kind;
+    if(source==kind){return slot;}
+    if(source!=_int||kind!=_real){return reject(builder);}
+    i32 widened=allocate(builder,_real);
+    emit(builder,_to_real,builder.slots[widened].index,builder.slots[slot].index);
+    return widened;
+}
+
+fn binary_opcode(const str op)i32 {
+    if(op=="+"){return _add;}if(op=="-"){return _sub;}if(op=="*"){return _mul;}
+    if(op=="/"){return _div;}if(op=="%"){return _mod;}
+    if(op=="=="){return _eq;}if(op=="!="){return _ne;}if(op=="<"){return _lt;}
+    if(op=="<="){return _le;}if(op==">"){return _gt;}if(op==">="){return _ge;}
+    return 0;
+}
+
+fn binary(Builder builder,i32 code,i32 lhs,i32 rhs)i32 {
+    if(code==0||lhs<0||rhs<0){return reject(builder);}
+    i32 left_kind=builder.slots[lhs].kind;i32 right_kind=builder.slots[rhs].kind;
+    i32 kind=left_kind==_real||right_kind==_real?_real:left_kind;
+    if(array_kind(kind)||kind==_bool&&code!=_eq&&code!=_ne||kind==_real&&code==_mod){return reject(builder);}
+    i32 left=convert(builder,lhs,kind);i32 right=convert(builder,rhs,kind);
+    if(left<0||right<0){return -1;}
+    i32 result=allocate(builder,code>=_eq?_bool:kind);
+    emit(builder,typed_opcode(code,kind),builder.slots[result].index,builder.slots[left].index,builder.slots[right].index);
+    return result;
+}
+
+fn define(Builder builder,Scope scope,ast.Node node,i32 kind)i32 {
+    // Conservatively fall back on redeclarations. The generic environment
+    // also tracks declaration identities when a block executes again.
+    for(ref name:builder.names){if(name==node.text){return reject(builder);}}
+    i32 slot=allocate(builder,kind);
+    builder.names.append(node.text);
+    scope.bindings.append(Binding{name:node.text,slot:slot,readonly:node.constant});
+    return slot;
+}
+
+fn expression(Builder builder,const Plan[] functions,const v.Value[] literals,Scope scope,ast.Node node,i32 arity=1)i32 {
+    if(node==nil||builder.plan.rejected){return reject(builder);}
+    if(node.kind=="call"&&node.left.kind=="name"&&node.call_target!=nil&&node.call_target.function_plan>=0){
+        // A local binding denotes an indirect call.
+        if(scope.lookup(node.left.text)>=0){return reject(builder);}
+        Plan callee=functions[node.call_target.function_plan];
+        if(callee.parameters.len!=node.args.len||callee.results.len!=arity){return reject(builder);}
+        for(ref field:node.call_fields){if(field>=0){return reject(builder);}}
+        PlanCall site=new(target:node.call_target.function_plan);
+        for(i32 arg=0;arg<node.args.len;arg+=1){
+            i32 parameter_kind=callee.parameters[arg].kind;
+            ast.Node argument=node.args[arg];
+            if(array_kind(parameter_kind)&&!callee.parameters[arg].readonly&&
+               (argument.kind!="name"||!scope.writable(argument.text))){return reject(builder);}
+            i32 supplied=convert(builder,expression(builder,functions,literals,scope,argument),parameter_kind);
+            if(supplied<0){return -1;}
+            site.arguments.append(builder.slots[supplied]);
+        }
+        i32 first_result=builder.slots.len;
+        for(ref result:callee.results){
+            i32 returned=allocate(builder,result.kind);
+            site.results.append(builder.slots[returned]);
+        }
+        emit(builder,_call,0,builder.plan.calls.len);
+        builder.plan.calls.append(site);
+        return first_result;
+    }
+    if(arity!=1){return reject(builder);}
+    if(node.kind=="name"){
+        i32 reference=scope.lookup(node.text);
+        return reference>=0?reference:reject(builder);
+    }
+    if(node.kind=="literal"&&node.literal_id>=0){
+        v.Value literal=literals[node.literal_id];i32 literal_kind=scalar_kind(literal.type);
+        if(literal_kind==0||literal_kind==_int&&!literal.small_valid){return reject(builder);}
+        i32 constant_slot=allocate(builder,literal_kind);
+        if(literal_kind==_real){
+            emit(builder,_literal+_float_op,builder.slots[constant_slot].index,builder.plan.real_constants.len);
+            builder.plan.real_constants.append(literal.real);
+        }else{emit(builder,_literal,builder.slots[constant_slot].index,literal_kind==_bool?(literal.flag?1:0):literal.small_integer);}
+        return constant_slot;
+    }
+    if(node.kind=="call"&&node.left.kind=="name"&&node.left.text=="f64"&&node.args.len==1){
+        return convert(builder,expression(builder,functions,literals,scope,node.args[0]),_real);
+    }
+    if(node.kind=="binary"){
+        i32 lhs=expression(builder,functions,literals,scope,node.left);
+        i32 rhs=expression(builder,functions,literals,scope,node.right);
+        return binary(builder,binary_opcode(node.text),lhs,rhs);
+    }
+    if(node.kind=="unary"){
+        i32 operand=expression(builder,functions,literals,scope,node.left);
+        if(operand<0){return -1;}
+        i32 type=builder.slots[operand].kind;
+        if(type!=_bool&&!array_kind(type)&&node.text=="+"){return operand;}
+        if(!((type==_int||type==_real)&&node.text=="-"||type==_bool&&node.text=="!")){return reject(builder);}
+        i32 unary_slot=allocate(builder,type);
+        emit(builder,typed_opcode(type==_bool?_not:_negate,type),builder.slots[unary_slot].index,builder.slots[operand].index);
+        return unary_slot;
+    }
+    if(node.kind=="index"||node.kind=="member"&&node.text=="len"){
+        i32 source=expression(builder,functions,literals,scope,node.left);
+        if(source<0||!array_kind(builder.slots[source].kind)){return reject(builder);}
+        i32 view=builder.slots[source].index;
+        if(node.kind=="member"){
+            // Typed callees can change elements only, so the view length
+            // stays constant for the lifetime of the frame.
+            i32 cached=builder.plan.array_lengths[view];
+            if(cached<0){
+                i32 length_slot=allocate(builder,_int);
+                builder.plan.array_lengths[view]=builder.slots[length_slot].index;
+                return length_slot;
+            }
+            i32 alias_slot=builder.slots.len;
+            builder.slots.append(Slot{kind:_int,index:cached});
+            return alias_slot;
+        }
+        if(node.args.len!=1){return reject(builder);}
+        i32 index_slot=expression(builder,functions,literals,scope,node.args[0]);
+        if(index_slot<0||builder.slots[index_slot].kind!=_int){return reject(builder);}
+        i32 kind=element_kind(builder.slots[source].kind);
+        i32 loaded=allocate(builder,kind);
+        emit(builder,typed_opcode(_element,kind),builder.slots[loaded].index,view,builder.slots[index_slot].index);
+        return loaded;
+    }
+    return reject(builder);
+}
+
+fn patch(Builder builder,const i32[] sites,i32 target) {
+    for(i32 site:sites){builder.plan.code[site].b=target;}
+}
+
+fn sources(Builder builder,const Plan[] functions,const v.Value[] literals,
+           Scope scope,const ast.Node[] nodes,i32 count,i32[*] values) {
+    for(ast.Node node:nodes){
+        i32 arity=1;
+        if(node.kind=="call"&&node.call_target!=nil&&node.call_target.function_plan>=0){
+            arity=functions[node.call_target.function_plan].results.len;
+        }
+        i32 first=expression(builder,functions,literals,scope,node,arity);
+        if(first<0){return;}
+        for(i32 item=0;item<arity;item+=1){values.append(first+item);}
+    }
+    if(values.len!=count){reject(builder);}
+}
+
+fn assignment(Builder builder,const Plan[] functions,const v.Value[] literals,Scope scope,ast.Node node) {
+    bool compound=node.text!="=";
+    if(compound&&node.args.len!=1){reject(builder);return;}
+    Destination[*] targets;
+    i32[*] checked;
+    for(ast.Node target:node.args){
+        ast.Node name=target.kind=="index"?target.left:target;
+        if(name.kind!="name"||!scope.writable(name.text)){reject(builder);return;}
+        i32 binding=scope.lookup(name.text);
+        i32 kind=builder.slots[binding].kind;i32 index=builder.slots[binding].index;
+        if(target.kind=="name"&&!array_kind(kind)){
+            for(ref previous:targets){
+                if(previous.view<0&&previous.kind==kind&&previous.index==index){reject(builder);return;}
+            }
+            targets.append(Destination{kind:kind,index:index});
+        }else if(target.kind=="index"&&array_kind(kind)&&target.args.len==1){
+            i32 subscript=expression(builder,functions,literals,scope,target.args[0]);
+            if(subscript<0||builder.slots[subscript].kind!=_int){reject(builder);return;}
+            i32 address=allocate(builder,_int);
+            i32 offset=builder.slots[address].index;
+            emit(builder,_capture,offset,index,builder.slots[subscript].index);
+            targets.append(Destination{kind:element_kind(kind),index:offset,view:index});
+            if(node.args.len>1){
+                i32 check_slot=builder.plan.array_targets.len;
+                builder.plan.array_targets.append(targets[-1]);
+                for(i32 earlier:checked){emit(builder,_distinct,0,earlier,check_slot);}
+                checked.append(check_slot);
+            }
+        }else{reject(builder);return;}
+    }
+    i32 old=-1;
+    if(compound){
+        if(targets[0].view<0){
+            // Direct typed calls borrow arrays only. They cannot change this local.
+            old=scope.lookup(node.args[0].text);
+        }else{
+            i32 old_kind=targets[0].kind;
+            old=allocate(builder,old_kind);
+            emit(builder,typed_opcode(_load,old_kind),builder.slots[old].index,targets[0].view,targets[0].index);
+        }
+    }
+    i32[*] values;
+    sources(builder,functions,literals,scope,node.nodes,targets.len,values);
+    if(builder.plan.rejected){return;}
+    for(i32 prepare=0;prepare<targets.len;prepare+=1){
+        i32 value_kind=targets[prepare].kind;
+        i32 value=values[prepare];
+        if(compound){value=binary(builder,binary_opcode(substr(node.text,0,length(node.text)-1)),old,value);}
+        value=convert(builder,value,value_kind);
+        if(value<0){return;}
+        if(compound&&targets[prepare].view<0){
+            // The arithmetic result has a single consumer, the local store.
+            builder.plan.code[-1].out=targets[prepare].index;
+            return;
+        }
+        if(targets.len>1){
+            i32 snapshot=allocate(builder,value_kind);
+            move(builder,value_kind,builder.slots[snapshot].index,builder.slots[value].index);
+            value=snapshot;
+        }
+        values[prepare]=builder.slots[value].index;
+    }
+    for(i32 write=0;write<targets.len;write+=1){
+        i32 write_kind=targets[write].kind;i32 target_slot=targets[write].index;i32 view=targets[write].view;
+        if(view<0){move(builder,write_kind,target_slot,values[write]);}
+        else{emit(builder,typed_opcode(_store,write_kind),target_slot,view,values[write]);}
+    }
+}
+
+fn statement(Builder builder,const Plan[] functions,const v.Value[] literals,Scope scope,ast.Node node) {
+    if(node==nil||builder.plan.rejected||node.kind=="empty"){return;}
+    if(node.kind=="block"){
+        for(ast.Node child:node.nodes){statement(builder,functions,literals,scope,child);}
+        return;
+    }
+    if(node.kind=="variable"){
+        i32 kind=scalar_kind(node.type);
+        if(kind==0){reject(builder);return;}
+        i32 initial;
+        if(node.right!=nil){
+            initial=convert(builder,expression(builder,functions,literals,scope,node.right),kind);
+            if(initial<0){return;}
+        }
+        i32 local=define(builder,scope,node,kind);
+        if(local<0){return;}
+        if(node.right==nil){
+            if(kind==_real){
+                emit(builder,_literal+_float_op,builder.slots[local].index,builder.plan.real_constants.len);
+                builder.plan.real_constants.append(0.0);
+            }else{emit(builder,_literal,builder.slots[local].index);}
+        }else{move(builder,kind,builder.slots[local].index,builder.slots[initial].index);}
+        return;
+    }
+    if(node.kind=="assignment"){
+        assignment(builder,functions,literals,scope,node);
+        return;
+    }
+    if(node.kind=="return"){
+        i32[*] returned;
+        sources(builder,functions,literals,scope,node.args,builder.plan.results.len,returned);
+        if(builder.plan.rejected){return;}
+        for(i32 result=0;result<returned.len;result+=1){
+            i32 result_kind=builder.plan.results[result].kind;
+            i32 value=convert(builder,returned[result],result_kind);
+            if(value<0){return;}
+            move(builder,result_kind,builder.plan.results[result].index,builder.slots[value].index);
+        }
+        emit(builder,_return);
+        return;
+    }
+    if(node.kind=="expression"){
+        for(ast.Node item:node.args){
+            if(item.kind!="call"||item.call_target==nil||item.call_target.function_plan<0){reject(builder);return;}
+            expression(builder,functions,literals,scope,item,functions[item.call_target.function_plan].results.len);
+        }
+        return;
+    }
+    if(node.kind=="if"){
+        i32 condition=expression(builder,functions,literals,scope,node.condition);
+        if(condition<0||builder.slots[condition].kind!=_bool){reject(builder);return;}
+        i32 alternate=emit(builder,_false,0,builder.slots[condition].index);
+        statement(builder,functions,literals,new Scope(parent:scope),node.body);
+        i32 finish=emit(builder,_jump);
+        builder.plan.code[alternate].b=builder.plan.code.len;
+        statement(builder,functions,literals,new Scope(parent:scope),node.other);
+        builder.plan.code[finish].b=builder.plan.code.len;
+        return;
+    }
+    if(node.kind=="while"||node.kind=="for"){
+        Scope loop_scope=new(parent:scope);
+        statement(builder,functions,literals,loop_scope,node.left);i32 start=builder.plan.code.len;i32 exit=-1;
+        if(node.condition!=nil){
+            i32 test=expression(builder,functions,literals,loop_scope,node.condition);
+            if(test<0||builder.slots[test].kind!=_bool){reject(builder);return;}
+            exit=emit(builder,_false,0,builder.slots[test].index);
+        }
+        Loop loop=new(parent:builder.loop);
+        builder.loop=loop;
+        statement(builder,functions,literals,new Scope(parent:loop_scope),node.body);
+        patch(builder,loop.continues,builder.plan.code.len);
+        statement(builder,functions,literals,loop_scope,node.step);
+        emit(builder,_jump,0,0,start);
+        if(exit>=0){builder.plan.code[exit].b=builder.plan.code.len;}
+        patch(builder,loop.breaks,builder.plan.code.len);
+        builder.loop=loop.parent;
+        return;
+    }
+    if((node.kind=="break"||node.kind=="continue")&&builder.loop!=nil){
+        i32 jump=emit(builder,_jump);
+        if(node.kind=="break"){builder.loop.breaks.append(jump);}
+        else{builder.loop.continues.append(jump);}
+        return;
+    }
+    reject(builder);
+}
+
+fn compile(ast.Node declaration,const Plan[] functions,const v.Value[] literals)Plan {
+    if(declaration.returns_position||declaration.body==nil){return nil;}
+    Plan plan=new();
+    Builder builder=new(plan:plan);
+    Scope scope=new();
+    for(str returned:declaration.returns){
+        i32 output_kind=scalar_kind(returned);
+        if(output_kind==0){return nil;}
+        i32 output=allocate(builder,output_kind);
+        plan.results.append(builder.slots[output]);
+    }
+    for(ast.Node parameter:declaration.params){
+        i32 kind=parameter.type=="i32[]"?_array:parameter.type=="f64[]"?_real_array:scalar_kind(parameter.type);
+        if(kind==0||parameter.right!=nil){return nil;}
+        i32 slot=define(builder,scope,parameter,kind);
+        if(slot<0){return nil;}
+        plan.parameters.append(Parameter{kind:kind,index:builder.slots[slot].index,readonly:parameter.constant});
+    }
+    statement(builder,functions,literals,scope,declaration.body);
+    return plan.rejected?nil:plan;
+}
+
+fn frame(Plan plan)Frame {
+    Frame result=new();
+    for(i32 number=0;number<plan.numbers;number+=1){result.numbers.append(0);}
+    for(i32 real=0;real<plan.reals;real+=1){result.reals.append(0.0);}
+    for(i32 view=0;view<plan.arrays;view+=1){result.arrays.append(ArrayView{});}
+    return result;
+}
+
+fn accepts(i32 kind,bool readonly,v.Value value,v.Place position)bool {
+    if(value==nil||value.expired){return false;}
+    if(kind==_int){return value.type=="i32"&&value.small_valid;}
+    if(kind==_bool){return value.type=="bool";}
+    if(kind==_real){return value.type=="f64";}
+    if(!v.array_matches(value.type,kind==_array?"i32[]":"f64[]")){return false;}
+    v.Value owner=v.array_owner(value);
+    if(owner==nil||owner.expired||owner.array_data==nil||owner.array_element!=(kind==_array?"i32":"f64")){return false;}
+    if(position==nil){return readonly;}
+    // Later arguments may invalidate an earlier borrowed position before
+    // entry. Leave subregions and iteration positions to the generic binder.
+    if(position.array!=nil||position.iteration!=nil||position.slot==nil||!position.slot.alive){return false;}
+    if(!readonly&&(position.constant||position.slot.constant)){return false;}
+    v.Value current=position.slot.value;
+    return current!=nil&&!current.expired&&v.array_owner(current).identity==owner.identity;
+}
+
+fn bind(Frame storage,i32 kind,i32 slot,v.Value value) {
+    if(array_kind(kind)){
+        v.Value owner=v.array_owner(value);
+        storage.arrays[slot]=ArrayView{data:owner.array_data,start:owner.array_offset,count:owner.array_length,identity:owner.identity};
+    }else if(kind==_real){storage.reals[slot]=value.real;}
+    else{storage.numbers[slot]=kind==_bool?(value.flag?1:0):value.small_integer;}
+}
+
+fn result_value(Frame storage,i32 kind,i32 slot)v.Value {
+    if(kind==_real){return v.floating(storage.reals[slot]);}
+    return kind==_bool?v.boolean(storage.numbers[slot]!=0):v.small_number(storage.numbers[slot]);
+}
+
+fn execute(Plan plan,const Plan[] functions,i32[] numbers,f64[] reals,ArrayView[] arrays,const Instruction[] code,i32 depth) {
+    assert(depth<=512,"call depth exceeded");
+    for(i32 view=0;view<plan.array_lengths.len;view+=1){
+        i32 length_slot=plan.array_lengths[view];
+        if(length_slot>=0){numbers[length_slot]=arrays[view].count;}
+    }
+    i32 pc;i32 size=code.len;
+    while(pc<size){
+        const i32 position=pc&2147483647;
+        i32 opcode;i32 out_slot;i32 first;i32 second;
+        opcode,out_slot,first,second=code[position].opcode,code[position].out,code[position].a,code[position].b;
+        pc+=1;
+        if(opcode==_jump){pc=second;continue;}
+        const i32 a=first&2147483647;
+        if(opcode==_false){if(numbers[a]==0){pc=second;}continue;}
+        if(opcode==_return){return;}
+        const i32 out_index=out_slot&2147483647;
+        if(opcode==_literal){numbers[out_index]=first;continue;}
+        if(opcode==_move){numbers[out_index]=numbers[a];continue;}
+        const i32 b=second&2147483647;
+        if(opcode>=_add&&opcode<=_not){
+            i32 left=numbers[a];
+            if(opcode==_negate){numbers[out_index]=-left;continue;}
+            if(opcode==_not){numbers[out_index]=left==0?1:0;continue;}
+            i32 right=numbers[b];
+            if(opcode==_add){numbers[out_index]=left+right;}
+            else if(opcode==_sub){numbers[out_index]=left-right;}
+            else if(opcode==_mul){numbers[out_index]=left*right;}
+            else if(opcode==_div){numbers[out_index]=left/right;}
+            else if(opcode==_mod){numbers[out_index]=left%right;}
+            else if(opcode==_eq){numbers[out_index]=left==right?1:0;}
+            else if(opcode==_ne){numbers[out_index]=left!=right?1:0;}
+            else if(opcode==_lt){numbers[out_index]=left<right?1:0;}
+            else if(opcode==_le){numbers[out_index]=left<=right?1:0;}
+            else if(opcode==_gt){numbers[out_index]=left>right?1:0;}
+            else{numbers[out_index]=left>=right?1:0;}
+            continue;
+        }
+        if(opcode==_element||opcode==_element+_float_op||opcode==_capture){
+            v.ArrayData data;i32 start;i32 count;
+            data,start,count=arrays[a].data,arrays[a].start,arrays[a].count;
+            i32 subscript=numbers[b];
+            if(subscript<0){subscript+=count;}
+            assert(subscript>=0&&subscript<count,"array index out of bounds");
+            i32 offset=start+subscript;
+            if(opcode==_element){numbers[out_index]=data.i32_data[offset];}
+            else if(opcode==_capture){numbers[out_index]=offset;}
+            else{reals[out_index]=data.f64_data[offset];}
+            continue;
+        }
+        if(opcode==_literal+_float_op){reals[out_index]=plan.real_constants[a];continue;}
+        if(opcode==_move+_float_op){reals[out_index]=reals[a];continue;}
+        if(opcode==_to_real){reals[out_index]=f64(numbers[a]);continue;}
+        if(opcode==_load){numbers[out_index]=arrays[a].data.i32_data[numbers[b]];continue;}
+        if(opcode==_load+_float_op){reals[out_index]=arrays[a].data.f64_data[numbers[b]];continue;}
+        if(opcode==_store){arrays[a].data.i32_data[numbers[out_index]]=numbers[b];continue;}
+        if(opcode==_store+_float_op){arrays[a].data.f64_data[numbers[out_index]]=reals[b];continue;}
+        if(opcode==_distinct){
+            i32 left_view;i32 left_slot;i32 right_view;i32 right_slot;
+            left_view,left_slot=plan.array_targets[a].view,plan.array_targets[a].index;
+            right_view,right_slot=plan.array_targets[b].view,plan.array_targets[b].index;
+            assert(arrays[left_view].identity!=arrays[right_view].identity||numbers[left_slot]!=numbers[right_slot],
+                   "duplicate assignment target");
+            continue;
+        }
+        if(opcode==_call){
+            PlanCall site=plan.calls[a];Plan callee=functions[site.target];Frame child=frame(callee);
+            for(i32 arg=0;arg<site.arguments.len;arg+=1){
+                i32 source=site.arguments[arg].index;i32 target=callee.parameters[arg].index;
+                i32 kind=site.arguments[arg].kind;
+                if(array_kind(kind)){
+                    child.arrays[target].data,child.arrays[target].start,child.arrays[target].count,child.arrays[target].identity=
+                        arrays[source].data,arrays[source].start,arrays[source].count,arrays[source].identity;
+                }else if(kind==_real){child.reals[target]=reals[source];}
+                else{child.numbers[target]=numbers[source];}
+            }
+            execute(callee,functions,child.numbers,child.reals,child.arrays,callee.code,depth+1);
+            for(i32 result=0;result<site.results.len;result+=1){
+                i32 source_slot=callee.results[result].index;i32 output_slot=site.results[result].index;
+                if(site.results[result].kind==_real){reals[output_slot]=child.reals[source_slot];}
+                else{numbers[output_slot]=child.numbers[source_slot];}
+            }
+            continue;
+        }
+        if(opcode>=_float_op){
+            i32 op=opcode-_float_op;f64 left_real=reals[a];
+            if(op==_negate){reals[out_index]=-left_real;continue;}
+            f64 right_real=reals[b];
+            if(op==_add){reals[out_index]=left_real+right_real;}
+            else if(op==_sub){reals[out_index]=left_real-right_real;}
+            else if(op==_mul){reals[out_index]=left_real*right_real;}
+            else if(op==_div){reals[out_index]=left_real/right_real;}
+            else if(op==_eq){numbers[out_index]=left_real==right_real?1:0;}
+            else if(op==_ne){numbers[out_index]=left_real!=right_real?1:0;}
+            else if(op==_lt){numbers[out_index]=left_real<right_real?1:0;}
+            else if(op==_le){numbers[out_index]=left_real<=right_real?1:0;}
+            else if(op==_gt){numbers[out_index]=left_real>right_real?1:0;}
+            else{numbers[out_index]=left_real>=right_real?1:0;}
+            continue;
+        }
+        assert(false,"invalid function VM opcode");
+    }
+    assert(plan.results.len==0,"return arity mismatch");
+}
+
+
+

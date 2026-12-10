@@ -3,28 +3,71 @@ import ./tokens as tok;
 import ./unicode as uni;
 
 class Scanner {
-    char[*] input;
-    tok.Token[*] output;
+    u8[*] input;
+    // Each record contains kind, byte start, byte end, line, column, and symbol code.
+    i32[*] records;
+    i64[*] grammar;
     i32 position;
+    i32 limit;
     i32 line = 1;
     i32 column = 1;
     bool line_start = true;
+    bool imports_only;
+    bool in_import;
+    i32 brace_depth;
     str error;
     i32 error_line;
     i32 error_column;
 
-    fn raw(i32 offset) char {
-        i32 at = this.position + offset;
-        if (at < 0 || at >= this.input.len) { return ''; }
-        return this.input[at];
+    fn report(const str description, i32 row, i32 col) {
+        if (this.error == "") { this.error = description; this.error_line = row; this.error_column = col; }
     }
-    fn peek(i32 offset) char { return tok.normalize(this.raw(offset)); }
+    fn width(i32 at) i32 {
+        i32 first = i32(this.input[at]);
+        if (first < 128) { return 1; }
+        if (first >= 194 && first <= 223) { return 2; }
+        if (first >= 224 && first <= 239) { return 3; }
+        if (first >= 240 && first <= 244) { return 4; }
+        return 0;
+    }
+    fn raw(i32 offset) char {
+        i32 at = this.position;
+        while (offset > 0 && at < this.limit) {
+            i32 step = this.width(at);
+            if (step == 0 || step > this.limit - at) { break; }
+            at += step; offset -= 1;
+        }
+        if (at >= this.limit) { return ''; }
+        i32 first = i32(this.input[at]);
+        if (first < 128) { return chr(u32(first)); }
+        i32 size = this.width(at);
+        if (size == 0 || size > this.limit - at) {
+            this.report("invalid UTF-8 source", this.line, this.column); return '';
+        }
+        i32 code = first & (127 >> size);
+        for (i32 i = 1; i < size; i += 1) {
+            i32 byte = i32(this.input[at + i]);
+            if (byte < 128 || byte >= 192) {
+                this.report("invalid UTF-8 source", this.line, this.column); return '';
+            }
+            code = (code << 6) | (byte & 63);
+        }
+        if ((size == 3 && code < 2048) || (size == 4 && code < 65536) ||
+            (code >= 55296 && code <= 57343) || code > 1114111) {
+            this.report("invalid UTF-8 source", this.line, this.column); return '';
+        }
+        return chr(u32(code));
+    }
+    fn peek(i32 offset) char {
+        char value = this.raw(offset);
+        return value < '\u{80}' ? value : tok.normalize(value);
+    }
     fn advance() char {
         char result = this.raw(0);
         if (result == '') { return result; }
-        this.position += 1;
+        this.position += result < '\u{80}' ? 1 : this.width(this.position);
         if (result == '\r') {
-            if (this.raw(0) == '\n') { this.position += 1; }
+            if (this.position < this.limit && this.input[this.position] == u8(10)) { this.position += 1; }
             result = '\n';
         }
         if (result == '\n') { this.line += 1; this.column = 1; this.line_start = true; }
@@ -34,11 +77,82 @@ class Scanner {
         }
         return result;
     }
-    fn report(const str description, i32 row, i32 col) {
-        if (this.error == "") { this.error = description; this.error_line = row; this.error_column = col; }
+    fn emit(i32 category, i32 start, i32 row, i32 col, i32 symbol = 0) {
+        if (this.imports_only && category != tok.END) {
+            if (category == tok.SYMBOL) {
+                if (symbol == i32(ord('{'))) { this.brace_depth += 1; }
+                if (symbol == i32(ord('}'))) {
+                    if (this.brace_depth == 0) { this.report("unexpected closing brace", row, col); }
+                    else { this.brace_depth -= 1; }
+                }
+            }
+            if (!this.in_import) {
+                if (this.brace_depth != 0 || category != tok.NAME || this.position - start != 6 ||
+                    this.input[start] != u8(105) || this.input[start+1] != u8(109) ||
+                    this.input[start+2] != u8(112) || this.input[start+3] != u8(111) ||
+                    this.input[start+4] != u8(114) || this.input[start+5] != u8(116)) { return; }
+                this.in_import = true;
+            }
+            if (category == tok.NEWLINE || category == tok.SYMBOL && symbol == i32(ord(';'))) {
+                this.in_import = false;
+            }
+        }
+        this.records.append(category);
+        this.records.append(start);
+        this.records.append(this.position);
+        this.records.append(row);
+        this.records.append(col);
+        this.records.append(symbol);
+        i64 code;
+        if(category==tok.SYMBOL){code=i64(symbol);}
+        else if(category==tok.NAME&&symbol==1){code=95;}
+        else if(category==tok.NAME&&symbol==0&&this.position-start<=8){
+            for(i32 at=start;at<this.position;at+=1){
+                i64 byte=i64(this.input[at]);
+                if(byte>=128){code=0;break;}
+                code=(code<<8)|byte;
+            }
+        }
+        this.grammar.append(code);
     }
-    fn emit(i32 category, const str value, i32 row, i32 col) {
-        this.output.append(new tok.Token(kind: category, text: value, line: row, column: col));
+    fn count() i32 { return this.records.len / 6; }
+    fn kind(i32 token) i32 { return this.records[token * 6]; }
+    fn start(i32 token) i32 { return this.records[token * 6 + 1]; }
+    fn end(i32 token) i32 { return this.records[token * 6 + 2]; }
+    fn row(i32 token) i32 { return this.records[token * 6 + 3]; }
+    fn col(i32 token) i32 { return this.records[token * 6 + 4]; }
+    fn symbol(i32 token) i32 { return this.records[token * 6 + 5]; }
+    fn code(i32 token) i64 { return this.grammar[token]; }
+    fn token_at(i32 offset) i32 {
+        i32 low;
+        i32 high = this.count();
+        while (low < high) {
+            i32 middle = low + (high - low) / 2;
+            if (this.start(middle) < offset) { low = middle + 1; }
+            else { high = middle; }
+        }
+        return low;
+    }
+    fn matches(i32 token, const str value) bool {
+        i32 kind = this.kind(token);
+        if (kind == tok.SYMBOL) {
+            i32 code;
+            for (char symbol_byte : value) {
+                if (code > 65535 || symbol_byte >= '\u{80}') { return false; }
+                code = (code << 8) | i32(ord(symbol_byte));
+            }
+            return code == this.symbol(token);
+        }
+        if (kind != tok.NAME && kind != tok.NUMBER) { return false; }
+        if (this.symbol(token) != 0) { return this.symbol(token) == 1 && value == "_"; }
+        i32 begin = this.start(token);
+        i32 end = this.end(token);
+        for (char part : value) {
+            i32 byte = i32(ord(part));
+            if (begin == end || byte >= 128 || i32(this.input[begin]) != byte) { return false; }
+            begin += 1;
+        }
+        return begin == end;
     }
 };
 
@@ -52,7 +166,23 @@ fn _hex_digit(char value) i32 {
     if (value >= 'A' && value <= 'F') { return i32(ord(value) - ord('A')) + 10; }
     return -1;
 }
-fn _literal(Scanner state) {
+
+fn _append(u8[*] output, char scalar) {
+    i32 code = i32(ord(scalar));
+    if (code < 128) { output.append(u8(code)); return; }
+    if (code < 2048) { output.append(u8(192 | (code >> 6))); }
+    else {
+        if (code < 65536) { output.append(u8(224 | (code >> 12))); }
+        else {
+            output.append(u8(240 | (code >> 18)));
+            output.append(u8(128 | ((code >> 12) & 63)));
+        }
+        output.append(u8(128 | ((code >> 6) & 63)));
+    }
+    output.append(u8(128 | (code & 63)));
+}
+
+fn _quoted(Scanner state, u8[*] value, bool capture) i32 {
     i32 row = state.line;
     i32 col = state.column;
     char opening = state.advance();
@@ -60,11 +190,10 @@ fn _literal(Scanner state) {
     bool character = opening == '\'' || opening == '＇' || opening == '‘';
     if (opening == '“') { closing = '”'; }
     if (opening == '‘') { closing = '’'; }
-    str value;
-    bool complete;
-    while (state.raw(0) != '' && state.error == "") {
+    i32 scalars;
+    while (state.position < state.limit && state.error == "") {
         char current = state.advance();
-        if (current == closing) { complete = true; break; }
+        if (current == closing) { return character ? tok.CHARACTER : tok.STRING; }
         if (current == '\n') { state.report("newline in literal", row, col); break; }
         if (current == '\\') {
             current = state.advance();
@@ -77,7 +206,7 @@ fn _literal(Scanner state) {
                 if (state.advance() != '{') { state.report("expected Unicode escape brace", row, col); break; }
                 i32 code;
                 i32 count;
-                while (state.raw(0) != '}' && state.raw(0) != '') {
+                while (state.position < state.limit && state.raw(0) != '}') {
                     i32 digit = _hex_digit(state.advance());
                     count += 1;
                     if (digit < 0 || count > 6) { state.report("invalid Unicode escape", row, col); break; }
@@ -91,113 +220,215 @@ fn _literal(Scanner state) {
             }
             else { state.report("unknown escape", row, col); break; }
         }
-        value += str(current);
+        if (state.error != "") { break; }
+        scalars += 1;
+        if (character && scalars > 1) { state.report("character requires one scalar", row, col); break; }
+        if (capture) { _append(value, current); }
     }
-    if (!complete && state.error == "") { state.report("unterminated literal", row, col); }
-    if (character && length(value) > 1) { state.report("character requires one scalar", row, col); }
-    state.emit(character ? tok.CHARACTER : tok.STRING, value, row, col);
+    state.report("unterminated literal", row, col);
+    return character ? tok.CHARACTER : tok.STRING;
 }
 
-fn _raw_literal(Scanner state) {
-    i32 row=state.line; i32 col=state.column;
-    state.advance(); char opening=state.advance(); char closing=opening;
-    if (opening=='“') { closing='”'; }
-    str tag;
-    while (state.raw(0)!='(' && state.raw(0)!='') {
-        char part=state.raw(0);
-        bool valid=(part>='a' && part<='z') || (part>='A' && part<='Z') || _ascii_digit(part) || part=='_';
-        if (!valid || length(tag)>=16) { state.report("invalid raw string tag",row,col); return; }
-        tag+=str(state.advance());
-    }
-    if (state.raw(0)=='') { state.report("unterminated raw string",row,col); return; }
+fn _raw_literal(Scanner state, u8[*] value, bool capture) {
+    i32 row = state.line;
+    i32 col = state.column;
     state.advance();
-    str value; bool complete;
-    while (state.raw(0)!='') {
-        if (state.raw(0)==')') {
-            bool matched=true;
-            for (i32 i=0;i<length(tag);i+=1) { if (str(state.raw(i+1))!=substr(tag,i,1)) { matched=false; } }
-            if (matched && state.raw(length(tag)+1)==closing) {
-                for (i32 skip=0;skip<length(tag)+2;skip+=1) { state.advance(); }
-                complete=true; break;
+    char opening = state.advance();
+    char closing = opening == '“' ? '”' : opening;
+    i32 tag = state.position;
+    while (state.raw(0) != '(' && state.position < state.limit && state.error == "") {
+        char part = state.raw(0);
+        bool valid = (part >= 'a' && part <= 'z') || (part >= 'A' && part <= 'Z') || _ascii_digit(part) || part == '_';
+        if (!valid || state.position - tag >= 16) { state.report("invalid raw string tag", row, col); return; }
+        state.advance();
+    }
+    i32 length = state.position - tag;
+    if (state.position == state.limit) { state.report("unterminated raw string", row, col); return; }
+    state.advance();
+    while (state.position < state.limit && state.error == "") {
+        if (state.raw(0) == ')' && length < state.limit - state.position - 1) {
+            bool matched = true;
+            for (i32 i = 0; i < length; i += 1) {
+                if (state.input[state.position + i + 1] != state.input[tag + i]) { matched = false; break; }
+            }
+            if (matched && state.raw(length + 1) == closing) {
+                for (i32 skip = 0; skip < length + 2; skip += 1) { state.advance(); }
+                return;
             }
         }
-        value+=str(state.advance());
+        char scalar = state.advance();
+        if (capture && state.error == "") { _append(value, scalar); }
     }
-    if (!complete) { state.report("unterminated raw string",row,col); }
-    state.emit(tok.STRING,value,row,col);
+    state.report("unterminated raw string", row, col);
 }
 
-fn scan(const str source) Scanner {
-    Scanner state = new();
-    for (char value : source) { state.input.append(value); }
-    while (state.raw(0) != '' && state.error == "") {
-        char current = state.peek(0);
-        i32 row = state.line;
+fn _operator(char first) bool {
+    return first == '(' || first == ')' || first == '[' || first == ']' || first == '{' || first == '}' ||
+        first == '.' || first == ',' || first == ';' || first == ':' || first == '?' || first == '~' ||
+        first == '+' || first == '-' || first == '*' || first == '/' || first == '%' || first == '&' ||
+        first == '|' || first == '^' || first == '!' || first == '=' || first == '<' || first == '>';
+}
+fn _paired(char first, char second) bool {
+    if (second == '=') {
+        return first == '+' || first == '-' || first == '*' || first == '/' || first == '%' || first == '&' ||
+            first == '|' || first == '^' || first == '!' || first == '=' || first == '<' || first == '>';
+    }
+    return first == second && (first == '&' || first == '|' || first == '<' || first == '>');
+}
+
+fn scan_range(Scanner state, i32 begin, i32 end, i32 row, i32 column, bool imports_only = false) {
+    state.records = [];
+    state.grammar = [];
+    state.position = begin; state.limit = end;
+    state.line = row; state.column = column; state.line_start = column == 1;
+    state.imports_only = imports_only; state.in_import = false; state.brace_depth = 0;
+    u8[*] unused;
+    while (state.position < state.limit && state.error == "") {
+        i32 start = state.position;
+        i32 line = state.line;
         i32 col = state.column;
+        char raw = state.raw(0);
+        if (state.error != "") { break; }
+        char current = raw < '\u{80}' ? raw : tok.normalize(raw);
         if (current == ' ' || current == '\t') { state.advance(); continue; }
         if (current == '\r' || current == '\n') {
-            state.advance(); state.emit(tok.NEWLINE, "\n", row, col); continue;
+            state.advance(); state.emit(tok.NEWLINE, start, line, col); continue;
         }
         if ((current == '/' && state.peek(1) == '/') || (current == '#' && state.line_start)) {
-            while (state.raw(0) != '' && state.peek(0) != '\r' && state.peek(0) != '\n') { state.advance(); }
+            while (state.position < state.limit && state.error == "" && state.raw(0) != '\r' && state.raw(0) != '\n') { state.advance(); }
             continue;
         }
         if (current == '/' && state.peek(1) == '*') {
             state.advance(); state.advance();
-            while (state.raw(0) != '' && !(state.peek(0) == '*' && state.peek(1) == '/')) { state.advance(); }
-            if (state.raw(0) == '') { state.report("unterminated block comment", row, col); }
+            while (state.position < state.limit && state.error == "" && !(state.raw(0) == '*' && state.raw(1) == '/')) { state.advance(); }
+            if (state.position == state.limit) { state.report("unterminated block comment", line, col); }
             else { state.advance(); state.advance(); }
             continue;
         }
-        char raw = state.raw(0);
-        if (raw=='R' && (state.raw(1)=='"' || state.raw(1)=='＂' || state.raw(1)=='“')) { _raw_literal(state); continue; }
+        if (raw == 'R' && (state.raw(1) == '"' || state.raw(1) == '＂' || state.raw(1) == '“')) {
+            _raw_literal(state, unused, false);
+            state.emit(tok.STRING, start, line, col); continue;
+        }
         if (raw == '"' || raw == '＂' || raw == '“' || raw == '\'' || raw == '＇' || raw == '‘') {
-            _literal(state); continue;
+            i32 kind = _quoted(state, unused, false);
+            state.emit(kind, start, line, col); continue;
+        }
+        if (raw == '＿') {
+            state.advance(); state.emit(tok.NAME, start, line, col, 1); continue;
         }
         if (current == '_' || uni.is_letter(raw)) {
-            str word;
-            if (raw == '＿') { state.advance(); word = "_"; }
-            else { while (_word(state.raw(0))) { word += str(state.advance()); } }
-            u8[*] bytes = u8[*](word);
-            if (bytes.len > 256) { state.report("identifier exceeds 256 UTF-8 bytes", row, col); }
-            state.emit(tok.NAME, word, row, col); continue;
+            state.line_start = false;
+            while (state.position < state.limit && state.error == "") {
+                i32 at = state.position;
+                while (at < state.limit) {
+                    i32 byte = i32(state.input[at]);
+                    if (!(byte == 95 || byte >= 48 && byte <= 57 || byte >= 65 && byte <= 90 || byte >= 97 && byte <= 122)) { break; }
+                    at += 1;
+                }
+                state.column += at - state.position;
+                state.position = at;
+                if (at == state.limit || state.input[at] < u8(128) || !_word(state.raw(0))) { break; }
+                state.advance();
+            }
+            if (state.position - start > 256) { state.report("identifier exceeds 256 UTF-8 bytes", line, col); }
+            state.emit(tok.NAME, start, line, col); continue;
         }
         if (_ascii_digit(current)) {
-            str number;
-            bool based = current == '0' && (state.peek(1) == 'x' || state.peek(1) == 'X' || state.peek(1) == 'b' || state.peek(1) == 'B');
-            char previous;
-            while (state.raw(0) != '') {
-                char part = state.peek(0);
+            char next = current == '0' ? state.raw(1) : '';
+            bool hex = next == 'x' || next == 'X';
+            bool binary = next == 'b' || next == 'B';
+            char previous = state.advance();
+            while (state.position < state.limit && state.error == "") {
+                char part = state.raw(0);
                 bool letter = (part >= 'a' && part <= 'z') || (part >= 'A' && part <= 'Z');
-                bool hexadecimal=number=="0x" || number=="0X" || (length(number)>2 && (substr(number,0,2)=="0x" || substr(number,0,2)=="0X"));
-                bool sign=(part=='+' || part=='-') && (hexadecimal ? previous=='p' || previous=='P' : !based && (previous=='e' || previous=='E'));
+                bool sign = (part == '+' || part == '-') &&
+                    (hex ? previous == 'p' || previous == 'P' : !binary && (previous == 'e' || previous == 'E'));
                 if (!_ascii_digit(part) && !letter && part != '_' && part != '.' && !sign) { break; }
-                previous = state.advance(); number += str(previous);
+                previous = state.advance();
             }
-            state.emit(tok.NUMBER, number, row, col); continue;
+            state.emit(tok.NUMBER, start, line, col); continue;
         }
         if (current == '$') {
-            state.advance(); str parameter = "$";
-            if (state.peek(0) == '#') { state.advance(); parameter += "#"; }
-            else { while (_ascii_digit(state.peek(0))) { parameter += str(state.advance()); } }
-            if (parameter == "$" || (length(parameter) > 2 && substr(parameter, 1, 1) == "0")) {
-                state.report("invalid parameter token", row, col);
+            state.advance();
+            i32 number = state.position;
+            i32 normalized = raw == '$' ? 0 : 3;
+            if (state.peek(0) == '#') { state.advance(); normalized = 2; }
+            else {
+                char first = state.raw(0);
+                while (_ascii_digit(state.raw(0))) { state.advance(); }
+                if (state.position == number || (first == '0' && state.position - number > 1)) {
+                    state.report("invalid parameter token", line, col);
+                }
             }
-            state.emit(tok.NAME, parameter, row, col); continue;
+            state.emit(tok.NAME, start, line, col, normalized); continue;
         }
-        str first = str(current);
-        str pair = first + str(state.peek(1));
-        str triple = pair + str(state.peek(2));
-        str operation;
-        if (triple == "<<=" || triple == ">>=") { operation = triple; state.advance(); state.advance(); state.advance(); }
-        else if (index(" += -= *= /= %= &= |= ^= == != <= >= && || << >> ++ -- -> ", " " + pair + " ") >= 0) {
-            operation = pair; state.advance(); state.advance();
+        if (!_operator(current)) { state.report("invalid token: " + str(current), line, col); break; }
+        char second = state.peek(1);
+        if ((current == '+' && second == '+') || (current == '-' && (second == '-' || second == '>'))) {
+            state.report("invalid token: " + str(current) + str(second), line, col); break;
         }
-        else if (index("()[]{}.,;:+-*/%&|^~!?=<>", first) >= 0) { operation = first; state.advance(); }
-        else { state.report("invalid token: " + first, row, col); break; }
-        if (operation == "++" || operation == "--" || operation == "->") { state.report("invalid token: " + operation, row, col); }
-        state.emit(tok.SYMBOL, operation, row, col);
+        i32 symbol = i32(ord(current));
+        if (_paired(current, second)) {
+            symbol = (symbol << 8) | i32(ord(second));
+            if ((current == '<' || current == '>') && current == second && state.peek(2) == '=') {
+                state.advance(); symbol = (symbol << 8) | 61;
+            }
+            state.advance();
+        }
+        state.advance(); state.emit(tok.SYMBOL, start, line, col, symbol);
     }
-    state.emit(tok.END, "<eof>", state.line, state.column);
+    if (state.brace_depth != 0) { state.report("expected closing brace", state.line, state.column); }
+    state.emit(tok.END, state.position, state.line, state.column);
+}
+
+fn scan_source(Scanner state, bool imports_only = false) {
+    i32 begin;
+    if (state.input.len >= 3 && state.input[0] == u8(239) && state.input[1] == u8(187) && state.input[2] == u8(191)) {
+        begin = 3;
+    }
+    scan_range(state, begin, state.input.len, 1, 1, imports_only);
+}
+
+fn scan(const str source) Scanner {
+    Scanner state = new(input: u8[*](source));
+    scan_source(state);
     return state;
+}
+
+fn text(Scanner state, i32 token) str {
+    i32 kind = state.kind(token);
+    if (kind == tok.END) { return "<eof>"; }
+    if (kind == tok.NEWLINE) { return "\n"; }
+    i32 code = state.symbol(token);
+    if (kind == tok.SYMBOL) {
+        u8[*] bytes;
+        if (code > 65535) { bytes.append(u8(code >> 16)); }
+        if (code > 255) { bytes.append(u8((code >> 8) & 255)); }
+        bytes.append(u8(code & 255));
+        return str(bytes);
+    }
+    if (kind == tok.NAME && code == 1) { return "_"; }
+    if (kind == tok.NAME && code == 2) { return "$#"; }
+    i32 begin = state.start(token);
+    i32 end = state.end(token);
+    u8[*] value;
+    if (kind != tok.STRING && kind != tok.CHARACTER) {
+        if (kind == tok.NAME && code == 3) {
+            value.append(u8(36));
+            begin += state.width(begin);
+        }
+        for (i32 at = begin; at < end; at += 1) { value.append(state.input[at]); }
+        return str(value);
+    }
+    i32 previous = state.position;
+    i32 limit = state.limit;
+    i32 row = state.line;
+    i32 col = state.column;
+    bool line_start = state.line_start;
+    state.position = begin; state.limit = end;
+    if (state.raw(0) == 'R') { _raw_literal(state, value, true); }
+    else { _quoted(state, value, true); }
+    state.position = previous; state.limit = limit;
+    state.line = row; state.column = col; state.line_start = line_start;
+    return str(value);
 }

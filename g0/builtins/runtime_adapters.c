@@ -163,6 +163,19 @@ static void process_result(YBuiltinContext *c,Y1ProcessResult result,bool binary
 #define RUN_BYTES(id,symbol,dir) START(id) Y1Strings args=strings_arg(c,0); Y1Bytes input=bytes_arg(c,1); Y1ProcessResult out; Y1Status status=symbol(rt,args,input,dir,&out); y1_free(rt,(void *)args.data); y1_free(rt,(void *)input.data); CHECK(status); process_result(c,out,true); END
 #define RT_RUN_BYTES1(id,symbol) RUN_BYTES(id,symbol,((Y1String){"",0}))
 #define RT_RUN_BYTES2(id,symbol) RUN_BYTES(id,symbol,text_arg(c,2))
+#define RT_PROCESS_START(id,symbol) START(id) Y1Strings args=strings_arg(c,0); Y1Child *child; \
+    Y1Status status=symbol(rt,args,text_arg(c,1),text_arg(c,2),&child); \
+    y1_free(rt,(void *)args.data); CHECK(status); y_result(c,resource_value(c,child,"process")); END
+#define RT_PROCESS_WAIT(id,symbol) START(id) YAggregate *array=c->arguments[0].aggregate; \
+    Y1Child *children[64]; \
+    if(array->size>sizeof(children)/sizeof(*children)) y_fail(c->y,c->loc,"process wait requires 1 to 64 handles"); \
+    for(size_t i=0;i<array->size;++i) { \
+        YAggregate *child=y_item_value(array,i).aggregate; \
+        if(!child||!child->native_kind||strcmp(child->native_kind,"process")) y_fail(c->y,c->loc,"invalid process handle"); \
+        children[i]=child->native; \
+    } \
+    int32_t selected,code; CHECK(symbol(rt,children,array->size,&selected,&code)); \
+    y_result_i32(c,selected); y_result_i32(c,code); END
 #define SOCKET_ARG resource_arg(c,0,"socket",false)
 #define RT_SOCK_OPEN(id,symbol) START(id) Y1Socket *out; CHECK(symbol(rt,text_arg(c,0),text_arg(c,1),&out)); y_result(c,resource_value(c,out,"socket")); END
 #define RT_SOCK_PAIR(id,symbol) START(id) Y1Socket *a,*b; CHECK(symbol(rt,&a,&b)); y_result(c,resource_value(c,a,"socket")); y_result(c,resource_value(c,b,"socket")); END

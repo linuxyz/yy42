@@ -1,22 +1,70 @@
 // coding: utf-8
-// Call-free i32/bool regions: compile once, execute without guest Value temporaries.
+// Typed regions use native scalar lanes and existing aggregate handles.
 import ./ast;
 import ./value as v;
+import ./operators as operators;
 
 class Types {
     str[*] names;
     str[*] types;
     Types parent;
+    v.Environment environment;
+    ast.Node[*] records;
+    str[*] aliases;
+    str[*] alias_targets;
+    i32 module_id;
+    fn module()i32 { return this.parent==nil?this.module_id:this.parent.module(); }
     fn find(const str name) str {
         for(i32 i=this.names.len-1;i>=0;i-=1){if(this.names[i]==name){return this.types[i];}}
-        return this.parent==nil?"":this.parent.find(name);
+        if(this.parent!=nil){return this.parent.find(name);}
+        v.Environment scope=this.environment;
+        while(scope!=nil){
+            i32 at=scope.local(name);
+            if(at>=0){
+                v.Place place=scope.slots[at];
+                if(place.array!=nil){return place.array.array_element;}
+                if(place.slot.alive&&place.slot.value!=nil){return place.slot.value.type;}
+            }
+            scope=scope.parent;
+        }
+        return "";
     }
-    fn bind(const str name,const str type){this.names.append(name);this.types.append(type);}
+    fn record(const str type)ast.Node {
+        for(ast.Node definition:this.records){
+            if(definition.text==type&&definition.module_id==this.module_id){return definition;}
+            if(index(type,"@")==0){
+                str key=definition.identity;
+                if(key==""){key="@"+v.integer_text(i256(definition.module_id))+":"+definition.text;}
+                if(key==type){return definition;}
+            }
+        }
+        return this.parent==nil?nil:this.parent.record(type);
+    }
+    fn canonical(const str type)str {
+        if(index(type,"@")==0||index(type,"fn(")==0){return type;}
+        i32 bracket=v.array_start(type);str base=bracket<0?type:substr(type,0,bracket);
+        for(i32 alias_index=0;alias_index<this.aliases.len;alias_index+=1){
+            if(this.aliases[alias_index]==base){
+                str replacement=this.alias_targets[alias_index];
+                return bracket<0?replacement:v.with_array_suffix(replacement,substr(type,bracket));
+            }
+        }
+        ast.Node declared=this.record(base);
+        if(declared==nil){return this.parent==nil?type:this.parent.canonical(type);}
+        str key=declared.identity;
+        if(key==""){key="@"+v.integer_text(i256(declared.module_id))+":"+base;}
+        return bracket<0?key:key+substr(type,bracket);
+    }
+    fn alias(const str name,const str target){
+        this.aliases.append(name);this.alias_targets.append(this.canonical(target));
+    }
+    fn bind(const str name,const str type){this.names.append(name);this.types.append(this.canonical(type));}
 };
 class Scope {
     str[*] names;
     i32[*] registers;
     Scope parent;
+    bool leaf;
     fn find(const str name)i32 {
         for(i32 i=this.names.len-1;i>=0;i-=1){if(this.names[i]==name){return this.registers[i];}}
         return this.parent==nil?-1:this.parent.find(name);
@@ -24,14 +72,29 @@ class Scope {
 };
 // MOVE=1, BINARY=2, UNARY=3, LOAD=4, CHECK=5, STORE=6,
 // GET=7, LOCATE=8, PUT=9, LENGTH=10, JUMP=11, ZERO=12,
-// INIT=13, READ=14, RESET=15, RETURN=16, BASE=17, OLD=18.
-class Instruction {i32 code; i32 op; i32 out; i32 a; i32 b; i32 target; Scope scope;ast.Node declaration;};
+// INIT=13, READ=14, RESET=15, RETURN=16, BASE=17, OLD=18,
+// FLOAT_CAST=19, SQRT=20, ROW=21, INT_CAST=22, BIND_REF=23, CHECK_REF=24,
+// CHECK_U32=25, WIDEN=26, WIDE_BINARY=27, EXTRA_BINARY=28, CHECK_128=29,
+// EXTRA_CAST=30, FIELD=31, FIELD_LOAD=32, FIELD_STORE=33,
+// BEGIN_TRAVERSAL=34, END_TRAVERSAL=35, VIEW=36, STRING_LENGTH=37, TOTAL_LENGTH=38,
+// INDEX_WIDTH=39, FIELD_READ=40, FIELD_WRITE_OLD=41.
+// OLD uses the low bit of its mode to check a ref binding before reading.
+struct Instruction {i32 code; i32 op; i32 out; i32 a; i32 b; i32 target;};
 class Loop {Loop parent;i32[*] breaks;i32[*] continues;};
 class Plan {
     Instruction[*] code;
+    ast.Node[*] declarations;
+    Scope[*] reset_scopes;
     str[*] types;
     i32[*] constants;
+    f64[*] real_constants;
+    i64[*] signed_constants;
+    u64[*] unsigned_constants;
+    v.TypedValues extra_constants;
+    v.Value[*] object_constants;
+    bool uses_objects;
     bool[*] constant;
+    bool[*] aliases;
     str[*] external_names;
     i32[*] external_registers;
     i32[*] returned;
@@ -43,73 +106,299 @@ class Builder {
     fn(Builder,Scope,ast.Node)i32 expression;
     fn(Builder,Scope,ast.Node) statement;
 };
+fn narrow_mode(const str type)i32 {
+    return type=="i8"?4:type=="i16"?5:type=="u8"?6:type=="u16"?7:0;
+}
+fn wide_mode(const str type)i32{return type=="i64"||type=="u32"?3:type=="u64"?4:0;}
+fn scalar_type(const str type)bool{
+    return type=="bool"||type=="char"||type=="str"||type=="class"||v.is_float(type)||v.is_integer(type);
+}
+fn array_type(const str type)bool{return v.is_array(type);}
+fn composite(const str type)bool {
+    return array_type(type)||index(type,"@")==0||index(type,"fn")==0||type=="nil";
+}
+fn register_mode(const str type)i32 {
+    if(type=="f64"||type=="f32"){return type=="f64"?1:2;}
+    if(type=="char"||type=="str"){return type=="char"?5:6;}
+    if(type=="i128"||type=="i256"){return 7;}
+    if(type=="u128"||type=="u256"){return 8;}
+    if(type=="class"){return 9;}
+    if(composite(type)){return 10;}
+    return wide_mode(type);
+}
+fn element_mode(const str type)i32 {
+    if(wide_mode(type)!=0){return type=="i64"?8:type=="u32"?9:10;}
+    if(type=="char"){return 11;} if(type=="str"){return 12;}
+    if(type=="i128"){return 13;} if(type=="i256"){return 14;}
+    if(type=="u128"){return 15;} if(type=="u256"){return 16;}
+    if(type=="class"){return 17;}
+    if(composite(type)){return 18;}
+    return type=="bool"?3:v.is_float(type)?register_mode(type):narrow_mode(type);
+}
+fn extend_extra(v.TypedValues values) {
+    char empty;
+    values.characters.append(empty);
+    values.strings.append("");
+    values.signed_values.append(0i256);
+    values.unsigned_values.append(0u256);
+    values.resources.append(nil);
+}
 fn reg(Builder b,const str type)i32 {
-    i32 result=b.plan.types.len;b.plan.types.append(type);b.plan.constants.append(0);b.plan.constant.append(false);return result;
+    i32 result=b.plan.types.len;b.plan.types.append(type);b.plan.constants.append(0);
+    b.plan.real_constants.append(0.0);
+    b.plan.signed_constants.append(0i64);b.plan.unsigned_constants.append(0u64);
+    i32 mode=register_mode(type);
+    if(mode==10&&!b.plan.uses_objects){
+        for(i32 object_index=0;object_index<result;object_index+=1){b.plan.object_constants.append(nil);}
+    }
+    b.plan.uses_objects=b.plan.uses_objects||mode==10;
+    if(b.plan.uses_objects){b.plan.object_constants.append(nil);}
+    if(mode>=5&&mode<10 && b.plan.extra_constants==nil){
+        b.plan.extra_constants=new();
+        for(i32 prior=0;prior<result;prior+=1){extend_extra(b.plan.extra_constants);}
+    }
+    if(b.plan.extra_constants!=nil){extend_extra(b.plan.extra_constants);}
+    b.plan.constant.append(false);b.plan.aliases.append(false);return result;
 }
 fn emit(Builder b,i32 code,i32 out=0,i32 a=0,i32 other=0,i32 op=0)i32 {
-    i32 at=b.plan.code.len;b.plan.code.append(new Instruction(code:code,out:out,a:a,b:other,op:op));return at;
+    i32 at=b.plan.code.len;b.plan.code.append(Instruction{code:code,out:out,a:a,b:other,op:op});return at;
 }
 fn opcode(const str op)i32 {
     const str[21] names=["","+","-","*","/","%","<<",">>","&","|","^","==","!=","<","<=",">",">=","&&","||","!","~"];
     for(i32 i=1;i<names.len;i+=1){if(op==names[i]){return i;}}return 0;
 }
-fn scalar_type(const str type)bool{return type=="i32"||type=="bool";}
-fn array_type(const str type)bool{return v.is_array(type)&&v.dimensions(type)==1&&v.element_type(type)=="i32";}
+fn numeric_op(const str type,i32 op)bool {
+    if(type=="i32"){return op>=1&&op<=10;}
+    if(v.is_float(type)){return op>=1&&op<=4;}
+    if(type=="str"){return op==1;}
+    return v.is_integer(type)&&(op>=1&&op<=5||op>=8&&op<=10||
+        (op==6||op==7)&&v.width(type)>=128);
+}
+fn checked_narrow(Builder b,i32 input,const str type)i32 {
+    i32 mode=narrow_mode(type);
+    if(type=="i128"||type=="u128"){
+        i32 bounded=reg(b,type);
+        emit(b,29,bounded,input,0,type=="i128"?7:8);
+        return bounded;
+    }
+    if(type=="u32"){
+        i32 checked=reg(b,type);
+        emit(b,25,checked,input);
+        return checked;
+    }
+    if(mode==0){return input;}
+    i32 result=reg(b,type);
+    emit(b,22,result,input,0,mode);
+    return result;
+}
 fn symbol(Builder b,Scope scope,const str name)i32 {
     i32 local=scope.find(name);if(local>=0){return local;}
+    if(scope.leaf){b.plan.failed=true;return reg(b,"?");}
     for(i32 i=0;i<b.plan.external_names.len;i+=1){if(b.plan.external_names[i]==name){return b.plan.external_registers[i];}}
-    str type=b.types.find(name);if(!scalar_type(type)&&!array_type(type)){b.plan.failed=true;return reg(b,"?");}
+    str type=b.types.find(name);if(!scalar_type(type)&&!composite(type)){b.plan.failed=true;return reg(b,"?");}
     i32 result=reg(b,type);b.plan.external_names.append(name);b.plan.external_registers.append(result);return result;
 }
 fn external(Plan plan,i32 slot)bool {
     for(i32 candidate:plan.external_registers){if(candidate==slot){return true;}}return false;
 }
+fn array_base_register(Builder b,Scope scope,ast.Node node)i32 {
+    if(node.kind=="name"){
+        i32 resolved=symbol(b,scope,node.text);
+        if(!b.plan.aliases[resolved]){return resolved;}
+    }
+    return b.expression(b,scope,node);
+}
 fn array(Builder b,Scope scope,ast.Node node,bool location)i32 {
-    if(node.left==nil||node.left.kind!="name"||node.args.len!=1){b.plan.failed=true;return reg(b,"?");}
-    i32 base=symbol(b,scope,node.left.text);
-    if(!array_type(b.plan.types[base])){b.plan.failed=true;return reg(b,"?");}
-    emit(b,17,0,base);
-    i32 index=b.expression(b,scope,node.args[0]);
-    if(b.plan.types[index]!="i32"){b.plan.failed=true;}
-    i32 result=reg(b,"i32");emit(b,location?8:7,result,base,index);return result;
+    if(node.left==nil||node.args.len==0){b.plan.failed=true;return reg(b,"?");}
+    i32 base=array_base_register(b,scope,node.left);
+    for(i32 axis=0;axis<node.args.len;axis+=1){
+        str type=b.plan.types[base];
+        if(!array_type(type)){b.plan.failed=true;return reg(b,"?");}
+        if(axis==0){emit(b,17,0,base);}
+        i32 index=b.expression(b,scope,node.args[axis]);
+        str index_type=b.plan.types[index];
+        if(!v.is_integer(index_type)){b.plan.failed=true;}
+        i32 index_mode=register_mode(index_type);
+        if(index_mode!=0){
+            i32 narrowed_index=reg(b,"i32");emit(b,39,narrowed_index,index,0,index_mode);
+            index=narrowed_index;
+        }
+        i32 result=reg(b,v.element_type(type));
+        if(axis+1==node.args.len){
+            emit(b,location?8:7,result,base,index,element_mode(b.plan.types[result]));
+            return result;
+        }
+        bool needs_owner=composite(v.element_type(b.plan.types[result]));
+        emit(b,21,result,base,index,needs_owner?1:0);
+        base=result;
+    }
+    return reg(b,"?");
+}
+fn member(Builder b,Scope scope,ast.Node node,bool write)i32 {
+    i32 receiver=b.expression(b,scope,node.left);
+    ast.Node definition=b.types.record(b.plan.types[receiver]);
+    if(definition==nil||substr(node.text,0,1)=="_"){b.plan.failed=true;return reg(b,"?");}
+    i32 ordinal;
+    for(ast.Node field:definition.body.nodes){
+        if(field.kind=="variable"){
+            if(field.text==node.text){
+                str type=b.types.canonical(field.type);
+                if(!scalar_type(type)&&!composite(type)){b.plan.failed=true;return reg(b,"?");}
+                i32 location=reg(b,type);
+                i32 site=emit(b,31,location,receiver,ordinal,register_mode(type));
+                b.plan.code[site].target=write?1:0;
+                if(write){return location;}
+                i32 result=reg(b,type);
+                emit(b,32,result,location,0,register_mode(type));
+                return result;
+            }
+            ordinal+=1;
+        }
+    }
+    b.plan.failed=true;return reg(b,"?");
+}
+// Inline only straight-line, allocation-free scalar calls. Arguments are
+// evaluated once in caller order; callee locals live in private registers.
+fn leaf_call(Builder b,Scope scope,ast.Node call)i32 {
+    ast.Node leaf=call.call_target;
+    if(scope.leaf||leaf==nil||leaf.returns_position||leaf.params.len!=call.args.len||
+       leaf.returns.len!=1||!scalar_type(leaf.returns[0])||leaf.body==nil||leaf.body.kind!="block"){
+        b.plan.failed=true;return reg(b,"?");
+    }
+    for(i32 field:call.call_fields){if(field>=0){b.plan.failed=true;return reg(b,"?");}}
+    Scope locals=new(leaf:true);
+    for(i32 n=0;n<leaf.params.len;n+=1){
+        ast.Node formal=leaf.params[n];i32 actual=b.expression(b,scope,call.args[n]);
+        if(!scalar_type(formal.type)||formal.type!=b.plan.types[actual]){b.plan.failed=true;return reg(b,"?");}
+        locals.names.append(formal.text);locals.registers.append(actual);
+    }
+    i32 count=leaf.body.nodes.len;
+    if(count==0){b.plan.failed=true;return reg(b,"?");}
+    for(i32 local_index=0;local_index<count-1;local_index+=1){
+        ast.Node local=leaf.body.nodes[local_index];
+        if(local.kind!="variable"||local.right==nil||!scalar_type(local.type)){
+            b.plan.failed=true;return reg(b,"?");
+        }
+        i32 initial=b.expression(b,locals,local.right);
+        if(local.type!=b.plan.types[initial]){b.plan.failed=true;return reg(b,"?");}
+        locals.names.append(local.text);locals.registers.append(initial);
+    }
+    ast.Node returned=leaf.body.nodes[count-1];
+    if(returned.kind!="return"||returned.args.len!=1){b.plan.failed=true;return reg(b,"?");}
+    i32 result=b.expression(b,locals,returned.args[0]);
+    if(b.plan.types[result]!=leaf.returns[0]){b.plan.failed=true;}
+    return result;
 }
 fn expression(Builder b,Scope scope,ast.Node node)i32 {
     if(node==nil){b.plan.failed=true;return reg(b,"?");}
     if(node.kind=="literal"&&node.literal_id>=0){
         v.Value literal_value=b.literals[node.literal_id];i32 literal_result=reg(b,literal_value.type);
-        if(!scalar_type(literal_value.type)){b.plan.failed=true;return literal_result;}
-        b.plan.constant[literal_result]=true;b.plan.constants[literal_result]=literal_value.type=="bool"?(literal_value.flag?1:0):literal_value.small_integer;return literal_result;
+        if(!scalar_type(literal_value.type)&&literal_value.type!="nil"){b.plan.failed=true;return literal_result;}
+        if(literal_value.type=="nil"){b.plan.object_constants[literal_result]=literal_value;}
+        i32 literal_mode=wide_mode(literal_value.type);
+        if(literal_value.type=="char"){b.plan.extra_constants.characters[literal_result]=literal_value.character;}
+        else if(literal_value.type=="str"){b.plan.extra_constants.strings[literal_result]=literal_value.text;}
+        else if(register_mode(literal_value.type)==7){b.plan.extra_constants.signed_values[literal_result]=literal_value.integer;}
+        else if(register_mode(literal_value.type)==8){b.plan.extra_constants.unsigned_values[literal_result]=v.unsigned_value(literal_value);}
+        if(literal_mode==3){b.plan.signed_constants[literal_result]=i64(literal_value.integer);}
+        else if(literal_mode==4){b.plan.unsigned_constants[literal_result]=u64(literal_value.integer);}
+        b.plan.constant[literal_result]=true;b.plan.real_constants[literal_result]=literal_value.real;b.plan.constants[literal_result]=literal_value.type=="bool"?(literal_value.flag?1:0):
+            narrow_mode(literal_value.type)!=0?i32(literal_value.integer):literal_value.small_integer;return literal_result;
     }
     if(node.kind=="name"){
         i32 name_source=symbol(b,scope,node.text);
-        if(!scalar_type(b.plan.types[name_source])){b.plan.failed=true;}
-        if(external(b.plan,name_source)){i32 name_result=reg(b,b.plan.types[name_source]);emit(b,4,name_result,name_source);return name_result;}
+        if(!scalar_type(b.plan.types[name_source])&&!composite(b.plan.types[name_source])){b.plan.failed=true;}
+        if(scope.leaf){return name_source;}
+        if(b.plan.aliases[name_source]){
+            i32 borrowed_value=reg(b,b.plan.types[name_source]);
+            emit(b,18,borrowed_value,name_source,0,element_mode(b.plan.types[name_source])*2);
+            return borrowed_value;
+        }
+        if(external(b.plan,name_source)){i32 name_result=reg(b,b.plan.types[name_source]);emit(b,4,name_result,name_source,0,register_mode(b.plan.types[name_result])*2);return name_result;}
         emit(b,14,0,name_source);return name_source;
     }
     if(node.kind=="index"){return array(b,scope,node,false);}
-    if(node.kind=="member"&&node.text=="len"&&node.left.kind=="name"){
-        i32 length_source=symbol(b,scope,node.left.text);if(!array_type(b.plan.types[length_source])){b.plan.failed=true;}
-        i32 length_result=reg(b,"i32");emit(b,10,length_result,length_source);return length_result;
+    if(node.kind=="member"&&node.text=="len"){
+        i32 length_source=array_base_register(b,scope,node.left);
+        str length_type=b.plan.types[length_source];
+        if(length_type=="str"){
+            i32 text_source=node.left.kind=="name"?b.expression(b,scope,node.left):length_source;
+            i32 text_length=reg(b,"i32");emit(b,37,text_length,text_source);return text_length;
+        }
+        if(!array_type(length_type)){b.plan.failed=true;return reg(b,"?");}
+        i32 rank=v.dimensions(length_type);
+        i32 length_result=reg(b,rank==1?"i32":"u64");
+        emit(b,rank==1?10:38,length_result,length_source,0,rank);
+        return length_result;
     }
+    if(node.kind=="member"){return member(b,scope,node,false);}
     if(node.kind=="unary"){
         i32 unary_input=b.expression(b,scope,node.left);str unary_type=b.plan.types[unary_input];
         i32 unary_op=opcode(node.text);
         if((unary_op==19&&unary_type!="bool")||((unary_op==1||unary_op==2||unary_op==20)&&unary_type!="i32")||(unary_op!=19&&unary_op!=1&&unary_op!=2&&unary_op!=20)){b.plan.failed=true;}
         i32 unary_result=reg(b,unary_type);emit(b,3,unary_result,unary_input,0,unary_op);return unary_result;
     }
-    if(node.kind=="call"&&node.left.kind=="name"&&node.left.text=="i32"&&node.args.len==1){
-        i32 cast_input=b.expression(b,scope,node.args[0]);if(b.plan.types[cast_input]!="i32"){b.plan.failed=true;}return cast_input;
+    if(node.kind=="call"&&node.left.kind=="name"&&node.args.len==1){
+        str extra_target=node.left.text;
+        i32 extra_mode=register_mode(extra_target);
+        if(extra_mode>=5&&extra_mode<=8){
+            i32 extra_input=b.expression(b,scope,node.args[0]);
+            str extra_source=b.plan.types[extra_input];
+            if(extra_source==extra_target){return extra_input;}
+            if(extra_target=="str"&&extra_source!="char"||
+               extra_target=="char"&&(extra_source!="i32"&&narrow_mode(extra_source)==0)||
+               extra_mode>=7&&!v.is_integer(extra_source)){b.plan.failed=true;return extra_input;}
+            i32 converted_extra=reg(b,extra_target);
+            i32 conversion=emit(b,30,converted_extra,extra_input,0,extra_mode);
+            b.plan.code[conversion].target=register_mode(extra_source);
+            return checked_narrow(b,converted_extra,extra_target);
+        }
+    }
+    if(node.kind=="call"&&node.left.kind=="name"&&node.args.len==1&&wide_mode(node.left.text)!=0){
+        i32 word_input=b.expression(b,scope,node.args[0]);
+        str word_source=b.plan.types[word_input];
+        str word_target=node.left.text;
+        if(word_source==word_target){return word_input;}
+        if(word_source!="i32"&&narrow_mode(word_source)==0){b.plan.failed=true;return word_input;}
+        i32 widened_word=reg(b,word_target);
+        emit(b,26,widened_word,word_input,0,wide_mode(word_target));
+        return checked_narrow(b,widened_word,word_target);
+    }
+    if(node.kind=="call"&&node.left.kind=="name"&&node.args.len==1&&
+       (node.left.text=="i32"||narrow_mode(node.left.text)!=0)){
+        i32 cast_input=b.expression(b,scope,node.args[0]);
+        str cast_source=b.plan.types[cast_input];str cast_target=node.left.text;
+        if(cast_source!="i32"&&narrow_mode(cast_source)==0){b.plan.failed=true;return cast_input;}
+        if(cast_source==cast_target){return cast_input;}
+        if(cast_target!="i32"){return checked_narrow(b,cast_input,cast_target);}
+        i32 widened=reg(b,"i32");emit(b,1,widened,cast_input);return widened;
+    }
+    if(node.kind=="call"&&node.left.kind=="name"&&node.args.len==1&&v.is_float(node.left.text)){
+        i32 cast_value=b.expression(b,scope,node.args[0]);str source=b.plan.types[cast_value];str target=node.left.text;
+        if(source==target){return cast_value;}
+        if(source!="i32"&&source!="f32"){b.plan.failed=true;return cast_value;}
+        i32 converted=reg(b,target);emit(b,19,converted,cast_value,0,source=="f32"?3:register_mode(target));return converted;
+    }
+    if(node.kind=="call"&&node.left.kind=="name"&&node.left.text=="sqrt"&&node.args.len==1&&
+       node.call_target==nil&&scope.find("sqrt")<0&&b.types.find("sqrt")==""){
+        i32 radicand=b.expression(b,scope,node.args[0]);
+        if(b.plan.types[radicand]!="f64"){b.plan.failed=true;return radicand;}
+        i32 root=reg(b,"f64");emit(b,20,root,radicand);return root;
+    }
+    if(node.kind=="call"&&node.left.kind=="name"&&node.call_target!=nil){
+        return leaf_call(b,scope,node);
     }
     if(node.kind=="conditional"){
         i32 choice_condition=b.expression(b,scope,node.condition);if(b.plan.types[choice_condition]!="bool"){b.plan.failed=true;}
-        i32 choice_alternate=emit(b,12,0,choice_condition);i32 choice_yes=b.expression(b,scope,node.left);i32 choice_result=reg(b,b.plan.types[choice_yes]);emit(b,1,choice_result,choice_yes);
+        i32 choice_alternate=emit(b,12,0,choice_condition);i32 choice_yes=b.expression(b,scope,node.left);i32 choice_result=reg(b,b.plan.types[choice_yes]);emit(b,1,choice_result,choice_yes,0,register_mode(b.plan.types[choice_result]));
         i32 choice_end=emit(b,11);b.plan.code[choice_alternate].target=b.plan.code.len;
-        i32 choice_no=b.expression(b,scope,node.right);if(b.plan.types[choice_no]!=b.plan.types[choice_yes]){b.plan.failed=true;}emit(b,1,choice_result,choice_no);b.plan.code[choice_end].target=b.plan.code.len;return choice_result;
+        i32 choice_no=b.expression(b,scope,node.right);if(b.plan.types[choice_no]!=b.plan.types[choice_yes]){b.plan.failed=true;}emit(b,1,choice_result,choice_no,0,register_mode(b.plan.types[choice_result]));b.plan.code[choice_end].target=b.plan.code.len;return choice_result;
     }
     if(node.kind=="binary"){
         i32 binary_op=opcode(node.text);i32 binary_left=b.expression(b,scope,node.left);str binary_type=b.plan.types[binary_left];
         bool binary_logical=binary_op==17||binary_op==18;bool binary_comparison=binary_op>=11&&binary_op<=16;
-        if(binary_op==0||(!scalar_type(binary_type))||(binary_logical&&binary_type!="bool")||(!binary_logical&&!binary_comparison&&binary_type!="i32")){b.plan.failed=true;}
+        bool object_equality=composite(binary_type)&&(binary_op==11||binary_op==12);
+        if(binary_op==0||(!scalar_type(binary_type)&&!object_equality)||(binary_logical&&binary_type!="bool")||(!binary_logical&&!binary_comparison&&!numeric_op(binary_type,binary_op))){b.plan.failed=true;}
         i32 binary_result=reg(b,binary_logical||binary_comparison?"bool":binary_type);
         if(binary_logical){
             emit(b,1,binary_result,binary_left);i32 branch;
@@ -119,10 +408,16 @@ fn expression(Builder b,Scope scope,ast.Node node)i32 {
         }
         else {
             // Freeze the binary_left value before evaluating the arithmetic_right expression.
-            i32 arithmetic_right=b.expression(b,scope,node.right);if(b.plan.types[arithmetic_right]!=binary_type||(binary_type=="bool"&&binary_op!=11&&binary_op!=12)){b.plan.failed=true;}
-            emit(b,2,binary_result,binary_left,arithmetic_right,binary_op);
+            i32 arithmetic_right=b.expression(b,scope,node.right);str right_type=b.plan.types[arithmetic_right];
+            bool nil_equality=object_equality&&(binary_type=="nil"||right_type=="nil")&&composite(right_type);
+            if(right_type!=binary_type&&!nil_equality||
+               ((binary_type=="bool"||binary_type=="class")&&binary_op!=11&&binary_op!=12)){b.plan.failed=true;}
+            i32 binary_mode=register_mode(binary_type);
+            i32 site=emit(b,binary_mode>=5?28:binary_mode>=3?27:2,binary_result,binary_left,arithmetic_right,binary_op);
+            b.plan.code[site].target=register_mode(binary_type);
         }
-        return binary_result;
+        if(binary_logical||binary_comparison){return binary_result;}
+        return checked_narrow(b,binary_result,binary_type);
     }
     b.plan.failed=true;return reg(b,"?");
 }
@@ -131,34 +426,52 @@ fn statement(Builder b,Scope scope,ast.Node node){
     if(node==nil||b.plan.failed||node.kind=="empty"){return;}
     if(node.kind=="block"){for(ast.Node child:node.nodes){b.statement(b,scope,child);}return;}
     if(node.kind=="variable"){
-        if(!scalar_type(node.type)||scope.find(node.text)>=0){b.plan.failed=true;return;}
+        str declared_type=b.types.canonical(node.type);
+        if((!scalar_type(declared_type)&&!composite(declared_type))||scope.find(node.text)>=0){b.plan.failed=true;return;}
         i32 initial;
-        if(node.right==nil){initial=reg(b,node.type);b.plan.constant[initial]=true;}
-        else {initial=b.expression(b,scope,node.right);}
-        if(b.plan.types[initial]!=node.type){b.plan.failed=true;}
-        i32 declared_register=reg(b,node.type);scope.names.append(node.text);scope.registers.append(declared_register);
-        i32 init=emit(b,13,declared_register,initial,0,node.constant?1:0);
-        b.plan.code[init].declaration=node;b.plan.local_count+=1;return;
+        if(node.right==nil){
+            if(composite(declared_type)){b.plan.failed=true;return;}
+            initial=reg(b,declared_type);b.plan.constant[initial]=true;
+        }else{initial=b.expression(b,scope,node.right);}
+        if(b.plan.types[initial]!=declared_type){b.plan.failed=true;}
+        i32 declared_register=reg(b,declared_type);scope.names.append(node.text);scope.registers.append(declared_register);
+        i32 init=emit(b,13,declared_register,initial,b.plan.declarations.len,node.constant?1:0);
+        b.plan.declarations.append(node);
+        b.plan.code[init].target=register_mode(declared_type);b.plan.local_count+=1;return;
     }
     if(node.kind=="assignment"){
         if(node.args.len!=1||node.nodes.len!=1){b.plan.failed=true;return;}
-        ast.Node target=node.args[0];bool named=target.kind=="name";
-        if(!named&&target.kind!="index"){b.plan.failed=true;return;}
-        i32 destination=named?symbol(b,scope,target.text):array(b,scope,target,true);
-        if(!scalar_type(b.plan.types[destination])){b.plan.failed=true;return;}
+        ast.Node target=node.args[0];bool name_target=target.kind=="name";
+        bool field_target=target.kind=="member"&&target.text!="len";
+        if(!name_target&&!field_target&&target.kind!="index"){b.plan.failed=true;return;}
+        i32 destination=name_target?symbol(b,scope,target.text):field_target?member(b,scope,target,true):array(b,scope,target,true);
+        bool named=name_target&&!b.plan.aliases[destination];
+        if(!scalar_type(b.plan.types[destination])&&!composite(b.plan.types[destination])){b.plan.failed=true;return;}
         if(named){emit(b,5,0,destination);}
+        if(name_target&&!named){emit(b,24,0,destination);}
         i32 old;
         if(node.text!="="){
-            if(b.plan.types[destination]!="i32"){b.plan.failed=true;}
-            old=reg(b,"i32");emit(b,named?4:18,old,destination,0,named&&!external(b.plan,destination)?1:0);
+            str type=b.plan.types[destination];
+            if(type=="bool"){b.plan.failed=true;}
+            i32 mode=named?register_mode(type):element_mode(type);
+            old=reg(b,type);
+            if(field_target){emit(b,32,old,destination,0,register_mode(type));}
+            else{emit(b,named?4:18,old,destination,0,mode*2+(named&&!external(b.plan,destination)?1:0));}
         }
         i32 source=b.expression(b,scope,node.nodes[0]);
         if(node.text!="="){
-            i32 op=opcode(substr(node.text,0,length(node.text)-1));i32 result=reg(b,"i32");
-            if(op<1||op>10){b.plan.failed=true;}emit(b,2,result,old,source,op);source=result;
+            i32 op=opcode(substr(node.text,0,length(node.text)-1));str operation_type=b.plan.types[destination];i32 result=reg(b,operation_type);
+            i32 operation_mode=register_mode(operation_type);
+            if(!numeric_op(operation_type,op)||b.plan.types[source]!=operation_type){b.plan.failed=true;}
+            i32 arithmetic=emit(b,operation_mode>=5?28:operation_mode>=3?27:2,result,old,source,op);b.plan.code[arithmetic].target=operation_mode;
+            source=checked_narrow(b,result,operation_type);
         }
-        if(b.plan.types[source]!=b.plan.types[destination]){b.plan.failed=true;}
-        emit(b,named?6:9,destination,source,0,named&&!external(b.plan,destination)?1:0);return;
+        if(b.plan.types[source]!=b.plan.types[destination]&&
+           !v.array_matches(b.plan.types[source],b.plan.types[destination])){b.plan.failed=true;}
+        i32 store_mode=named?register_mode(b.plan.types[destination]):element_mode(b.plan.types[destination]);
+        if(field_target){emit(b,33,destination,source,0,register_mode(b.plan.types[destination]));}
+        else{emit(b,named?6:9,destination,source,0,store_mode*2+(named&&!external(b.plan,destination)?1:0));}
+        return;
     }
     if(node.kind=="if"){
         i32 if_condition=b.expression(b,scope,node.condition);if(b.plan.types[if_condition]!="bool"){b.plan.failed=true;}
@@ -169,9 +482,40 @@ fn statement(Builder b,Scope scope,ast.Node node){
         Scope loop_scope=new(parent:scope);b.statement(b,loop_scope,node.left);i32 start=b.plan.code.len;i32 exit=-1;
         if(node.condition!=nil){i32 condition=b.expression(b,loop_scope,node.condition);if(b.plan.types[condition]!="bool"){b.plan.failed=true;}exit=emit(b,12,0,condition);}
         Loop loop=new(parent:b.loop);b.loop=loop;Scope body_scope=new(parent:loop_scope);
-        i32 reset=emit(b,15);b.plan.code[reset].scope=body_scope;b.statement(b,body_scope,node.body);
+        emit(b,15,0,b.plan.reset_scopes.len);b.plan.reset_scopes.append(body_scope);
+        b.statement(b,body_scope,node.body);
         patch(b,loop.continues,b.plan.code.len);b.statement(b,loop_scope,node.step);i32 jump=emit(b,11);b.plan.code[jump].target=start;
         if(exit>=0){b.plan.code[exit].target=b.plan.code.len;}patch(b,loop.breaks,b.plan.code.len);b.loop=loop.parent;return;
+    }
+    if(node.kind=="each"&&node.ref_each&&(node.right.kind=="name"||node.right.kind=="index")){
+        i32 base=array_base_register(b,scope,node.right);
+        str source_type=b.plan.types[base];
+        if(!array_type(source_type)){b.plan.failed=true;return;}
+        str item_type=v.element_type(source_type);
+        Scope view_scope=new(parent:scope);
+        Scope ref_scope=new(parent:view_scope);
+        i32 reference=reg(b,item_type);b.plan.aliases[reference]=true;
+        ref_scope.names.append(node.left.text);ref_scope.registers.append(reference);
+        i32 cursor=reg(b,"i32");i32 limit=reg(b,"i32");i32 available=reg(b,"bool");
+        i32 zero=reg(b,"i32");i32 one=reg(b,"i32");b.plan.constants[one]=1;
+        emit(b,1,cursor,zero);emit(b,10,limit,base);emit(b,34,0,base);
+        if(node.right.kind=="name"){
+            i32 view_register=reg(b,v.traversal_view(source_type));
+            view_scope.names.append(node.right.text);view_scope.registers.append(view_register);
+            emit(b,36,view_register,base);
+        }
+        i32 test=b.plan.code.len;emit(b,2,available,cursor,limit,13);
+        i32 exhausted=emit(b,12,0,available);
+        Loop ref_loop=new(parent:b.loop);b.loop=ref_loop;
+        emit(b,15,0,b.plan.reset_scopes.len);b.plan.reset_scopes.append(ref_scope);
+        emit(b,23,reference,base,cursor);
+        b.statement(b,ref_scope,node.body);
+        patch(b,ref_loop.continues,b.plan.code.len);
+        emit(b,2,cursor,cursor,one,1);
+        i32 repeat=emit(b,11);b.plan.code[repeat].target=test;
+        b.plan.code[exhausted].target=b.plan.code.len;patch(b,ref_loop.breaks,b.plan.code.len);
+        emit(b,35);b.loop=ref_loop.parent;
+        return;
     }
     if(node.kind=="break"||node.kind=="continue"){
         if(b.loop==nil){b.plan.failed=true;return;}i32 site=emit(b,11);
@@ -184,120 +528,653 @@ fn statement(Builder b,Scope scope,ast.Node node){
     }
     b.plan.failed=true;
 }
+fn register_index(i32 slot,i32 count)bool {return slot>=0&&slot<count;}
+// Fold only pairs that execute consecutively. The first position and its
+// checks still run before the second operation.
+fn fuse_pair(Instruction[*] code,const Instruction[] source,i32 position)bool {
+    if(code.len==0){return false;}
+    i32 previous=code.len-1;
+    i32 before=code[previous].code;
+    if(before!=24&&before!=31){return false;}
+    const Instruction next=source[position];
+    if(before==24&&next.code==18&&code[previous].a==next.a){
+        code[previous]=Instruction{code:18,out:next.out,a:next.a,op:next.op|1};
+        return true;
+    }
+    if(before==31&&next.code==32&&code[previous].out==next.a&&code[previous].op==next.op){
+        code[previous].code=code[previous].target==0?40:41;
+        code[previous].target=next.out;
+        return true;
+    }
+    return false;
+}
+fn compact_plan(Plan plan)bool {
+    i32 registers=plan.types.len;
+    if(plan.constants.len!=registers||plan.real_constants.len!=registers||
+       plan.signed_constants.len!=registers||plan.unsigned_constants.len!=registers||
+       plan.constant.len!=registers||plan.aliases.len!=registers||
+       plan.uses_objects&&plan.object_constants.len!=registers){return false;}
+    v.TypedValues extra=plan.extra_constants;
+    if(extra!=nil&&(extra.characters.len!=registers||extra.strings.len!=registers||
+       extra.signed_values.len!=registers||extra.unsigned_values.len!=registers||
+       extra.resources.len!=registers)){return false;}
+    if(plan.external_names.len!=plan.external_registers.len){return false;}
+    for(i32 bound:plan.external_registers){if(!register_index(bound,registers)){return false;}}
+    for(i32 result:plan.returned){if(!register_index(result,registers)){return false;}}
+    i32 count=plan.code.len;
+    bool[*] entries;
+    i32[*] prepared;
+    i32[*] available;
+    for(i32 entry=0;entry<=count;entry+=1){entries.append(false);}
+    for(i32 slot=0;slot<registers;slot+=1){prepared.append(0);available.append(0);}
+    for(ref instruction:plan.code){
+        i32 code=instruction.code;
+        if(code<1||code>39){return false;}
+        if(code==11||code==12){
+            if(instruction.target<0||instruction.target>count){return false;}
+            entries[instruction.target]=true;
+        }
+        if(code==15&&!register_index(instruction.a,plan.reset_scopes.len)){return false;}
+        if(code==13&&!register_index(instruction.b,plan.declarations.len)){return false;}
+        if(code==16&&(instruction.a<0||instruction.b<0||instruction.a>plan.returned.len-instruction.b)){return false;}
+        if(code!=11&&code!=15&&code!=16&&code!=35&&!register_index(instruction.a,registers)){return false;}
+        if(code!=5&&code!=11&&code!=12&&code!=14&&code!=15&&code!=16&&code!=17&&code!=24&&code!=34&&code!=35&&
+           !register_index(instruction.out,registers)){return false;}
+        if((code==2||code==7||code==8||code==21||code==23||code==27||code==28)&&
+           !register_index(instruction.b,registers)){return false;}
+    }
+    Instruction[*] compacted;
+    i32[*] remap;
+    i32 epoch=1;
+    i32 position;
+    for(ref next:plan.code){
+        bool starts_block=entries[position];
+        if(starts_block){epoch+=1;}
+        position+=1;
+        remap.append(compacted.len);
+        i32 opcode=next.code;
+        // BASE would only check a flag already known to be true in this block.
+        if(opcode==17&&prepared[next.a]==epoch){continue;}
+        if(opcode==14&&available[next.a]==epoch){continue;}
+        if(starts_block||!fuse_pair(compacted,plan.code,position-1)){compacted.append(next);}
+        if(opcode==5||opcode==14){available[next.a]=epoch;}
+        else if(opcode==13||opcode==36){available[next.out]=epoch;}
+        else if(opcode==15){
+            for(i32 local:plan.reset_scopes[next.a].registers){
+                if(!register_index(local,registers)){return false;}
+                available[local]=0;
+            }
+        }
+        if(opcode==17||opcode==10||opcode==38){prepared[next.a]=epoch;}
+        else if(opcode==21){prepared[next.out]=epoch;}
+        else if(opcode==36||opcode==32&&next.op==10||
+                opcode==7&&next.op>=18||opcode==18&&next.op>=36){prepared[next.out]=0;}
+        else if(opcode==11||opcode==12||opcode==16||opcode==6&&next.op>=20||
+                opcode==9&&next.op>=36||opcode==33&&next.op==10){epoch+=1;}
+    }
+    remap.append(compacted.len);
+    for(ref branch:compacted){
+        if(branch.code==11||branch.code==12){branch.target=remap[branch.target];}
+    }
+    plan.code=compacted;
+    return true;
+}
 fn compile(ast.Node node,Types types,const v.Value[] literals)Plan {
     Builder b=new(plan:new Plan(),types:types,expression:expression,statement:statement,literals:literals);
-    statement(b,new Scope(),node);return b.plan.failed?nil:b.plan;
+    statement(b,new Scope(),node);return b.plan.failed||!compact_plan(b.plan)?nil:b.plan;
 }
 
 class Result {bool used;bool returned;i32 offset;i32 count;v.Value[*] values;};
-class Machine {
-    v.Environment scope;
-    Plan plan;i32[*] values;bool[*] valid;bool[*] readonly;
-    bool[*] checked;v.Cell[*] cells;v.Value[*] arrays;
-    v.Numbers numbers;v.Cell[*] cached;
-    i32[*] slots;i32[*] starts;i32[*] lengths;i32[*] elements;bool[*] element_constants;
-    i32 cached_count;i32 element_count;
+struct RawRegister {
+    i64 signed_word;u64 unsigned_word;f64 real;
+    v.Cell cell;v.Value array;v.ArrayData buffer;v.Value object;v.Place binding;v.Cell field;
+    i32 integer;i32 slot;i32 length;i32 indexed_array;i32 indexed_offset;
+    i32 data_offset;i32 matrix_columns;
+    bool valid;bool readonly;bool checked;
 };
-fn number(v.Value value)i32{return value.type=="bool"?(value.flag?1:0):value.small_integer;}
+class Machine {
+    v.Environment scope;Plan plan;
+    RawRegister[*] registers;v.TypedValues extra;
+    v.Value[*] traversals;
+    v.Numbers numbers;v.Cell[*] cached;
+};
+fn from_register(i32 value,const str type)v.Value {
+    if(type=="i32"){return v.small_number(value);}
+    if(type=="bool"){return v.boolean(value!=0);}
+    return v.number(i256(value),type);
+}
+
+fn load_narrow(v.ArrayData buffer,i32 offset,i32 mode)i32 {
+    if(mode==4){return i32(buffer.i8_data[offset]);}
+    if(mode==5){return i32(buffer.i16_data[offset]);}
+    if(mode==6){return i32(buffer.u8_data[offset]);}
+    return i32(buffer.u16_data[offset]);
+}
+
+fn store_narrow(v.ArrayData buffer,i32 offset,i32 mode,i32 value) {
+    if(mode==4){buffer.i8_data[offset]=i8(value);}
+    else if(mode==5){buffer.i16_data[offset]=i16(value);}
+    else if(mode==6){buffer.u8_data[offset]=u8(value);}
+    else{buffer.u16_data[offset]=u16(value);}
+}
 fn cache(Machine m,v.Cell cell)i32{
     if(cell.numbers==m.numbers){return cell.number_index;}
-    i32 current=v.scalar_value(cell);i32 slot=m.cached_count;m.cached_count+=1;m.numbers.values[slot]=current;
-    cell.numbers=m.numbers;cell.number_index=slot;m.cached[slot]=cell;return slot;
+    i32 slot=m.cached.len;
+    if(slot==m.numbers.slots.len){
+        m.numbers.slots.append(v.RawNumber{});
+        if(m.numbers.extra!=nil){extend_extra(m.numbers.extra);}
+    }
+    i32 mode=register_mode(cell.value.type);
+    if(mode==5){m.numbers.extra.characters[slot]=cell.value.character;}
+    else if(mode==6){m.numbers.extra.strings[slot]=cell.value.text;}
+    else if(mode==7){m.numbers.extra.signed_values[slot]=cell.value.integer;}
+    else if(mode==8){m.numbers.extra.unsigned_values[slot]=v.unsigned_value(cell.value);}
+    else if(mode==9){m.numbers.extra.resources[slot]=cell.value.resource;}
+    else if(mode==3){m.numbers.slots[slot].signed_word=i64(cell.value.integer);}
+    else if(mode==4){m.numbers.slots[slot].unsigned_word=u64(cell.value.integer);}
+    else if(v.is_float(cell.value.type)){m.numbers.slots[slot].real=cell.value.real;}
+    else{m.numbers.slots[slot].integer=v.scalar_value(cell);}
+    cell.numbers=m.numbers;cell.number_index=slot;m.cached.append(cell);return slot;
 }
 fn prepare_array(Machine m,i32 slot){
-    if(m.checked[slot]){return;}
-    v.Value array=m.arrays[slot];v.check_value(array);
-    m.starts[slot]=m.element_count;m.lengths[slot]=array.items.len;
-    for(v.Cell cell:array.items){
-        assert(cell.alive,"invalidated binding");i32 element=m.element_count;m.element_count+=1;
-        m.elements[element]=cache(m,cell);m.element_constants[element]=cell.constant;
-    }
-    m.checked[slot]=true;
+    if(m.registers[slot].checked){return;}
+    v.Value array=m.registers[slot].array;
+    if(array==nil){array=v.array_owner(m.registers[slot].object);m.registers[slot].array=array;}
+    v.check_value(array);
+    m.registers[slot].length=array.array_length;
+    m.registers[slot].data_offset=array.array_offset;
+    m.registers[slot].matrix_columns=array.matrix_columns;
+    m.registers[slot].buffer=array.matrix_data!=nil?array.matrix_data:array.array_data;
+    m.registers[slot].checked=true;
 }
-fn execute_code(Machine m,i32[] values,bool[] valid,bool[] readonly,bool[] checked,
-                i32[] dense,i32[] slots,i32[] starts,i32[] lengths,const i32[] elements,const bool[] element_constants,
-                const Instruction[] instructions)Result {
+fn move_extra(v.TypedValues dst,i32 output,v.TypedValues src,i32 input,i32 mode){
+    if(mode==5){dst.characters[output]=src.characters[input];}
+    else if(mode==6){dst.strings[output]=src.strings[input];}
+    else if(mode==7){dst.signed_values[output]=src.signed_values[input];}
+    else if(mode==8){dst.unsigned_values[output]=src.unsigned_values[input];}
+    else{dst.resources[output]=src.resources[input];}
+}
+
+fn extra_element(v.ArrayData buffer,i32 offset,i32 mode,v.TypedValues regs,i32 slot,bool write){
+    if(mode==11){
+        if(write){buffer.char_data[offset]=regs.characters[slot];}else{regs.characters[slot]=buffer.char_data[offset];}
+    }else if(mode==12){
+        if(write){buffer.str_data[offset]=regs.strings[slot];}else{regs.strings[slot]=buffer.str_data[offset];}
+    }else if(mode==13){
+        if(write){buffer.i128_data[offset]=i128(regs.signed_values[slot]);}else{regs.signed_values[slot]=i256(buffer.i128_data[offset]);}
+    }else if(mode==14){
+        if(write){buffer.i256_data[offset]=regs.signed_values[slot];}else{regs.signed_values[slot]=buffer.i256_data[offset];}
+    }else if(mode==15){
+        if(write){buffer.u128_data[offset]=u128(regs.unsigned_values[slot]);}else{regs.unsigned_values[slot]=u256(buffer.u128_data[offset]);}
+    }else if(mode==16){
+        if(write){buffer.u256_data[offset]=regs.unsigned_values[slot];}else{regs.unsigned_values[slot]=buffer.u256_data[offset];}
+    }else{
+        if(write){buffer.resource_data[offset]=regs.resources[slot];}else{regs.resources[slot]=buffer.resource_data[offset];}
+    }
+}
+
+fn comparison(i32 ordering,i32 op) i32 {
+    return (op==11?ordering==0:op==12?ordering!=0:op==13?ordering<0:
+        op==14?ordering<=0:op==15?ordering>0:ordering>=0)?1:0;
+}
+
+fn extra_binary(v.TypedValues regs,RawRegister[] registers,i32 out,i32 a,i32 b,i32 mode,i32 op,i32 width){
+    if(mode==5){
+        char x=regs.characters[a];char y=regs.characters[b];
+        registers[out].integer=comparison(x<y?-1:x>y?1:0,op);
+    }else if(mode==6){
+        str sx=regs.strings[a];str sy=regs.strings[b];
+        if(op==1){regs.strings[out]=sx+sy;}
+        else{registers[out].integer=comparison(sx<sy?-1:sx>sy?1:0,op);}
+    }else if(mode==7){
+        i256 ix=regs.signed_values[a];i256 iy=regs.signed_values[b];
+        if(op==6||op==7){assert(iy>=0i256&&iy<i256(width),"invalid shift count");}
+        if(op>=11){registers[out].integer=comparison(ix<iy?-1:ix>iy?1:0,op);}
+        else{regs.signed_values[out]=op==1?ix+iy:op==2?ix-iy:op==3?ix*iy:op==4?ix/iy:
+            op==5?ix%iy:op==6?ix<<i32(iy):op==7?ix>>i32(iy):op==8?ix&iy:op==9?ix|iy:ix^iy;}
+    }else if(mode==8){
+        u256 ux=regs.unsigned_values[a];u256 uy=regs.unsigned_values[b];
+        if(op==6||op==7){assert(uy<u256(width),"invalid shift count");}
+        if(op>=11){registers[out].integer=comparison(ux<uy?-1:ux>uy?1:0,op);}
+        else{regs.unsigned_values[out]=op==1?ux+uy:op==2?ux-uy:op==3?ux*uy:op==4?ux/uy:
+            op==5?ux%uy:op==6?ux<<uy:op==7?ux>>uy:op==8?ux&uy:op==9?ux|uy:ux^uy;}
+    }else{
+        bool same=regs.resources[a]==regs.resources[b];
+        registers[out].integer=(op==11?same:!same)?1:0;
+    }
+}
+
+fn extra_value(v.TypedValues regs,i32 slot,const str type)v.Value {
+    i32 mode=register_mode(type);
+    if(mode==5){return v.character(regs.characters[slot]);}
+    if(mode==6){return v.text(regs.strings[slot]);}
+    if(mode==7){return v.number(regs.signed_values[slot],type);}
+    if(mode==8){return v.unsigned_number(regs.unsigned_values[slot],type);}
+    return new v.Value(type:type,resource:regs.resources[slot]);
+}
+
+fn field_transfer(Machine m,i32 location,i32 operand,i32 mode,bool write) {
+    v.Cell field=m.registers[location].field;
+    if(mode==10){
+        if(write){v.assign(v.location(field),v.copy(m.registers[operand].object));}
+        else{m.registers[operand].object=v.read(field);m.registers[operand].array=nil;m.registers[operand].checked=false;}
+    }else{
+        i32 slot=cache(m,field);
+        if(mode==0){
+            if(write){m.numbers.slots[slot].integer=m.registers[operand].integer;}else{m.registers[operand].integer=m.numbers.slots[slot].integer;}
+        }else if(mode<3){
+            if(write){m.numbers.slots[slot].real=m.registers[operand].real;}else{m.registers[operand].real=m.numbers.slots[slot].real;}
+        }else if(mode==3){
+            if(write){m.numbers.slots[slot].signed_word=m.registers[operand].signed_word;}else{m.registers[operand].signed_word=m.numbers.slots[slot].signed_word;}
+        }else if(mode==4){
+            if(write){m.numbers.slots[slot].unsigned_word=m.registers[operand].unsigned_word;}else{m.registers[operand].unsigned_word=m.numbers.slots[slot].unsigned_word;}
+        }else if(write){move_extra(m.numbers.extra,slot,m.extra,operand,mode);}
+        else{move_extra(m.extra,operand,m.numbers.extra,slot,mode);}
+    }
+}
+fn execute_extension(Machine m,i32 code,i32 out,i32 a,i32 b,i32 operation,i32 target) {
+    if(code==28){
+        if(target==10){
+            bool same=operators.equal(m.registers[a].object,m.registers[b].object);
+            m.registers[out].integer=(operation==11?same:!same)?1:0;
+        }else{
+            i32 shift_width=operation==6||operation==7?v.width(m.plan.types[a]):0;
+            extra_binary(m.extra,m.registers,out,a,b,target,operation,shift_width);
+        }
+    }
+    else if(code==29){
+        if(operation==7){m.extra.signed_values[out]=i256(i128(m.extra.signed_values[a]));}
+        else{m.extra.unsigned_values[out]=u256(u128(m.extra.unsigned_values[a]));}
+    }
+    else if(code==30){
+        if(operation==5){m.extra.characters[out]=chr(u32(m.registers[a].integer));}
+        else if(operation==6){m.extra.strings[out]=str(m.extra.characters[a]);}
+        else if(operation==7){
+            m.extra.signed_values[out]=target==7?m.extra.signed_values[a]:
+                target==8?i256(m.extra.unsigned_values[a]):target==4?i256(m.registers[a].unsigned_word):
+                target==3?i256(m.registers[a].signed_word):i256(m.registers[a].integer);
+        }else{
+            m.extra.unsigned_values[out]=target==8?m.extra.unsigned_values[a]:
+                target==7?u256(m.extra.signed_values[a]):target==4?u256(m.registers[a].unsigned_word):
+                target==3?u256(m.registers[a].signed_word):u256(m.registers[a].integer);
+        }
+    }
+    else if(code==31||code==40||code==41){
+        v.Value object=m.registers[a].object;
+        assert(object!=nil&&!object.vacant,"nil member receiver");
+        v.Cell member_cell=object.items[b];
+        m.registers[out].readonly=m.registers[a].readonly||member_cell.constant;
+        assert((code==31?target==0:code==40)||!m.registers[out].readonly,"write through const binding");
+        m.registers[out].field=member_cell;
+        if(code!=31){
+            field_transfer(m,out,target,operation,false);
+            m.registers[target].readonly=m.registers[out].readonly;
+        }
+    }
+    else if(code==32){
+        field_transfer(m,a,out,operation,false);
+        m.registers[out].readonly=m.registers[a].readonly;
+    }
+    else if(code==33){
+        field_transfer(m,out,a,operation,true);
+        if(operation==10){
+            for(ref field_cache:m.registers){field_cache.checked=false;}
+        }
+    }
+    else if(code==34){
+        v.Value traversed=m.registers[a].array;traversed.array_traversals+=1;m.traversals.append(traversed);
+    }
+    else if(code==35){
+        v.Value finished=m.traversals.pop();finished.array_traversals-=1;
+    }
+    else if(code==36){
+        v.Value view_owner=m.registers[a].array;
+        v.Cell view_cell=v.cell(view_owner,m.registers[a].readonly);
+        m.registers[out].binding=v.location(view_cell,m.registers[a].readonly,m.plan.types[out]);
+        m.registers[out].cell=view_cell;m.registers[out].object=view_owner;m.registers[out].array=view_owner;
+        m.registers[out].readonly=m.registers[a].readonly;m.registers[out].valid=true;m.registers[out].checked=false;
+    }
+    else if(code==37){m.registers[out].integer=m.extra.strings[a].len;}
+    else if(code==38){
+        if(!m.registers[a].checked){prepare_array(m,a);}
+        v.Value shape=m.registers[a].array;u64 total=u64(v.count(shape));
+        for(i32 dimension=1;dimension<operation&&total!=0u64;dimension+=1){
+            shape=v.array_owner(shape.array_values[0]);
+            v.check_value(shape);
+            total*=u64(v.count(shape));
+        }
+        m.registers[out].unsigned_word=total;
+    }
+    else if(code==39){
+        if(operation==3){
+            i64 signed_index=m.registers[a].signed_word;
+            assert(signed_index>=-2147483648i64&&signed_index<=2147483647i64,"array index out of bounds");
+            m.registers[out].integer=i32(signed_index);
+        }else if(operation==4){
+            u64 unsigned_index=m.registers[a].unsigned_word;
+            assert(unsigned_index<=2147483647u64,"array index out of bounds");
+            m.registers[out].integer=i32(unsigned_index);
+        }else if(operation==7){
+            i256 large_index=m.extra.signed_values[a];
+            assert(large_index>=-2147483648i256&&large_index<=2147483647i256,"array index out of bounds");
+            m.registers[out].integer=i32(large_index);
+        }else{
+            u256 large_unsigned_index=m.extra.unsigned_values[a];
+            assert(large_unsigned_index<=2147483647u256,"array index out of bounds");
+            m.registers[out].integer=i32(large_unsigned_index);
+        }
+    }
+    else if(code==22){
+        i32 narrow=operation;i32 integer=m.registers[a].integer;
+        i32 minimum=narrow==4?-128:narrow==5?-32768:0;
+        i32 maximum=narrow==4?127:narrow==5?32767:narrow==6?255:65535;
+        assert(integer>=minimum&&integer<=maximum,"integer overflow");
+        m.registers[out].integer=integer;
+    }
+    else if(code==25){
+        i64 word=m.registers[a].signed_word;
+        assert(word>=0i64&&word<=4294967295i64,"integer overflow");
+        m.registers[out].signed_word=word;
+    }
+    else if(code==27){
+        i32 word_op=operation;
+        if(target==3){
+            i64 sx=m.registers[a].signed_word;i64 sy=m.registers[b].signed_word;
+            if(word_op<=10){m.registers[out].signed_word=word_op==1?sx+sy:word_op==2?sx-sy:word_op==3?sx*sy:
+                word_op==4?sx/sy:word_op==5?sx%sy:word_op==8?sx&sy:word_op==9?sx|sy:sx^sy;}
+            else{m.registers[out].integer=(word_op==11?sx==sy:word_op==12?sx!=sy:word_op==13?sx<sy:word_op==14?sx<=sy:word_op==15?sx>sy:sx>=sy)?1:0;}
+        }else{
+            u64 ux=m.registers[a].unsigned_word;u64 uy=m.registers[b].unsigned_word;
+            if(word_op<=10){m.registers[out].unsigned_word=word_op==1?ux+uy:word_op==2?ux-uy:word_op==3?ux*uy:
+                word_op==4?ux/uy:word_op==5?ux%uy:word_op==8?ux&uy:word_op==9?ux|uy:ux^uy;}
+            else{m.registers[out].integer=(word_op==11?ux==uy:word_op==12?ux!=uy:word_op==13?ux<uy:word_op==14?ux<=uy:word_op==15?ux>uy:ux>=uy)?1:0;}
+        }
+    }
+    else if(code==26){
+        if(operation==3){m.registers[out].signed_word=i64(m.registers[a].integer);}
+        else{m.registers[out].unsigned_word=u64(m.registers[a].integer);}
+    }
+    else{assert(false,"invalid scalar instruction");}
+}
+
+fn copy_other_lane(Machine m,i32 out,i32 a,i32 mode) {
+    if(mode==3){m.registers[out].signed_word=m.registers[a].signed_word;}
+    else if(mode==4){m.registers[out].unsigned_word=m.registers[a].unsigned_word;}
+    else if(mode<10){move_extra(m.extra,out,m.extra,a,mode);}
+    else{m.registers[out].object=m.registers[a].object;m.registers[out].readonly=m.registers[a].readonly;}
+}
+fn read_other_lane(Machine m,i32 out,i32 a,i32 mode) {
+    if(mode<8){m.registers[out].signed_word=mode%2==1?m.registers[a].signed_word:m.numbers.slots[m.registers[a].slot].signed_word;}
+    else if(mode<10){m.registers[out].unsigned_word=mode%2==1?m.registers[a].unsigned_word:m.numbers.slots[m.registers[a].slot].unsigned_word;}
+    else if(mode>=20){
+        m.registers[out].object=m.registers[a].cell!=nil?v.read(m.registers[a].cell):m.registers[a].object;
+        m.registers[out].readonly=m.registers[a].readonly;
+    }else if(mode%2==1){move_extra(m.extra,out,m.extra,a,mode/2);}
+    else{move_extra(m.extra,out,m.numbers.extra,m.registers[a].slot,mode/2);}
+}
+fn write_other_lane(Machine m,i32 out,i32 a,i32 mode) {
+    if(mode<8){if(mode%2==1){m.registers[out].signed_word=m.registers[a].signed_word;}m.numbers.slots[m.registers[out].slot].signed_word=m.registers[a].signed_word;}
+    else if(mode<10){if(mode%2==1){m.registers[out].unsigned_word=m.registers[a].unsigned_word;}m.numbers.slots[m.registers[out].slot].unsigned_word=m.registers[a].unsigned_word;}
+    else if(mode>=20){
+        v.Value replacement=v.copy(m.registers[a].object);
+        if(m.registers[out].binding!=nil){v.assign(m.registers[out].binding,replacement);}
+        else{v.assign(v.location(m.registers[out].cell),replacement);}
+        m.registers[out].object=v.read(m.registers[out].cell);
+        m.registers[out].array=nil;
+        for(ref cache_index:m.registers){cache_index.checked=false;}
+    }else{
+        if(mode%2==1){move_extra(m.extra,out,m.extra,a,mode/2);}
+        move_extra(m.numbers.extra,m.registers[out].slot,m.extra,a,mode/2);
+    }
+}
+fn read_other_element(Machine m,i32 out,i32 a,i32 mode,v.ArrayData buffer,i32 index) {
+    if(mode==2){m.registers[out].real=f64(buffer.f32_data[index]);}
+    else if(mode==3){m.registers[out].integer=buffer.bool_data[index]?1:0;}
+    else if(mode<8){m.registers[out].integer=load_narrow(buffer,index,mode);}
+    else if(mode==8){m.registers[out].signed_word=buffer.i64_data[index];}
+    else if(mode==9){m.registers[out].signed_word=i64(buffer.u32_data[index]);}
+    else if(mode==10){m.registers[out].unsigned_word=buffer.u64_data[index];}
+    else if(mode<18){extra_element(buffer,index,mode,m.extra,out,false);}
+    else{
+        m.registers[out].object=m.registers[a].array.array_values[index];m.registers[out].array=nil;m.registers[out].checked=false;m.registers[out].readonly=m.registers[a].readonly;
+    }
+}
+fn transfer_other_element(Machine m,i32 out,i32 a,i32 mode,v.ArrayData buffer,i32 offset,i32 location,bool write) {
+    if(mode==2){if(write){buffer.f32_data[offset]=f32(m.registers[a].real);}else{m.registers[out].real=f64(buffer.f32_data[offset]);}}
+    else if(mode==3){if(write){buffer.bool_data[offset]=m.registers[a].integer!=0;}else{m.registers[out].integer=buffer.bool_data[offset]?1:0;}}
+    else if(mode<8){
+        if(write){store_narrow(buffer,offset,mode,m.registers[a].integer);}
+        else{m.registers[out].integer=load_narrow(buffer,offset,mode);}
+    }else if(mode==8){
+        if(write){buffer.i64_data[offset]=m.registers[a].signed_word;}else{m.registers[out].signed_word=buffer.i64_data[offset];}
+    }else if(mode==9){
+        if(write){buffer.u32_data[offset]=u32(m.registers[a].signed_word);}else{m.registers[out].signed_word=i64(buffer.u32_data[offset]);}
+    }else if(mode==10){
+        if(write){buffer.u64_data[offset]=m.registers[a].unsigned_word;}else{m.registers[out].unsigned_word=buffer.u64_data[offset];}
+    }else if(mode<18){extra_element(buffer,offset,mode,m.extra,write?a:out,write);}
+    else{
+        i32 owner_register=m.registers[location].indexed_array;
+        v.Value owner=m.registers[owner_register].array;
+        if(write){
+            v.assign(v.element_place(owner,offset),v.copy(m.registers[a].object));
+            for(ref element_cache:m.registers){element_cache.checked=false;}
+        }else{m.registers[out].object=owner.array_values[offset];m.registers[out].array=nil;m.registers[out].checked=false;m.registers[out].readonly=m.registers[owner_register].readonly;}
+    }
+}
+fn initialize_other_lane(Machine m,i32 out,i32 a,i32 b,i32 mode,i32 target) {
+    ast.Node declaration=m.plan.declarations[b];
+    if(m.registers[out].cell==nil){
+        str type=m.plan.types[out];
+        v.Value initial=target==10?v.copy(m.registers[a].object):
+            target>=5?extra_value(m.extra,a,type):from_register(0,type);
+        v.Place binding=v.declare(m.scope,declaration.text,initial,declaration.constant,declaration.declaration_id);
+        m.registers[out].cell=binding.slot;
+        if(target!=10){m.registers[out].slot=cache(m,binding.slot);}
+    }
+    if(target==3){m.registers[out].signed_word=m.registers[a].signed_word;m.numbers.slots[m.registers[out].slot].signed_word=m.registers[a].signed_word;}
+    else if(target==4){m.registers[out].unsigned_word=m.registers[a].unsigned_word;m.numbers.slots[m.registers[out].slot].unsigned_word=m.registers[a].unsigned_word;}
+    else if(target==10){
+        v.assign(v.location(m.registers[out].cell),v.copy(m.registers[a].object));
+        m.registers[out].object=v.read(m.registers[out].cell);
+    }else{
+        move_extra(m.extra,out,m.extra,a,target);
+        move_extra(m.numbers.extra,m.registers[out].slot,m.extra,a,target);
+    }
+    m.registers[out].valid=true;m.registers[out].readonly=mode!=0;
+}
+
+fn execute_code(Machine m,RawRegister[] registers,v.RawNumber[] dense,const Instruction[] instructions)Result {
     Result result=new(used:true);i32 pc;
-    while(pc<instructions.len){
-        Instruction instruction=instructions[pc];pc+=1;i32 code=instruction.code;i32 out=instruction.out;i32 a=instruction.a;i32 b=instruction.b;
-        if(code==1){values[out]=values[a];}
+    // The builder has finished patching the table before execution starts.
+    i32 instruction_count=instructions.len;
+    const i32 index_mask=2147483647;
+    while(pc<instruction_count){
+        // The finished plan has already validated jump targets and register indices.
+        // The mask preserves those values and makes their range explicit.
+        const i32 position=pc&index_mask;
+        i32 code;i32 mode;i32 raw_out;i32 raw_a;i32 raw_b;i32 target;
+        code,mode,raw_out,raw_a,raw_b,target=instructions[position].code,instructions[position].op,
+            instructions[position].out,instructions[position].a,instructions[position].b,instructions[position].target;
+        pc+=1;
+        const i32 out=raw_out&index_mask;
+        const i32 a=raw_a&index_mask;
+        const i32 b=raw_b&index_mask;
+        if(code==1){
+            i32 copy_mode=mode;
+            if(copy_mode==0){registers[out].integer=registers[a].integer;}
+            else if(copy_mode==1||copy_mode==2){registers[out].real=registers[a].real;}
+            else{copy_other_lane(m,out,a,copy_mode);}
+        }
+        else if(code==2&&target!=0){
+            i32 float_op=mode;
+            f64 real_left=registers[a].real;f64 real_right=registers[b].real;
+            if(float_op<=4){
+                if(target==2){
+                    f32 x=f32(real_left);f32 y=f32(real_right);
+                    registers[out].real=f64(float_op==1?x+y:float_op==2?x-y:float_op==3?x*y:x/y);
+                }else{registers[out].real=float_op==1?real_left+real_right:float_op==2?real_left-real_right:float_op==3?real_left*real_right:real_left/real_right;}
+            }else{
+                registers[out].integer=(float_op==11?real_left==real_right:float_op==12?real_left!=real_right:float_op==13?real_left<real_right:float_op==14?real_left<=real_right:float_op==15?real_left>real_right:real_left>=real_right)?1:0;
+            }
+        }
         else if(code==2){
             // Keep primitive arithmetic in this loop: a host function frame
             // per guest arithmetic instruction defeats the register plan.
-            i32 operation=instruction.op;i32 left=values[a];i32 right=values[b];
-            if(operation==1){values[out]=left+right;}else if(operation==2){values[out]=left-right;}
-            else if(operation==3){values[out]=left*right;}else if(operation==4){values[out]=left/right;}
-            else if(operation==5){values[out]=left%right;}else if(operation==6){values[out]=left<<right;}
-            else if(operation==7){values[out]=left>>right;}else if(operation==8){values[out]=left&right;}
-            else if(operation==9){values[out]=left|right;}else if(operation==10){values[out]=left^right;}
-            else if(operation==11){values[out]=left==right?1:0;}else if(operation==12){values[out]=left!=right?1:0;}
-            else if(operation==13){values[out]=left<right?1:0;}else if(operation==14){values[out]=left<=right?1:0;}
-            else if(operation==15){values[out]=left>right?1:0;}else {assert(operation==16,"invalid scalar opcode");values[out]=left>=right?1:0;}
+            i32 operation=mode;i32 left=registers[a].integer;i32 right=registers[b].integer;
+            if(operation==1){registers[out].integer=left+right;}else if(operation==2){registers[out].integer=left-right;}
+            else if(operation==3){registers[out].integer=left*right;}else if(operation==4){registers[out].integer=left/right;}
+            else if(operation==5){registers[out].integer=left%right;}else if(operation==6){registers[out].integer=left<<right;}
+            else if(operation==7){registers[out].integer=left>>right;}else if(operation==8){registers[out].integer=left&right;}
+            else if(operation==9){registers[out].integer=left|right;}else if(operation==10){registers[out].integer=left^right;}
+            else if(operation==11){registers[out].integer=left==right?1:0;}else if(operation==12){registers[out].integer=left!=right?1:0;}
+            else if(operation==13){registers[out].integer=left<right?1:0;}else if(operation==14){registers[out].integer=left<=right?1:0;}
+            else if(operation==15){registers[out].integer=left>right?1:0;}else {assert(operation==16,"invalid scalar opcode");registers[out].integer=left>=right?1:0;}
         }
-        else if(code==3){i32 input=values[a];i32 op=instruction.op;values[out]=op==19?(input==0?1:0):op==20?~input:op==2?-input:input;}
+        else if(code==3){i32 input=registers[a].integer;i32 op=mode;registers[out].integer=op==19?(input==0?1:0):op==20?~input:op==2?-input:input;}
         else if(code==4){
-            if(instruction.op==1){values[out]=values[a];}
-            else {values[out]=dense[slots[a]];}
+            i32 read_mode=mode;
+            if(read_mode<2){registers[out].integer=read_mode==1?registers[a].integer:dense[registers[a].slot].integer;}
+            else if(read_mode<6){registers[out].real=read_mode%2==1?registers[a].real:dense[registers[a].slot].real;}
+            else{read_other_lane(m,out,a,read_mode);}
         }
-        else if(code==5){assert(valid[a],"unknown or uninitialized variable");assert(!readonly[a],"write through const binding");}
-        else if(code==6){if(instruction.op==1){values[out]=values[a];if(m.cells[out]!=nil){dense[slots[out]]=values[a];}}else {dense[slots[out]]=values[a];}}
-        else if(code==7||code==8){
-            i32 index=values[b];if(index<0){index+=lengths[a];}
-            assert(index>=0&&index<lengths[a],"array index out of bounds");i32 element=starts[a]+index;i32 slot=elements[element];
-            if(code==7){values[out]=dense[slot];}
-            else {assert(!readonly[a]&&!element_constants[element],"write through const binding");slots[out]=slot;}
+        else if(code==5){assert(registers[a].valid,"unknown or uninitialized variable");assert(!registers[a].readonly,"write through const binding");}
+        else if(code==6){
+            i32 write_mode=mode;
+            if(write_mode<2){if(write_mode==1){registers[out].integer=registers[a].integer;}dense[registers[out].slot].integer=registers[a].integer;}
+            else if(write_mode<6){if(write_mode%2==1){registers[out].real=registers[a].real;}dense[registers[out].slot].real=registers[a].real;}
+            else{write_other_lane(m,out,a,write_mode);}
         }
-        else if(code==9){dense[slots[out]]=values[a];}
-        else if(code==10){if(!checked[a]){prepare_array(m,a);}values[out]=lengths[a];}
-        else if(code==11){pc=instruction.target;}
-        else if(code==12){if(values[a]==0){pc=instruction.target;}}
-        else if(code==13){
-            ast.Node declaration=instruction.declaration;
-            if(m.cells[out]==nil){
-                v.Value initial=m.plan.types[out]=="bool"?v.boolean(false):v.small_number(0);
-                v.Place binding=v.declare(m.scope,declaration.text,initial,declaration.constant,declaration.declaration_id);
-                m.cells[out]=binding.slot;slots[out]=cache(m,binding.slot);
+        else if(code==7||code==8||code==21){
+            i32 size=registers[a].length;
+            i32 index=registers[b].integer;if(index<0){index+=size;}
+            assert(index>=0&&index<size,"array index out of bounds");
+            if(code==21){
+                if(mode==0&&registers[a].matrix_columns>0){
+                    i32 width=registers[a].matrix_columns;
+                    registers[out].buffer=registers[a].buffer;
+                    registers[out].length=width;
+                    registers[out].data_offset=index*width;
+                    registers[out].matrix_columns=0;
+                }else{
+                    v.Value row_owner=v.array_owner(registers[a].array.array_values[index]);v.check_value(row_owner);
+                    if(mode!=0){registers[out].array=row_owner;}
+                    registers[out].length=row_owner.array_length;
+                    registers[out].data_offset=row_owner.array_offset;
+                    registers[out].matrix_columns=row_owner.matrix_columns;
+                    registers[out].buffer=row_owner.matrix_data!=nil?row_owner.matrix_data:row_owner.array_data;
+                }
+                registers[out].readonly=registers[a].readonly;registers[out].checked=true;
+            }else if(code==7){
+                i32 element_mode=mode;
+                v.ArrayData buffer;i32 read_offset;
+                buffer,read_offset=registers[a].buffer,registers[a].data_offset;
+                i32 element_index=read_offset+index;
+                if(element_mode==0){registers[out].integer=buffer.i32_data[element_index];}
+                else if(element_mode==1){registers[out].real=buffer.f64_data[element_index];}
+                else{read_other_element(m,out,a,element_mode,buffer,element_index);}
+            }else{
+                assert(!registers[a].readonly,"write through const binding");registers[out].indexed_array=a;registers[out].indexed_offset=index;
             }
-            values[out]=values[a];dense[slots[out]]=values[a];valid[out]=true;readonly[out]=instruction.op!=0;
         }
-        else if(code==14){assert(valid[a],"unknown or uninitialized variable");}
-        else if(code==15){for(i32 local:instruction.scope.registers){valid[local]=false;readonly[local]=false;}}
+        else if(code==9||code==18){
+            if(code==18&&(mode&1)!=0){assert(!registers[a].readonly,"write through const binding");}
+            bool write=code==9;
+            i32 location=write?out:a;
+            i32 storage=registers[location].indexed_array;
+            v.ArrayData target_buffer;i32 write_offset;
+            target_buffer,write_offset=registers[storage].buffer,registers[storage].data_offset;
+            i32 offset=write_offset+registers[location].indexed_offset;i32 target_mode=mode/2;
+            if(target_mode==0){if(write){target_buffer.i32_data[offset]=registers[a].integer;}else{registers[out].integer=target_buffer.i32_data[offset];}}
+            else if(target_mode==1){if(write){target_buffer.f64_data[offset]=registers[a].real;}else{registers[out].real=target_buffer.f64_data[offset];}}
+            else{transfer_other_element(m,out,a,target_mode,target_buffer,offset,location,write);}
+        }
+        else if(code==10){if(!registers[a].checked){prepare_array(m,a);}registers[out].integer=registers[a].length;}
+        else if(code==11){pc=target;}
+        else if(code==12){if(registers[a].integer==0){pc=target;}}
+        else if(code==13){
+            if(target>=3){initialize_other_lane(m,out,a,b,mode,target);continue;}
+            ast.Node declaration=m.plan.declarations[b];
+            if(registers[out].cell==nil){
+                str type=m.plan.types[out];
+                v.Value initial=v.is_float(type)?v.floating(0.0,type):from_register(0,type);
+                v.Place binding=v.declare(m.scope,declaration.text,initial,declaration.constant,declaration.declaration_id);
+                registers[out].cell=binding.slot;
+                registers[out].slot=cache(m,binding.slot);
+            }
+            if(target==0){registers[out].integer=registers[a].integer;dense[registers[out].slot].integer=registers[a].integer;}
+            else{registers[out].real=registers[a].real;dense[registers[out].slot].real=registers[a].real;}
+            registers[out].valid=true;registers[out].readonly=mode!=0;
+        }
+        else if(code==14){assert(registers[a].valid,"unknown or uninitialized variable");}
+        else if(code==15){for(i32 local:m.plan.reset_scopes[a].registers){registers[local].valid=false;registers[local].readonly=false;}}
         else if(code==16){
+            for(v.Value active:m.traversals){active.array_traversals-=1;}
             result.returned=true;result.offset=a;result.count=b;return result;
         }
-        else if(code==17){if(!checked[a]){prepare_array(m,a);}}
-        else {assert(code==18,"invalid scalar instruction");values[out]=dense[slots[a]];}
+        else if(code==17){if(!registers[a].checked){prepare_array(m,a);}}
+        else if(code==19){
+            i32 conversion_mode=mode;
+            registers[out].real=conversion_mode==3?registers[a].real:conversion_mode==2?f64(f32(registers[a].integer)):f64(registers[a].integer);
+        }
+        else if(code==20){registers[out].real=sqrt(registers[a].real);}
+        else if(code==23){
+            registers[out].indexed_array=a;registers[out].indexed_offset=registers[b].integer;registers[out].readonly=registers[a].readonly;
+        }
+        else if(code==24){assert(!registers[a].readonly,"write through const binding");}
+        else{execute_extension(m,code,out,a,b,mode,target);}
     }
     return result;
 }
 
 fn run(Plan plan,v.Environment scope)Result {
     Result result=new();Machine m=new(plan:plan,numbers:new v.Numbers(),scope:scope);
-    for(i32 i=0;i<plan.types.len;i+=1){m.values.append(plan.constants[i]);m.valid.append(plan.constant[i]);m.readonly.append(false);m.checked.append(false);m.cells.append(nil);m.arrays.append(nil);m.slots.append(-1);m.starts.append(0);m.lengths.append(0);}
+    for(i32 i=0;i<plan.types.len;i+=1){
+        v.Value object=plan.uses_objects?plan.object_constants[i]:nil;
+        m.registers.append(RawRegister{integer:plan.constants[i],real:plan.real_constants[i],
+            signed_word:plan.signed_constants[i],unsigned_word:plan.unsigned_constants[i],
+            valid:plan.constant[i],slot:-1,indexed_array:-1,object:object});
+    }
+    if(plan.extra_constants!=nil){
+        m.extra=new();
+        m.extra.characters=plan.extra_constants.characters;
+        m.extra.strings=plan.extra_constants.strings;
+        m.extra.signed_values=plan.extra_constants.signed_values;
+        m.extra.unsigned_values=plan.extra_constants.unsigned_values;
+        m.extra.resources=plan.extra_constants.resources;
+        m.numbers.extra=new();
+    }
     // Guard all assumptions before effects. Unsupported bindings use the AST path.
     for(i32 binding_index=0;binding_index<plan.external_names.len;binding_index+=1){
-        v.Place place=scope.find(plan.external_names[binding_index]);if(place==nil||!place.slot.alive){return result;}
+        v.Place place=scope.find(plan.external_names[binding_index]);if(place==nil||place.slot==nil||!place.slot.alive){return result;}
         v.Value value=place.slot.value;i32 binding_slot=plan.external_registers[binding_index];str expected=plan.types[binding_slot];
         if(value==nil||value.expired||value.type!=expected&&!v.array_matches(value.type,expected)){return result;}
         if(value.type=="i32"&&!value.small_valid){return result;}
-        m.cells[binding_slot]=place.slot;m.readonly[binding_slot]=place.constant||place.slot.constant;m.valid[binding_slot]=true;
-        if(array_type(expected)){m.arrays[binding_slot]=value;}
+        m.registers[binding_slot].cell=place.slot;m.registers[binding_slot].readonly=place.constant||place.slot.constant;m.registers[binding_slot].valid=true;
+        if(composite(expected)){
+            m.registers[binding_slot].object=value;m.registers[binding_slot].binding=place;
+            if(array_type(expected)){m.registers[binding_slot].array=v.array_owner(value);}
+        }
     }
-    // Reserve storage without reading or validating array elements. Actual
-    // validation stays at the first executed BASE/LENGTH instruction.
-    i64 capacity=i64(plan.external_registers.len)+i64(plan.local_count);i64 elements;
-    for(i32 array_slot:plan.external_registers){if(array_type(plan.types[array_slot])){elements+=i64(m.arrays[array_slot].items.len);}}
-    capacity+=elements;if(capacity>i64(65536)){return result;}
-    for(i32 reserved=0;reserved<i32(capacity);reserved+=1){m.numbers.values.append(0);m.cached.append(nil);}
-    for(i32 element=0;element<i32(elements);element+=1){m.elements.append(0);m.element_constants.append(false);}
-    for(i32 scalar_slot:plan.external_registers){if(scalar_type(plan.types[scalar_slot])){m.slots[scalar_slot]=cache(m,m.cells[scalar_slot]);}}
-    Result executed=execute_code(m,m.values,m.valid,m.readonly,m.checked,m.numbers.values,m.slots,m.starts,m.lengths,m.elements,m.element_constants,
-                                 plan.code);
-    for(i32 changed=0;changed<m.cached_count;changed+=1){v.Cell cell=m.cached[changed];v.materialize(cell);cell.numbers=nil;}
+    // Only scalar variables need register storage. Array instructions use the
+    // owner's buffer directly, with validation at the first BASE/LENGTH.
+    i64 capacity=i64(plan.external_registers.len)+i64(plan.local_count);
+    if(capacity>i64(65536)){return result;}
+    for(i32 reserved=0;reserved<i32(capacity);reserved+=1){
+        m.numbers.slots.append(v.RawNumber{});
+        if(m.numbers.extra!=nil){extend_extra(m.numbers.extra);}
+    }
+    for(i32 scalar_slot:plan.external_registers){if(scalar_type(plan.types[scalar_slot])){m.registers[scalar_slot].slot=cache(m,m.registers[scalar_slot].cell);}}
+    Result executed=execute_code(m,m.registers,m.numbers.slots,plan.code);
+    for(ref cell:m.cached){if(cell.numbers==m.numbers){v.materialize(cell);cell.numbers=nil;}}
     if(executed.returned){
         for(i32 result_index=0;result_index<executed.count;result_index+=1){
             i32 slot=plan.returned[executed.offset+result_index];
-            executed.values.append(plan.types[slot]=="bool"?v.boolean(m.values[slot]!=0):v.small_number(m.values[slot]));
+            str type=plan.types[slot];
+            if(composite(type)){executed.values.append(v.copy(m.registers[slot].object));}
+            else if(register_mode(type)>=5){executed.values.append(extra_value(m.extra,slot,type));}
+            else if(wide_mode(type)==3){executed.values.append(v.number(i256(m.registers[slot].signed_word),type));}
+            else if(wide_mode(type)==4){executed.values.append(v.number(i256(m.registers[slot].unsigned_word),type));}
+            else{executed.values.append(v.is_float(type)?v.floating(m.registers[slot].real,type):from_register(m.registers[slot].integer,type));}
         }
     }
     return executed;

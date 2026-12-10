@@ -1,0 +1,16 @@
+// coding: utf-8
+// test: {"phase":"run"}
+i32 number=7;
+fn global_slot() i32& { return number; }
+class Counter {
+    i32 value;
+    fn slot() i32& { return this.value; }
+    fn forward() i32& { return slot(); }
+    fn read() const i32& { return value; }
+};
+Counter counter=new(value:8);
+counter.slot()+=4;
+counter.forward()=13;
+global_slot()=counter.read();
+assert(number==13 && global_slot()==13);
+out("ok\n");

@@ -1,0 +1,54 @@
+// coding: utf-8
+
+fn weight(i32 index) f64 {
+    i32 doubled = index * 2;
+    return f64(doubled) + 1.0;
+}
+
+fn sum(const f64[,] table) f64 {
+    f64 total;
+    for (i32 i = 0; i < 2; i += 1) {
+        total += table[i, -1] * weight(i);
+    }
+    return total;
+}
+
+f64[2, 2] table = [[0.0, 2.0], [0.0, 4.0]];
+assert(sum(table) == 14.0);
+
+f32[*] values = [f32(1.0), f32(2.0), f32(3.0)];
+for (ref value : values) {
+    value += f32(2.0);
+    if (value == f32(4.0)) { continue; }
+    value *= f32(2.0);
+}
+assert(values[0] == f32(6.0) && values[1] == f32(4.0) && values[2] == f32(10.0));
+
+const f64[2] limits = [4.0, 16.0];
+f64 roots;
+for (ref limit : limits) { roots += sqrt(limit); }
+assert(roots == 6.0);
+
+u8[*] bytes = [u8(10), u8(20), u8(30)];
+for (ref byte : bytes) { byte += u8(2); }
+assert(bytes[0] == u8(12) && bytes[-1] == u8(32));
+
+i16[2,2] narrow = [[i16(1),i16(2)],[i16(3),i16(4)]];
+i16 combined;
+for (i32 row_index = 0; row_index < 2; row_index += 1) {
+    combined += narrow[row_index, -1];
+}
+assert(combined == i16(6));
+
+i64[*] signed = [9007199254740993i64, -2i64];
+for (ref word : signed) { word += i64(1); }
+assert(signed[0] == 9007199254740994i64 && signed[1] == -1i64);
+
+u32[*] words = [4294967293u32];
+for (ref bits : words) { bits += u32(2); }
+assert(words[0] == 4294967295u32);
+
+u64[*] unsigned = [18446744073709551613u64];
+for (ref wide : unsigned) { wide += u64(2); }
+assert(unsigned[-1] == 18446744073709551615u64);
+out("ok\n");

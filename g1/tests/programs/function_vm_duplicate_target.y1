@@ -1,0 +1,7 @@
+// test: {"error":"duplicate assignment target"}
+fn update(i32[] first, i32[] second) i32 {
+    first[0], second[-1] = 1, 2;
+    return first[0];
+}
+i32[1] values;
+i32 invalid = update(values, values);

@@ -44,6 +44,7 @@ _Noreturn void y_fail(Y *y, YLoc loc, const char *format, ...) {
     vsnprintf(y->error, sizeof(y->error), format, ap);
     va_end(ap);
     y->error_loc = loc;
+    y->each = NULL;
     y->saved_location_node=NULL;y->saved_location_cell=NULL;
     if(y->scalar_context) y_flush_scalar(y);
     y->scalar_running=false;++y->scalar_epoch;

@@ -1,0 +1,36 @@
+struct Point { i32 x; };
+class Box { i32 value; };
+i32[*] numbers = [1, 2, 3];
+for (ref number : numbers) {
+    if (number == 2) { continue; }
+    number += 10;
+}
+assert(numbers[0] == 11 && numbers[1] == 2 && numbers[2] == 13);
+Point[*] points = [Point{x: 40}];
+for (ref point : points) { point.x += 2; }
+assert(points[0].x == 42);
+Box[*] boxes = [new Box(value: 1)];
+for (ref entry : boxes) { entry = new Box(value: 42); }
+assert(boxes[0].value == 42);
+i32[2,2] matrix = [[1, 2], [3, 4]];
+for (ref row : matrix) { row[1] += 10; }
+for (ref item : matrix[1]) { item += 1; }
+assert(matrix[0,1] == 12 && matrix[1,1] == 15);
+const i32[2] limits = [2, 3];
+i32 total;
+for (ref fixed : limits) { total += fixed; }
+for (i32 copy : numbers) {
+    total += copy;
+    copy = 0;
+}
+assert(total == 31);
+assert(numbers[0] == 11 && numbers[2] == 13);
+fn first() i32 {
+    for (ref number : numbers) { return number; }
+    return 0;
+}
+assert(first() == 11);
+for (ref number : numbers) { break; }
+numbers.append(99);
+assert(numbers[3] == 99);
+out("ok\n");

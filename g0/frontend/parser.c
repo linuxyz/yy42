@@ -4,11 +4,14 @@
 
 static YToken *peek(Y *y, size_t n) {
     size_t i = y->cursor + n;
-    return y->tokens.data[i < y->tokens.size ? i : y->tokens.size - 1];
+    return &y->tokens.data[i < y->tokens.size ? i : y->tokens.size - 1];
+}
+static bool spelling(YToken token, const char *text) {
+    return token.kind != YT_STRING && token.kind != YT_CHARACTER &&
+           y_text_eq(token.text, (YText){(char *)text, strlen(text)});
 }
 static bool at(Y *y, const char *s) {
-    YToken *t = peek(y, 0);
-    return t->kind != YT_STRING && t->kind != YT_CHARACTER && !strcmp(t->text.data, s);
+    return spelling(*peek(y, 0), s);
 }
 static YToken take(Y *y) {
     YToken t = *peek(y, 0);
@@ -27,7 +30,8 @@ static YToken need(Y *y, const char *s) {
         YToken *token = peek(y, 0);
         if (token->kind == YT_END)
             y_fail(y, token->loc, "[E0001] expected '%s' before end of file", s);
-        y_fail(y, token->loc, "[E0001] expected '%s', got '%s'", s, token->text.data);
+        int length = token->text.size < 100 ? (int)token->text.size : 100;
+        y_fail(y, token->loc, "[E0001] expected '%s', got '%.*s'", s, length, token->text.data);
     }
     return take(y);
 }
@@ -50,7 +54,7 @@ static void ending(Y *y) {
 }
 static const char *identifier(Y *y) {
     YToken t = take(y);
-    if (t.kind != YT_WORD || !strcmp(t.text.data, "_") || t.text.data[0] == '$')
+    if (t.kind != YT_WORD || spelling(t, "_") || t.text.data[0] == '$')
         y_fail(y, t.loc, "expected identifier");
     static const char *reserved[] = {
         "and",    "async", "await",  "box",     "enum",    "from",  "goto",     "impl",   "let",
@@ -62,14 +66,18 @@ static const char *identifier(Y *y) {
         "while",  "for",   "switch", "case",    "default", "break", "continue", "import", "as",
         "extern", "sizeof"};
     for (size_t i = 0; i < sizeof(reserved) / sizeof(*reserved); ++i)
-        if (!strcmp(t.text.data, reserved[i]))
-            y_fail(y, t.loc, "reserved identifier: %s", t.text.data);
-    return t.text.data;
+        if (spelling(t, reserved[i]))
+            y_fail(y, t.loc, "reserved identifier: %s", reserved[i]);
+    return y_string(y, t.text.data, t.text.size);
 }
 static YNode *node(Y *y, YNodeKind kind, YToken t) {
     YNode *n = y_alloc(y, sizeof(*n));
     n->kind = kind;
     n->token = t;
+    if (kind != YN_LITERAL)
+        n->token.text = (YText){"", 0};
+    else if (t.kind == YT_WORD || t.kind == YT_NUMBER)
+        n->token.text.data = y_string(y, t.text.data, t.text.size);
     n->field = -1;
     return n;
 }
@@ -95,9 +103,14 @@ static bool result_start(Y *y) {
         return true;
     if (t->kind != YT_WORD)
         return false;
-    if (y_type(y, t->text.data))
+    char type_name[257];
+    if (t->text.size >= sizeof(type_name))
+        return false;
+    memcpy(type_name, t->text.data, t->text.size);
+    type_name[t->text.size] = 0;
+    if (y_type(y, type_name))
         return true;
-    return peek(y, 1)->kind == YT_WORD || !strcmp(peek(y, 1)->text.data, ".");
+    return peek(y, 1)->kind == YT_WORD || spelling(*peek(y, 1), ".");
 }
 static YType *type(Y *y) {
     YType *base = y_alloc(y, sizeof(*base));
@@ -129,7 +142,7 @@ static YType *type(Y *y) {
         YToken t = take(y);
         if (t.kind != YT_WORD)
             y_fail(y, t.loc, "expected type");
-        base->name = t.text.data;
+        base->name = y_string(y, t.text.data, t.text.size);
         while (eat(y, ".")) {
             const char *part = identifier(y);
             size_t a = strlen(base->name), b = strlen(part);
@@ -201,20 +214,20 @@ static YNode *primary(Y *y) {
     YToken t = take(y);
     YNode *n = node(y, YN_LITERAL, t);
     if (t.kind == YT_NUMBER || t.kind == YT_STRING || t.kind == YT_CHARACTER ||
-        !strcmp(t.text.data, "true") || !strcmp(t.text.data, "false") ||
-        !strcmp(t.text.data, "nil"))
+        spelling(t, "true") || spelling(t, "false") ||
+        spelling(t, "nil"))
         return n;
-    if (!strcmp(t.text.data, "(")) {
+    if (spelling(t, "(")) {
         n = expression(y, 0);
         need(y, ")");
         return n;
     }
-    if (!strcmp(t.text.data, "[")) {
+    if (spelling(t, "[")) {
         n->kind = YN_ARRAY;
         n->body = expressions(y, "]", NULL);
         return n;
     }
-    if (!strcmp(t.text.data, "new")) {
+    if (spelling(t, "new")) {
         n->kind = YN_NEW;
         if (!at(y, "("))
             n->syntax = type(y);
@@ -222,15 +235,15 @@ static YNode *primary(Y *y) {
         n->body = expressions(y, ")", &n->labels);
         return n;
     }
-    if (!strcmp(t.text.data, "sizeof")) {
+    if (spelling(t, "sizeof")) {
         n->kind = YN_SIZEOF;
         need(y, "(");
         n->syntax = type(y);
         need(y, ")");
         return n;
     }
-    if (!strcmp(t.text.data, "+") || !strcmp(t.text.data, "-") || !strcmp(t.text.data, "!") ||
-        !strcmp(t.text.data, "~") || !strcmp(t.text.data, "*")) {
+    if (spelling(t, "+") || spelling(t, "-") || spelling(t, "!") ||
+        spelling(t, "~") || spelling(t, "*")) {
         n->kind = YN_UNARY;
         n->op = t.text.data;
         n->a = expression(y, 13);
@@ -239,8 +252,8 @@ static YNode *primary(Y *y) {
     if (t.kind != YT_WORD)
         y_fail(y, t.loc, "expected expression");
     n->kind = YN_NAME;
-    n->name = t.text.data;
-    if (at(y, "[") && !strcmp(peek(y, 1)->text.data, "*")) {
+    n->name = y_string(y, t.text.data, t.text.size);
+    if (at(y, "[") && spelling(*peek(y, 1), "*")) {
         --y->cursor;
         n->syntax = type(y);
         need(y, "(");
@@ -389,16 +402,16 @@ static bool declaration(Y *y) {
     if (peek(y, 0)->kind != YT_WORD)
         return false;
     size_t i = 1;
-    while (!strcmp(peek(y, i)->text.data, ".")) {
+    while (spelling(*peek(y, i), ".")) {
         i += 2;
     }
-    while (!strcmp(peek(y, i)->text.data, "[")) {
+    while (spelling(*peek(y, i), "[")) {
         int depth = 1;
         ++i;
         while (depth && peek(y, i)->kind != YT_END) {
-            if (!strcmp(peek(y, i)->text.data, "["))
+            if (spelling(*peek(y, i), "["))
                 ++depth;
-            if (!strcmp(peek(y, i)->text.data, "]"))
+            if (spelling(*peek(y, i), "]"))
                 --depth;
             ++i;
         }
@@ -418,7 +431,7 @@ static YNode *simple(Y *y, bool header) {
         y_push(y, &n->left, expression(y, 0));
         while (eat(y, ","))
             y_push(y, &n->left, expression(y, 0));
-        const char *op = peek(y, 0)->text.data;
+        const char *op = peek(y, 0)->kind == YT_SYMBOL ? peek(y, 0)->text.data : "";
         size_t z = strlen(op);
         if (!strcmp(op, "=") || z > 1 && op[z - 1] == '=' && strcmp(op, "==") && strcmp(op, "!=") &&
                                     strcmp(op, "<=") && strcmp(op, ">=")) {
@@ -447,12 +460,12 @@ static YNode *statement(Y *y) {
         return n;
     if (at(y, "{"))
         return block(y);
-    if (at(y, "fn") && strcmp(peek(y, 1)->text.data, "("))
+    if (at(y, "fn") && !spelling(*peek(y, 1), "("))
         return function(y, false, NULL);
-    if (at(y, "struct") || at(y, "class") && !strcmp(peek(y, 2)->text.data, "{")) {
+    if (at(y, "struct") || at(y, "class") && spelling(*peek(y, 2), "{")) {
         take(y);
         n->kind = YN_TYPE;
-        n->is_class = !strcmp(t.text.data, "class");
+        n->is_class = spelling(t, "class");
         n->name = identifier(y);
         need(y, "{");
         lines(y);
@@ -559,7 +572,13 @@ static YNode *statement(Y *y) {
         n->kind = YN_FOR;
         need(y, "(");
         lines(y);
-        if (!at(y, ";"))
+        if (eat(y, "ref")) {
+            n->ref_each = true;
+            n->first = node(y, YN_VARIABLE, *peek(y, 0));
+            n->first->name = identifier(y);
+            if (!strcmp(n->first->name, "_")) y_fail(y, n->token.loc, "ref requires a binding name");
+            if (!at(y, ":")) y_fail(y, n->token.loc, "expected ':' after ref binding");
+        } else if (!at(y, ";"))
             n->first = simple(y, true);
         if (eat(y, ":")) {
             n->kind = YN_EACH;
@@ -618,12 +637,12 @@ static YNode *statement(Y *y) {
                 size_t i = 0;
                 int depth = 0;
                 do {
-                    const char *s = peek(y, i++)->text.data;
-                    if (!strcmp(s, "("))
+                    YToken next = *peek(y, i++);
+                    if (spelling(next, "("))
                         ++depth;
-                    else if (!strcmp(s, ")"))
+                    else if (spelling(next, ")"))
                         --depth;
-                    else if (!strcmp(s, ",") && depth == 1)
+                    else if (spelling(next, ",") && depth == 1)
                         grouped = true;
                 } while (depth && peek(y, i)->kind != YT_END);
             }
@@ -639,7 +658,7 @@ static YNode *statement(Y *y) {
         return n;
     }
     if (eat(y, "break") || eat(y, "continue")) {
-        n->kind = !strcmp(t.text.data, "break") ? YN_BREAK : YN_CONTINUE;
+        n->kind = spelling(t, "break") ? YN_BREAK : YN_CONTINUE;
         ending(y);
         return n;
     }
@@ -653,5 +672,9 @@ YNode *y_parse(Y *y, YText source, const char *file) {
         y_push(y, &root->body, statement(y));
         lines(y);
     }
+    y1_free(y_runtime(y), y->tokens.data);
+    y->tokens = (YTokenList){0};
+    y1_free(y_runtime(y), y->lex_source);
+    y->lex_source = NULL;
     return root;
 }

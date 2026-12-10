@@ -1,0 +1,5 @@
+// coding: utf-8
+// test: {"phase":"compile","error":"structure method requires writable receiver"}
+struct Counter { i32 value; fn get() i32 { return value; } };
+const Counter fixed=Counter{value:1};
+fn() i32 callback=fixed.get;

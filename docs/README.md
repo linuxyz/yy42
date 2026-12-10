@@ -2,7 +2,7 @@
 
 | 内容 | 文档 |
 | --- | --- |
-| g0、g0c、g1、g1c 的共用规则、实现差异与交叉验证 | [Y1 工具链总览](TOOLCHAIN-OVERVIEW.md) |
+| g0、g0c、g0x、g1、g1c 的入口、backend、runtime 与自举 | [Y1 工具链总览](TOOLCHAIN-OVERVIEW.md) |
 | 编译错误和警告的稳定编号 | [编译诊断编号](DIAGNOSTICS.md) |
 | 编辑器实时诊断与未保存文件检查 | [Y1 语言服务器](LSP.md) |
 | g0 构建、执行与范围 | [g0 README](../g0/README.md) |
@@ -13,6 +13,6 @@
 | 公共运行库与内建扩展 | [运行库](RUNTIME.md)、[增加内建](ADDING_BUILTINS.md)、[签名清单](BUILTINS.md) |
 | 示例与边界测试 | [示例](../examples/README.md)、[测试说明](../tests/corners/README.md) |
 
-语言定义见 [Y0](../NFR-Y0.md)、[Y1](../NFR-Y1.md)，紧凑编码规则见 [AGENT-y1.md](../AGENT-y1.md)。当前实现的能力边界以各实现 README 为准。
+语言定义见 [Y0](../NFR-Y0.md)、[Y1](../NFR-Y1.md)，紧凑编码规则见 [AGENTS-y1.md](../AGENTS-y1.md)。当前实现的能力边界以各实现 README 为准。
 
 开发记录、阶段测量与参考实现集中在 [reference](reference/README.md)，不作为当前接口或构建说明。

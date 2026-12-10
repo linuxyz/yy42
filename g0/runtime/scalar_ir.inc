@@ -340,7 +340,13 @@ static void scalar_run_plan(Y *y,YScalarPlan *plan,YFlow *result) {
                 YCPacked*p=&c->packed[symbol];
                 if(!p->storage){for(size_t i=0;i<array->size;++i)p->values[i]=y_item_integer(array,i);p->size=array->size;p->storage=array;}
                 if(instruction->op==IR_GET)c->values[out]=p->values[offset];else frame->scalar_dense_locations[out]=&p->values[offset];
-            } else {YCell *cell=y_item(y,array,offset);if(instruction->op==IR_GET)c->values[out]=y_cell_integer(cell);else {c->locations[out]=cell;frame->scalar_dense_locations[out]=NULL;}}break;
+            } else if(instruction->op==IR_GET){
+                c->values[out]=y_item_integer(array,offset);
+            } else {
+                c->locations[out]=y_item(y,array,offset);
+                frame->scalar_dense_locations[out]=NULL;
+            }
+            break;
         }
         /* The general multidimensional locator evaluates index trees through
            language cells. Materialize current registers before that boundary. */

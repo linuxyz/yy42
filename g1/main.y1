@@ -31,15 +31,15 @@ else {
         lexer.Scanner scanned = lexer.scan(pending);
         if (scanned.error=="unterminated raw string" || scanned.error=="unterminated block comment") { continue; }
         i32 balance;
-        for (tok.Token token : scanned.output) {
-            if (token.kind != tok.SYMBOL) { continue; }
-            if (token.text == "(" || token.text == "[" || token.text == "{") { balance += 1; }
-            if (token.text == ")" || token.text == "]" || token.text == "}") { balance -= 1; }
+        for (i32 token = 0; token < scanned.count(); token += 1) {
+            if (scanned.kind(token) != tok.SYMBOL) { continue; }
+            if (scanned.matches(token, "(") || scanned.matches(token, "[") || scanned.matches(token, "{")) { balance += 1; }
+            if (scanned.matches(token, ")") || scanned.matches(token, "]") || scanned.matches(token, "}")) { balance -= 1; }
         }
         if (balance > 0) { continue; }
-        parser.Parsed checked = parser.parse(pending);
+        parser.Parsed checked = parser.parse_scanned(scanned, false);
         if (checked.error != "") { err("g1: " + checked.error + "\n"); pending = ""; continue; }
-        runtime.run(interpreter, pending); pending = "";
+        runtime.run_parsed(interpreter, checked); pending = "";
     }
     assert(pending == "", "incomplete REPL input");
 }

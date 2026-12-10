@@ -8,45 +8,85 @@ import ./operators as op;
 import ./host_support as h;
 import ./diagnostics;
 
-class Entry {str name;str type;v.Value value;ast.Node definition;bool readonly;bool local_position;};
+class Entry {str name;str type;v.Value value;ast.Node definition;bool readonly;bool local_position;Entry previous;};
+fn _name_bucket(const str name)i32 {
+    for(char first:name){return i32(ord(first)%u32(31));}
+    return 0;
+}
 class Scope {
     Entry[*] entries;Scope parent;
+    Entry[31] heads;
     str[*] import_names;Scope[*] imported_scopes;
+    fn local(const str name)Entry {
+        Entry candidate=this.heads[_name_bucket(name)];
+        while(candidate!=nil){
+            if(candidate.name==name){return candidate;}
+            candidate=candidate.previous;
+        }
+        return nil;
+    }
     fn find(const str name)Entry {
-        for(i32 i=this.entries.len-1;i>=0;i-=1){if(this.entries[i].name==name){return this.entries[i];}}
+        Entry entry=this.local(name);
+        if(entry!=nil){return entry;}
         return this.parent==nil?nil:this.parent.find(name);
     }
     fn bind(const str name,const str type,v.Value value=nil,ast.Node definition=nil,bool readonly=false,bool local_position=false){
-        this.entries.append(new Entry(name:name,type:type,value:value,definition:definition,readonly:readonly,local_position:local_position));
+        i32 slot=_name_bucket(name);
+        Entry entry=new(name:name,type:type,value:value,definition:definition,readonly:readonly,
+            local_position:local_position,previous:this.heads[slot]);
+        this.heads[slot]=entry;this.entries.append(entry);
+    }
+    fn unbind(i32 offset) {
+        Entry removed=this.entries[offset];
+        i32 bucket=_name_bucket(removed.name);
+        if(this.heads[bucket]==removed){this.heads[bucket]=removed.previous;}
+        else{
+            Entry link=this.heads[bucket];
+            while(link.previous!=removed){link=link.previous;}
+            link.previous=removed.previous;
+        }
+        for(i32 at=offset+1;at<this.entries.len;at+=1){this.entries[at-1]=this.entries[at];}
+        this.entries.pop();
     }
     fn import_scope(const str name,Scope module){
         this.import_names.append(name);this.imported_scopes.append(module);
     }
-    fn find_import(const str name)Scope {
-        for(i32 entry_index=this.entries.len-1;entry_index>=0;entry_index-=1){
-            Entry entry=this.entries[entry_index];
-            if(entry.name==name){
-                if(entry.type=="@module"){
-                    for(i32 alias=this.import_names.len-1;alias>=0;alias-=1){
-                        if(this.import_names[alias]==name){return this.imported_scopes[alias];}
-                    }
-                }
-                return nil;
+    fn exports()Scope {
+        Scope result=new();
+        for(ref entry:this.entries){
+            if(entry.type!="@module"&&substr(entry.name,0,1)!="_"){
+                result.bind(entry.name,entry.type,entry.value,entry.definition,entry.readonly,entry.local_position);
             }
+        }
+        return result;
+    }
+    fn find_import(const str name)Scope {
+        Entry entry=this.local(name);
+        if(entry!=nil){
+            if(entry.type=="@module"){
+                for(i32 alias=this.import_names.len-1;alias>=0;alias-=1){
+                    if(this.import_names[alias]==name){return this.imported_scopes[alias];}
+                }
+            }
+            return nil;
         }
         return this.parent==nil?nil:this.parent.find_import(name);
     }
     fn overloads(const str name)ast.Node[*] {
         ast.Node[*] result;
-        bool found;
-        for(Entry entry:this.entries){
+        Entry entry=this.local(name);
+        if(entry==nil){if(this.parent!=nil){return this.parent.overloads(name);}return result;}
+        while(entry!=nil){
             if(entry.name==name){
-                found=true;
-                if(entry.definition==nil||entry.definition.kind!="function"){result=[];}
-                else{result.append(entry.definition);}
+                if(entry.definition==nil||entry.definition.kind!="function"){break;}
+                result.append(entry.definition);
             }
+            entry=entry.previous;
         }
-        if(!found&&this.parent!=nil){return this.parent.overloads(name);}
+        for(i32 first=0;first<result.len/2;first+=1){
+            i32 last=result.len-1-first;
+            result[first],result[last]=result[last],result[first];
+        }
         return result;
     }
 };
@@ -89,9 +129,13 @@ fn literal(ast.Node node)v.Value {
     if(node.text=="true"||node.text=="false"){return v.boolean(node.text=="true");}
     if(node.text=="nil"){return new v.Value();}return op.literal_number(node.text);
 }
+fn literal_type(ast.Node node)str {
+    if(node.type==""){node.type=literal(node).type;}
+    return node.type;
+}
 fn fold(ast.Node node,v.Value value){
     node.kind="literal";node.type=value.type;node.token_kind=tok.NUMBER;node.literal_id=-1;
-    if(v.is_integer(value.type)){node.text=v.integer_text(value.integer)+value.type;}
+    if(v.is_integer(value.type)){node.text=v.numeric_text(value)+value.type;}
     else if(value.type=="bool"){node.text=value.flag?"true":"false";node.token_kind=tok.NAME;}
     else if(value.type=="char"){node.text=str(value.character);node.token_kind=tok.CHARACTER;}
     else{assert(false,"unsupported folded constant type: "+value.type);}
@@ -152,9 +196,11 @@ fn normalize(Checker checker,const str spelling,Scope scope)str {
         }
         return canonical;
     }
-    i32 bracket=index(spelling,"[");str base=bracket<0?spelling:substr(spelling,0,bracket);str suffix=bracket<0?"":substr(spelling,bracket);
+    i32 bracket=v.array_start(spelling);str base=bracket<0?spelling:substr(spelling,0,bracket);str suffix=bracket<0?"":substr(spelling,bracket);
     Entry alias=scope.find(base);
-    if(alias!=nil&&alias.definition!=nil&&alias.definition.kind=="alias"){base=alias.type;}
+    if(alias!=nil&&alias.definition!=nil&&alias.definition.kind=="alias"){
+        base=index(alias.type,"fn(")==0&&suffix!=""?"("+alias.type+")":alias.type;
+    }
     str result=base;i32 cursor;
     while(cursor<length(suffix)){
         assert(substr(suffix,cursor,1)=="[","invalid array type");result+="[";cursor+=1;i32 start=cursor;
@@ -163,9 +209,14 @@ fn normalize(Checker checker,const str spelling,Scope scope)str {
             if(part==","||part=="]"){
                 str dimension=substr(suffix,start,cursor-start);
                 if(dimension!=""&&dimension!="*"){
-                    v.Value count=checker.constant(checker,expression(dimension),scope);
-                    assert(count!=nil&&count.type=="i32"&&count.integer>i256(0),"array dimension requires positive constant i32");
-                    result+=v.integer_text(count.integer);
+                    i32 decimal=op.decimal_i32(dimension);
+                    if(decimal<0){
+                        v.Value count=checker.constant(checker,expression(dimension),scope);
+                        assert(count!=nil&&count.type=="i32"&&count.integer>i256(0),"array dimension requires positive constant i32");
+                        decimal=i32(count.integer);
+                    }
+                    assert(decimal>0,"array dimension requires positive constant i32");
+                    result+=sprintf("%d",decimal);
                 }else{result+=dimension;}
                 result+=part;cursor+=1;start=cursor;if(part=="]"){break;}
             }else{cursor+=1;}
@@ -193,9 +244,31 @@ fn layout(Checker checker,const str spelling,Scope scope)Layout {
     }}
     result.size+=(result.alignment-result.size%result.alignment)%result.alignment;checker.layouts.pop();return result;
 }
+fn record_type(Scope scope,const str type)ast.Node {
+    Entry entry=scope.find(type);
+    if(entry!=nil&&entry.definition!=nil){
+        if(entry.definition.kind=="class"||entry.definition.kind=="struct"){return entry.definition;}
+        if(entry.definition.kind=="alias"&&entry.type!=type){return record_type(scope,entry.type);}
+    }
+    i32 dot=index(type,".");
+    if(dot<0){return nil;}
+    Scope module=scope.find_import(substr(type,0,dot));
+    if(module!=nil){
+        str exported=substr(type,dot+1);
+        return substr(exported,0,1)=="_"?nil:record_type(module,exported);
+    }
+    i32 last=rindex(type,".");
+    ast.Node parent=record_type(scope,substr(type,0,last));
+    if(parent!=nil){
+        for(ast.Node nested:parent.body.nodes){
+            if((nested.kind=="class"||nested.kind=="struct")&&nested.text==substr(type,last+1)){return nested;}
+        }
+    }
+    return nil;
+}
 fn infer(Checker checker,ast.Node node,Scope scope)str {
     if(node==nil){return "";}
-    if(node.kind=="literal"){return literal(node).type;}
+    if(node.kind=="literal"){return literal_type(node);}
     if(node.kind=="sizeof"){checker.constant(checker,node,scope);return "u64";}
     if(node.kind=="name"){Entry found=scope.find(node.text);return found==nil?"":found.type;}
     if(node.kind=="unary"){return node.text=="!"?"bool":checker.infer(checker,node.left,scope);}
@@ -209,8 +282,11 @@ fn infer(Checker checker,ast.Node node,Scope scope)str {
     }
     if(node.kind=="member"){
         if(node.text=="len"){return "i32";}
-        str owner=checker.infer(checker,node.left,scope);Entry record=scope.find(owner);
-        if(record!=nil&&record.definition!=nil){for(ast.Node field:record.definition.body.nodes){if(field.text==node.text){return field.type;}}}return "";
+        str owner=checker.infer(checker,node.left,scope);ast.Node record=record_type(scope,owner);
+        if(record!=nil){for(ast.Node field:record.body.nodes){
+            if(field.kind=="variable"&&field.text==node.text){return checker.normalize(checker,field.type,scope);}
+        }}
+        return "";
     }
     if(node.kind=="call"){
         if(node.call_target!=nil){
@@ -226,7 +302,7 @@ fn infer(Checker checker,ast.Node node,Scope scope)str {
     }return "";
 }
 fn static_argument(Checker checker,ast.Node node,Scope scope)str {
-    if(node.kind=="name"||node.kind=="literal"||node.kind=="index"||node.kind=="sizeof"){
+    if(node.kind=="name"||node.kind=="literal"||node.kind=="index"||node.kind=="member"||node.kind=="sizeof"){
         return checker.infer(checker,node,scope);
     }
     if(node.kind=="call"&&(node.call_target!=nil||node.left.kind=="name"&&parser.base_type(node.left.text))){
@@ -258,11 +334,6 @@ fn known_argument(const str type)bool {
     return v.is_integer(type)||v.is_float(type)||type=="bool"||type=="char"||type=="str"||
         type=="@array"||v.is_array(type)&&known_argument(v.array_base(type));
 }
-fn record_type(Scope scope,const str type)ast.Node {
-    Entry entry=scope.find(type);
-    if(entry==nil||entry.definition==nil){return nil;}
-    return entry.definition.kind=="class"||entry.definition.kind=="struct"?entry.definition:nil;
-}
 fn field_rank(ast.Node record,const str target,bool readonly,bool writable,bool borrowed)i32 {
     if(record==nil){return -1;}
     i32 ordinal;
@@ -276,12 +347,20 @@ fn readonly_position(ast.Node node,Scope scope)bool {
     if(node.kind=="name"){
         Entry entry=scope.find(node.text);return entry!=nil&&entry.readonly;
     }
-    if(node.kind=="index"){return readonly_position(node.left,scope);}
+    if(node.kind=="member"&&node.left.kind=="name"){
+        Entry parent=scope.find(node.left.text);
+        if(parent!=nil&&parent.type=="@module"){return false;}
+    }
+    if(node.kind=="index"||node.kind=="member"){return readonly_position(node.left,scope);}
     return node.kind=="call"&&node.call_target!=nil&&node.call_target.returns_position&&node.call_target.result_readonly;
 }
 fn local_position(ast.Node node,Scope scope)bool {
     if(node.kind=="name"){
         Entry entry=scope.find(node.text);return entry!=nil&&entry.local_position;
+    }
+    if(node.kind=="member"&&node.left.kind=="name"){
+        Entry receiver=scope.find(node.left.text);
+        return receiver!=nil&&receiver.definition!=nil&&receiver.definition.kind=="ref";
     }
     return node.kind=="index"&&local_position(node.left,scope);
 }
@@ -317,6 +396,12 @@ fn check_function_binding(Checker checker,ast.Node source,const str target,Scope
 fn check_call(Checker checker,ast.Node call,Scope scope,const str[] expected,bool has_expected){
     Scope declaring=scope;
     if(call.left.kind!="name"){
+        if(call.left.kind=="member"&&(call.left.text=="append"||call.left.text=="pop")){
+            str receiver=checker.infer(checker,call.left.left,scope);
+            if(v.is_array(receiver)&&(v.outer_length(receiver)!=-2||readonly_position(call.left.left,scope))){
+                fault(checker,call,"array resize requires a writable dynamic array");
+            }
+        }
         if(call.left.kind!="member"||call.left.left.kind!="name"||substr(call.left.text,0,1)=="_"){return;}
         declaring=scope.find_import(call.left.left.text);
         if(declaring==nil){return;}
@@ -436,7 +521,7 @@ fn falls_through(ast.Node node)bool {
     }return true;
 }
 fn walk(Checker checker,ast.Node node,Scope scope,i32 loops,ast.Node function){
-    if(node==nil){return;}
+    if(node==nil||node.kind=="literal"){return;}
     if(node.kind=="block"){
         bool reachable=true;
         for(ast.Node statement:node.nodes){
@@ -445,6 +530,7 @@ fn walk(Checker checker,ast.Node node,Scope scope,i32 loops,ast.Node function){
         }return;
     }
     if(node.kind=="sizeof"){checker.constant(checker,node,scope);return;}
+    if(node.kind=="extern"&&!checker.extensions){fault(checker,node,"extern is a Y1 extension");}
     if(node.kind=="import"){scope.bind(node.text,"@module",nil,nil,true);return;}
     if(node.kind=="name"&&substr(node.text,0,1)=="$"&&node.text!="$#"&&node.text!="$0"&&function!=nil){
         i32 parameter_index=i32(int(substr(node.text,1)));
@@ -481,7 +567,7 @@ fn walk(Checker checker,ast.Node node,Scope scope,i32 loops,ast.Node function){
         for(ast.Node supplied:node.args){checker.walk(checker,supplied,scope,loops,function);}
         str[*] unknown;check_call(checker,node,scope,unknown,false);return;
     }
-    if(node.kind=="binary"&&index(" + - * / % "," "+node.text+" ")>=0){
+    if(node.kind=="binary"&&(node.text=="+"||node.text=="-"||node.text=="*"||node.text=="/"||node.text=="%")){
         checker.walk(checker,node.left,scope,loops,function);checker.walk(checker,node.right,scope,loops,function);
         str left_type=static_argument(checker,node.left,scope);
         ast.Node right_record=record_type(scope,static_argument(checker,node.right,scope));
@@ -511,10 +597,16 @@ fn walk(Checker checker,ast.Node node,Scope scope,i32 loops,ast.Node function){
         }
         locals.bind("$#","i32",v.number(i256(node.params.len)),nil);locals.bind("$0","str",v.text(node.text),nil);
         for(i32 result=0;result<node.returns.len;result+=1){node.returns[result]=checker.normalize(checker,node.returns[result],scope);}
-        checker.walk(checker,node.body,locals,0,node);
-        if(node.returns.len>0&&falls_through(node.body)){fault(checker,node,"function may fall through without a result");}return;
+        if(node.body!=nil){
+            checker.walk(checker,node.body,locals,0,node);
+            if(node.returns.len>0&&falls_through(node.body)){fault(checker,node,"function may fall through without a result");}
+        }return;
     }
     if(node.kind=="variable"){
+        Entry existing_binding=scope.local(node.text);
+        if(existing_binding!=nil&&existing_binding.definition!=nil&&existing_binding.definition.kind=="ref"){
+            fault(checker,node,"duplicate declaration: "+node.text);
+        }
         node.type=checker.normalize(checker,node.type,scope);checker.walk(checker,node.right,scope,loops,function);
         check_function_binding(checker,node.right,node.type,scope);
         if(node.right!=nil&&node.right.kind=="call"){check_call(checker,node.right,scope,[node.type],true);}
@@ -538,7 +630,32 @@ fn walk(Checker checker,ast.Node node,Scope scope,i32 loops,ast.Node function){
         }
         return;
     }
-    if(node.kind=="while"||node.kind=="for"||node.kind=="each"){
+    if(node.kind=="each"){
+        checker.walk(checker,node.right,scope,loops,function);
+        str source=checker.infer(checker,node.right,scope);
+        if(node.ref_each){
+            bool position=node.right.kind=="name"||node.right.kind=="index"||node.right.kind=="member"||
+                node.right.kind=="call"&&node.right.call_target!=nil&&node.right.call_target.returns_position;
+            if(!position||source!=""&&!v.is_array(source)){
+                fault(checker,node,"ref foreach requires an array position");
+            }
+            if(scope.local(node.left.text)!=nil){fault(checker,node.left,"duplicate declaration: "+node.left.text);}
+        }else{checker.walk(checker,node.left,scope,loops,function);}
+        i32 ref_entry=scope.entries.len;
+        if(node.ref_each){
+            node.left.type=v.is_array(source)?v.element_type(source):"";
+            scope.bind(node.left.text,node.left.type,nil,node.left,readonly_position(node.right,scope),true);
+        }
+        i32 view_entry=scope.entries.len;
+        if(v.is_array(source)&&node.right.kind=="name"){
+            scope.bind(node.right.text,v.traversal_view(source),nil,nil,readonly_position(node.right,scope),true);
+        }
+        checker.walk(checker,node.body,scope,loops+1,function);
+        if(v.is_array(source)&&node.right.kind=="name"){scope.unbind(view_entry);}
+        if(node.ref_each){scope.unbind(ref_entry);}
+        return;
+    }
+    if(node.kind=="while"||node.kind=="for"){
         checker.walk(checker,node.left,scope,loops,function);checker.walk(checker,node.right,scope,loops,function);
         checker.walk(checker,node.condition,scope,loops,function);
         v.Value loop_condition=checker.constant(checker,node.condition,scope);
@@ -562,9 +679,12 @@ fn walk(Checker checker,ast.Node node,Scope scope,i32 loops,ast.Node function){
     }
     for(ast.Node child:node.nodes){checker.walk(checker,child,scope,loops,function);}
     for(ast.Node argument:node.args){checker.walk(checker,argument,scope,loops,function);}
-    checker.walk(checker,node.left,scope,loops,function);checker.walk(checker,node.right,scope,loops,function);
-    checker.walk(checker,node.condition,scope,loops,function);checker.walk(checker,node.body,scope,loops,function);
-    checker.walk(checker,node.other,scope,loops,function);checker.walk(checker,node.step,scope,loops,function);
+    if(node.left!=nil){checker.walk(checker,node.left,scope,loops,function);}
+    if(node.right!=nil){checker.walk(checker,node.right,scope,loops,function);}
+    if(node.condition!=nil){checker.walk(checker,node.condition,scope,loops,function);}
+    if(node.body!=nil){checker.walk(checker,node.body,scope,loops,function);}
+    if(node.other!=nil){checker.walk(checker,node.other,scope,loops,function);}
+    if(node.step!=nil){checker.walk(checker,node.step,scope,loops,function);}
 }
 fn create()Checker{return new Checker(constant:constant,normalize:normalize,layout:layout,infer:infer,walk:walk);}
 fn check(ast.Node root,Scope scope,bool extensions=true,const str source="<repl>"){

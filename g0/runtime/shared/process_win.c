@@ -74,18 +74,122 @@ static size_t quote(wchar_t *out, const wchar_t *s) {
     out[n++] = L'"';
     return n;
 }
-Y1Status y1_process_run_bytes(Y1Context *y,Y1Strings args,Y1Bytes bytes,Y1String cwd,Y1ProcessResult *out) {
+static Y1Status command_line(Y1Context *y,Y1Strings args,wchar_t **out) {
     if(!args.size||!args.data[0].size) return y1_rt_error(y,Y1_ERROR_ARGUMENT,"process requires a nonempty executable argv");
-    Y1String input={(const char *)bytes.data,bytes.size};
     wchar_t *command=y1_alloc(y,32768*sizeof(*command)); if(!command) return Y1_ERROR_MEMORY;
     size_t length=0;
     for(size_t i=0;i<args.size;++i) {
         Y1String arg=args.data[i];
-        if(arg.size>16000||length+arg.size*2+4>=32768) return y1_rt_error(y,Y1_ERROR_RANGE,"process command line too long");
-        wchar_t *wide; Y1Status result=y1_rt_wide(y,arg,&wide); if(result) return result;
+        if(arg.size>16000||length+arg.size*2+4>=32768) {
+            y1_free(y,command);
+            return y1_rt_error(y,Y1_ERROR_RANGE,"process command line too long");
+        }
+        wchar_t *wide; Y1Status result=y1_rt_wide(y,arg,&wide);
+        if(result) { y1_free(y,command); return result; }
         if(i) command[length++]=L' '; length+=quote(command+length,wide); y1_free(y,wide);
     }
     command[length]=0;
+    *out=command;
+    return Y1_OK;
+}
+
+struct Y1Child { Y1Resource resource; HANDLE process; };
+
+static bool close_child(Y1Resource *resource) {
+    Y1Child *child=(Y1Child *)resource;
+    DWORD result=WaitForSingleObject(child->process,INFINITE);
+    CloseHandle(child->process);
+    return result==WAIT_OBJECT_0;
+}
+
+Y1Status y1_process_start(Y1Context *ctx,Y1Strings args,Y1String output,Y1String error,Y1Child **out) {
+    wchar_t *command=NULL,*output_path=NULL,*error_path=NULL;
+    Y1Status status=command_line(ctx,args,&command);
+    if(!status) status=y1_rt_wide(ctx,output,&output_path);
+    if(!status) status=y1_rt_wide(ctx,error,&error_path);
+    Y1Child *child=NULL;
+    if(!status) {
+        child=y1_alloc(ctx,sizeof(*child));
+        if(!child) status=Y1_ERROR_MEMORY;
+    }
+    if(!status) {
+        SECURITY_ATTRIBUTES inherit={sizeof(inherit),NULL,TRUE};
+        HANDLE streams[]={
+            CreateFileW(L"NUL",GENERIC_READ,FILE_SHARE_READ|FILE_SHARE_WRITE,&inherit,OPEN_EXISTING,0,NULL),
+            CreateFileW(output_path,GENERIC_WRITE,FILE_SHARE_READ,&inherit,CREATE_ALWAYS,0,NULL),
+            CreateFileW(error_path,GENERIC_WRITE,FILE_SHARE_READ,&inherit,CREATE_ALWAYS,0,NULL)
+        };
+        BOOL started=FALSE;
+        if(streams[0]!=INVALID_HANDLE_VALUE&&streams[1]!=INVALID_HANDLE_VALUE&&streams[2]!=INVALID_HANDLE_VALUE) {
+            SIZE_T bytes=0;
+            InitializeProcThreadAttributeList(NULL,1,0,&bytes);
+            LPPROC_THREAD_ATTRIBUTE_LIST attributes=bytes?malloc(bytes):NULL;
+            if(attributes&&InitializeProcThreadAttributeList(attributes,1,0,&bytes)) {
+                if(UpdateProcThreadAttribute(attributes,0,PROC_THREAD_ATTRIBUTE_HANDLE_LIST,
+                                             streams,sizeof(streams),NULL,NULL)) {
+                    STARTUPINFOEXW startup={0};
+                    startup.StartupInfo.cb=sizeof(startup);
+                    startup.StartupInfo.dwFlags=STARTF_USESTDHANDLES;
+                    startup.StartupInfo.hStdInput=streams[0];
+                    startup.StartupInfo.hStdOutput=streams[1];
+                    startup.StartupInfo.hStdError=streams[2];
+                    startup.lpAttributeList=attributes;
+                    PROCESS_INFORMATION process={0};
+                    started=CreateProcessW(NULL,command,NULL,NULL,TRUE,
+                                           CREATE_NO_WINDOW|EXTENDED_STARTUPINFO_PRESENT,NULL,NULL,
+                                           &startup.StartupInfo,&process);
+                    if(started) {
+                        CloseHandle(process.hThread);
+                        child->process=process.hProcess;
+                    }
+                }
+                DeleteProcThreadAttributeList(attributes);
+            }
+            free(attributes);
+        }
+        for(size_t i=0;i<sizeof(streams)/sizeof(streams[0]);++i)
+            if(streams[i]!=INVALID_HANDLE_VALUE) CloseHandle(streams[i]);
+        if(!started) status=y1_rt_error(ctx,Y1_ERROR_IO,"process startup or output redirection failed");
+    }
+    y1_free(ctx,command);
+    y1_free(ctx,output_path);
+    y1_free(ctx,error_path);
+    if(status) { y1_free(ctx,child); return status; }
+    y1_rt_resource_init(ctx,&child->resource,Y1_RESOURCE_CHILD,close_child);
+    *out=child;
+    return Y1_OK;
+}
+
+Y1Status y1_process_wait_any(Y1Context *ctx,Y1Child *const *children,size_t count,int32_t *index,int32_t *code) {
+    if(!count||count>Y1_CHILD_WAIT_LIMIT)
+        return y1_rt_error(ctx,Y1_ERROR_ARGUMENT,"process wait requires 1 to 64 handles");
+    HANDLE handles[Y1_CHILD_WAIT_LIMIT];
+    for(size_t i=0;i<count;++i) {
+        Y1Status status=y1_rt_resource_check(ctx,(Y1Resource *)children[i],Y1_RESOURCE_CHILD,false);
+        if(status) return status;
+        handles[i]=children[i]->process;
+        for(size_t j=0;j<i;++j) if(handles[j]==handles[i])
+            return y1_rt_error(ctx,Y1_ERROR_ARGUMENT,"duplicate process handle");
+    }
+    DWORD ready=WaitForMultipleObjects((DWORD)count,handles,FALSE,INFINITE);
+    if(ready>=WAIT_OBJECT_0+count)
+        return y1_rt_error(ctx,Y1_ERROR_IO,"process wait failed");
+    size_t selected=ready-WAIT_OBJECT_0;
+    DWORD exit_code;
+    if(!GetExitCodeProcess(handles[selected],&exit_code))
+        return y1_rt_error(ctx,Y1_ERROR_IO,"process exit status unavailable");
+    CloseHandle(handles[selected]);
+    children[selected]->resource.closed=true;
+    *index=(int32_t)selected;
+    *code=(int32_t)exit_code;
+    return Y1_OK;
+}
+
+Y1Status y1_process_run_bytes(Y1Context *y,Y1Strings args,Y1Bytes bytes,Y1String cwd,Y1ProcessResult *out) {
+    Y1String input={(const char *)bytes.data,bytes.size};
+    wchar_t *command;
+    Y1Status status_line=command_line(y,args,&command);
+    if(status_line) return status_line;
     wchar_t *directory=NULL;
     if(cwd.size) {Y1Status result=y1_rt_wide(y,cwd,&directory); if(result) return result;}
     SECURITY_ATTRIBUTES attributes = {sizeof(attributes), NULL, TRUE};
@@ -114,6 +218,8 @@ Y1Status y1_process_run_bytes(Y1Context *y,Y1Strings args,Y1Bytes bytes,Y1String
     startup.hStdError = child_err;
     BOOL ok = CreateProcessW(NULL, command, NULL, NULL, TRUE, CREATE_NO_WINDOW, NULL, directory,
                              &startup, &process);
+    y1_free(y,command);
+    y1_free(y,directory);
     CloseHandle(child_in);
     CloseHandle(child_out);
     CloseHandle(child_err);

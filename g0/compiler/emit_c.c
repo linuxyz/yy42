@@ -97,7 +97,7 @@ static void emit_object(Graph*g,size_t id){
         S(name);S(op);S(path);R(a,CN);R(b,CN);R(c,CN);R(first,CN);R(second,CN);R(third,CN);V(body,CN);V(left,CN);V(right,CN);
         if(x->kind!=YN_BLOCK)vecfield(g,p,"labels",x->labels,x->kind==YN_INDEX?CN:-1);
         R(type,CT);if(x->kind!=YN_SIZEOF){R(syntax,CT);}R(function,CF);R(module,CE);R(binding,CB);
-        I(readonly);I(is_class);I(location);I(writable);I(fallback);I(copy_arg);I(readonly_path);I(field);I(rhs_field);
+        I(readonly);I(is_class);I(location);I(writable);I(fallback);I(copy_arg);I(readonly_path);I(ref_each);I(field);I(rhs_field);
         I(fixed_index);I(fixed_offset);
         if(native_plan(x))field(g,p,"scalar_plan",x->scalar_plan,CQ);
         if(x->argument_fields){print(g,"%sargument_fields=y_alloc(y,%zu*sizeof(int));\n",p,x->body.size);for(size_t i=0;i<x->body.size;++i)print(g,"%sargument_fields[%zu]=%d;\n",p,i,x->argument_fields[i]);}
@@ -111,7 +111,7 @@ static void emit_object(Graph*g,size_t id){
         V(params,CT);V(results,CT);V(fields,CP);V(methods,CF);R(scope,CE);R(destructor,CF);
         if(x->readonly){print(g,"%sreadonly=y_alloc(y,%zu*sizeof(bool));\n",p,x->params.size);for(size_t i=0;i<x->params.size;++i)print(g,"%sreadonly[%zu]=%d;\n",p,i,x->readonly[i]);}break;}
     case CE:{YEnv*x=o.pointer;R(parent,CE);R(owner,CT);S(file);if(!builtin_scope(g,x))V(bindings,CB);break;}
-    case CB:{YBinding*x=o.pointer;S(name);R(type,CT);V(functions,CF);R(scope,CE);I(slot_index);I(readonly);I(is_type);I(initialized);I(borrowed);break;}
+    case CB:{YBinding*x=o.pointer;S(name);R(type,CT);V(functions,CF);R(scope,CE);I(slot_index);I(readonly);I(is_type);I(initialized);I(borrowed);I(each_local);break;}
     case CF:{YFunction*x=o.pointer;S(name);S(library);S(external_symbol);V(params,CP);V(results,CT);R(body,CN);R(scope,CE);R(type,CT);R(owner,CT);I(external);I(mutates_shape);I(returns_position);I(result_readonly);snprintf(q,sizeof(q),"%sloc.",p);location(g,q,x->loc);
         if(x->builtin){print(g,"%sbuiltin=y_builtin_spec(",p);text(g,x->builtin->id);print(g,");\n");}break;}
     case CP:{YParam*x=o.pointer;S(name);R(type,CT);I(readonly);R(initial,CN);I(argument_field);snprintf(q,sizeof(q),"%sloc.",p);location(g,q,x->loc);break;}
@@ -136,8 +136,10 @@ static void mark(Graph*g,YNode*n,unsigned role){
     if(g->objects[id].roles&role)return;g->objects[id].roles|=role;
     if(role==2){
         if(n->kind==YN_CALL)mark(g,n,1);
-        if(n->kind==YN_MEMBER)mark(g,n->a,1);
-        if(n->kind==YN_INDEX){mark(g,n->a,1);mark_vector(g,n->body,1);}return;
+        if(n->kind==YN_MEMBER||n->kind==YN_INDEX)
+            mark(g,n->a,n->a->location?2:1);
+        if(n->kind==YN_INDEX)mark_vector(g,n->body,1);
+        return;
     }
     if(role==4){
         switch(n->kind){
@@ -147,7 +149,7 @@ static void mark(Graph*g,YNode*n,unsigned role){
         case YN_IF:mark(g,n->a,1);mark(g,n->first,4);mark(g,n->second,4);break;
         case YN_WHILE:mark(g,n->a,1);mark(g,n->first,4);break;
         case YN_FOR:mark(g,n->a,1);mark(g,n->first,4);mark(g,n->second,4);mark(g,n->third,4);break;
-        case YN_EACH:mark(g,n->a,1);if(n->first->kind==YN_VARIABLE)mark(g,n->first,4);else mark(g,n->first->a,2);mark(g,n->second,4);break;
+        case YN_EACH:mark(g,n->a,n->a->location?2:1);if(!n->ref_each){if(n->first->kind==YN_VARIABLE)mark(g,n->first,4);else mark(g,n->first->a,2);}mark(g,n->second,4);break;
         case YN_SWITCH:mark(g,n->a,1);mark_vector(g,n->arms,4);break;
         case YN_RETURN:for(size_t i=0;i<n->right.size;++i){YNode*result=n->right.data[i];mark(g,result,1);if(result->location)mark(g,result,2);}break;
         case YN_FUNCTION:case YN_TYPE:case YN_ALIAS:case YN_EMPTY:case YN_IMPORT:case YN_BREAK:case YN_CONTINUE:break;
@@ -442,14 +444,18 @@ static void emit_operations(Graph*g,size_t unit){
     }
 }
 
+#include "emit_direct.inc"
+
 void y_emit_c(Y*y,YNode*root,const char*directory,const YCOptions*options,YCOutput*output){
     Graph g={0};g.y=y;g.options=options;g.output=output;g.map_capacity=1024;g.map=y_alloc(y,g.map_capacity*sizeof(*g.map));
     collect_modules(&g,root,directory);y_c_libraries(y,output);
     object(&g,root,CN);object(&g,y->prelude,CE);object(&g,y->globals,CE);vector(&g,y->types,CT);vector(&g,y->modules,CM);
     mark(&g,root,4);
     for(size_t i=0;i<g.size;++i){Object*obj=&g.objects[i];if(obj->kind==CF){YFunction*f=obj->pointer;mark(&g,f->body,4);}else if(obj->kind==CP){YParam*p=obj->pointer;mark(&g,p->initial,1);}else if(obj->kind==CM){YModule*m=obj->pointer;mark(&g,m->tree,4);}}
-    assign_units(&g);y_c_exports(y,output);emit_program_header(&g);
-    for(size_t unit=0;unit<output->modules.size;++unit)emit_module(&g,unit);
+    assign_units(&g);y_c_exports(y,output);
+    if(emit_direct_program(&g))return;
+    emit_program_header(&g);
+    emit_modules(&g,emit_module);
     open_output(&g,output->main_file,true);
     print(&g,"#include \"_program.h\"\n");
     for(size_t i=0;i<output->modules.size;++i){print(&g,"#include ");text(&g,include_name(&g,output->main_file,((YCModule*)output->modules.data[i])->h_file));print(&g,"\n");}
@@ -470,6 +476,7 @@ void y_emit_c(Y*y,YNode*root,const char*directory,const YCOptions*options,YCOutp
     field(&g,"y->","prelude",y->prelude,CE);field(&g,"y->","current",y->globals,CE);field(&g,"y->","globals",y->globals,CE);field(&g,"y->","boolean_type",y->boolean_type,CT);
     if(output->configuration&&*output->configuration){print(&g,"y_native_configuration(y,");text(&g,output->configuration);print(&g,");\n");}
     print(&g,"y_native_link_all(y);%s__module_main(y);y_collect(y,true);done:y_destroy(y);free(y);return result;}\n",((YCModule*)output->modules.data[0])->symbol);
-    for(const char*const*p=c_main_lines;*p;++p)fputs(*p,g.out);
-    close_output(&g);
+    if(options->embedded_entry)fputs("int y1_g0x_entry(int argc,char **argv){return native_start(argc,argv);}\n",g.out);
+    else for(const char*const*p=c_main_lines;*p;++p)fputs(*p,g.out);
+    finish_source(&g,output->main_file);
 }

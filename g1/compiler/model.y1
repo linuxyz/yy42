@@ -5,16 +5,15 @@ import ../src/parser;
 import ../src/semantics;
 import ../src/diagnostics;
 import sys/fs;
-import std/fs as files;
 
 class Unit {
-    str path;str logical;str prefix;ast.Node tree;bool loading;
-    str[*] imports;i32[*] dependencies;
+    str path;str logical;str prefix;ast.Node tree;bool loading;i32 id;i32 export_users;i32 literals;
+    ast.Node[*] imports;
     semantics.Scope semantic_scope;
-    str output;
-    str data;
+    parser.Demand demand;
+    class output;
 };
-class Graph {Unit[*] units;str root;};
+class Graph {Unit[*] units;i32[*] order;str root;str library;bool trace;};
 fn escape(const str text)str {
     const str digits="0123456789ABCDEF";str result;
     u8[*] bytes=u8[*](text);
@@ -27,45 +26,83 @@ fn escape(const str text)str {
 fn slashes(const str path)str {str result;for(char c:path){result+=c=='\\'?"/":str(c);}return result;}
 fn logical(const str root,const str path)str {
     str origin=slashes(root);str to=slashes(path);i32 common;
+    if(index(to,origin+"/")==0){return "app/"+substr(to,length(origin)+1);}
     i32 count=length(origin)<length(to)?length(origin):length(to);
     for(i32 i=0;i<count;i+=1){if(substr(origin,i,1)!=substr(to,i,1)){break;}if(substr(origin,i,1)=="/"){common=i+1;}}
-    if(index(to,origin+"/")==0){return "app/"+substr(to,length(origin)+1);}
     str parent=substr(origin,common);str prefix="app/";
     if(parent!=""){prefix+="../";for(char part:parent){if(part=='/'){prefix+="../";}}}
     return prefix+substr(to,common);
 }
-fn load(Graph graph,const str filename,const str importer="",ast.Node site=nil)i32 {
+fn system_module(const str path)bool {
+    return path=="sys/process"||path=="sys/fs"||path=="sys/socket";
+}
+fn array_scalar(const str type)bool {
+    return index(" i8 i16 i32 i64 i128 i256 u8 u16 u32 u64 u128 u256 bool char f32 f64 str "," "+type+" ")>=0;
+}
+fn check_class_shapes(ast.Node tree,const str path){
+    for(ast.Node declaration:tree.nodes){
+        if(declaration.kind!="class"){continue;}
+        for(ast.Node field:declaration.body.nodes){
+            str message;
+            if(field.kind!="variable"&&field.kind!="function"&&field.kind!="class"){message="QBE class member kind is unsupported";}
+            if(message!=""){
+                diagnostics.fail(path,field.line,field.column,"QBE",message+" in '"+declaration.text+"."+field.text+"'","E1910");
+            }
+        }
+    }
+}
+fn load(Graph graph,const str filename,bool outline_only,const str importer="",ast.Node site=nil)i32 {
     str path=fs.canonical(filename);
     for(i32 i=0;i<graph.units.len;i+=1){if(graph.units[i].path==path){
         if(graph.units[i].loading){diagnostics.fail(importer,site.line,site.column,"import","cyclic module import of '"+path+"'","E1103");}
         return i;
     }}
-    parser.Parsed parsed=parser.parse(files.read_text(path));
+    if(graph.trace){err("parse "+path+"\n");}
+    parser.Parsed parsed=parser.parse_file(path,site!=nil,outline_only);
     if(parsed.error!=""){diagnostics.fail(path,parsed.line,parsed.column,"parse",parsed.error,"E0001");}
+    if(!outline_only){check_class_shapes(parsed.root,path);}
     i32 id=graph.units.len;
-    str identity=logical(graph.root,path);
-    Unit unit=new(path:path,logical:identity,prefix:"y1_m_"+escape(identity),tree:parsed.root,loading:true);
+    str standard_prefix=slashes(graph.library)+"/std/";
+    str module_path=slashes(path);
+    str identity=index(module_path,standard_prefix)==0?"std/"+substr(module_path,length(standard_prefix)):logical(graph.root,path);
+    Unit unit=new(path:path,logical:identity,prefix:"y1_m_"+escape(identity),tree:parsed.root,loading:true,id:id,
+        demand:outline_only?nil:new parser.Demand(parsed:parsed,source:path));
     graph.units.append(unit);
     for(ast.Node node:parsed.root.nodes){if(node.kind=="import"){
-        if(node.type!="sys/process"&&(index(node.type,"sys/")==0||index(node.type,"std/")==0)){
+        if(!system_module(node.type)&&index(node.type,"sys/")==0){
             diagnostics.fail(path,node.line,node.column,"QBE","import '"+node.type+"' is outside the QBE backend's supported modules","E1910");
         }
-        for(str previous:unit.imports){if(previous==node.text){
+        for(ast.Node previous:unit.imports){if(previous.text==node.text){
             diagnostics.fail(path,node.line,node.column,"import","duplicate import alias '"+node.text+"'","E1104");
         }}
-        if(node.type=="sys/process"){unit.imports.append(node.text);unit.dependencies.append(-1);node.module_id=-1;continue;}
-        str base=fs.join(fs.parent(path),node.type);bool y0=fs.isfile(base+".y0");bool y1=fs.isfile(base+".y1");
+        unit.imports.append(node);
+        if(system_module(node.type)){node.module_id=-1;continue;}
+        str base=index(node.type,"std/")==0?fs.join(graph.library,node.type):fs.join(fs.parent(path),node.type);
+        bool y0=fs.isfile(base+".y0");bool y1=fs.isfile(base+".y1");
         if(y0==y1){diagnostics.fail(path,node.line,node.column,"import",
             (y0?"ambiguous import; both files exist: ":"module not found; looked for ")+base+".y0 and "+base+".y1",
             y0?"E1102":"E1101");}
-        i32 dependency=load(graph,base+(y0?".y0":".y1"),path,node);
-        unit.imports.append(node.text);unit.dependencies.append(dependency);node.module_id=dependency;
+        node.module_id=load(graph,base+(y0?".y0":".y1"),outline_only,path,node);
+        graph.units[node.module_id].export_users+=1;
     }}
-    unit.loading=false;return id;
+    if(!outline_only){unit.demand.imports=unit.imports;}
+    else{unit.tree=nil;}
+    unit.loading=false;graph.order.append(id);return id;
 }
-fn create(const str entry)Graph {
+fn create(const str entry,const str library,bool trace=false,bool outline_only=false)Graph {
     if(!fs.isfile(entry)){diagnostics.fail(fs.absolute(entry),0,0,"input","entry source file not found","E1902");}
-    str canonical=fs.canonical(entry);Graph graph=new(root:fs.parent(canonical));load(graph,canonical);return graph;
+    str canonical=fs.canonical(entry);
+    Graph graph=new(root:fs.parent(canonical),library:fs.isdir(library)?fs.canonical(library):fs.absolute(library),trace:trace);
+    load(graph,canonical,outline_only);
+    return graph;
+}
+fn materialize(Graph graph){
+    if(graph.trace){err("expand function bodies\n");}
+    parser.Demand[*] demands;
+    for(Unit unit:graph.units){demands.append(unit.demand);}
+    parser.materialize(demands);
+    for(Unit complete:graph.units){complete.demand=nil;}
+    if(graph.trace){err("function bodies ready\n");}
 }
 fn filename(Unit unit)str {
     // Escape each path component; ".." becomes _2E_2E, never a parent traversal.

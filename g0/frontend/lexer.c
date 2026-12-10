@@ -50,9 +50,19 @@ static uint32_t closing(uint32_t c) {
     return 0;
 }
 static void token(Y *y, YTokenKind kind, YText text, YLoc loc, int line, int column) {
-    YToken *t = y_alloc(y, sizeof(*t));
-    *t = (YToken){kind, text, loc};
-    y_push(y, &y->tokens, t);
+    YTokenList *tokens = &y->tokens;
+    if (tokens->size == tokens->capacity) {
+        size_t capacity = tokens->capacity ? tokens->capacity * 2 : 128;
+        if (capacity < tokens->capacity || capacity > SIZE_MAX / sizeof(*tokens->data))
+            y_fail(y, loc, "token capacity overflow");
+        YToken *data = y_alloc(y, capacity * sizeof(*data));
+        if (tokens->size)
+            memcpy(data, tokens->data, tokens->size * sizeof(*data));
+        y1_free(y_runtime(y), tokens->data);
+        tokens->data = data;
+        tokens->capacity = capacity;
+    }
+    tokens->data[tokens->size++] = (YToken){kind, text, loc};
     if (y->analysis) y_analysis_token(y, loc, line, column);
 }
 static bool ascii_digit(char c, bool hex, bool bin) {
@@ -116,6 +126,7 @@ YValue y_number(Y *y, YToken token) {
         v.real = v.type->bits == 32 ? (double)strtof(s, &end) : strtod(s, &end);
         if (end != s + n || !isfinite(v.real))
             y_fail(y, token.loc, "invalid or overflowing float");
+        y1_free(y_runtime(y), s);
         return v;
     }
     v.integer = y_int_parse(y, (YText){s, n}, token.loc);
@@ -132,281 +143,330 @@ YValue y_number(Y *y, YToken token) {
     }
     if (!v.type || !y_int_fits(v.integer, v.type->bits, v.type->sign))
         y_fail(y, token.loc, "integer literal outside type range");
+    y1_free(y_runtime(y), s);
     return v;
 }
-void y_lex(Y *y, YText input, const char *file) {
-    y->tokens = (YVec){0};
-    y->cursor = 0;
-    uint32_t *u = y_alloc(y, (input.size + 1) * sizeof(*u));
-    size_t count = 0, offset = 0;
-    if (input.size >= 3 && !memcmp(input.data, "\xef\xbb\xbf", 3))
-        offset = 3;
-    if (input.size >= 2 &&
-        ((unsigned char)input.data[0] == 255 && (unsigned char)input.data[1] == 254 ||
-         (unsigned char)input.data[0] == 254 && (unsigned char)input.data[1] == 255)) {
-        bool little = (unsigned char)input.data[0] == 255;
-        if (input.size % 2)
-            y_fail(y, (YLoc){file, 1, 1}, "invalid UTF-16 length");
-        for (offset = 2; offset < input.size; offset += 2) {
-            unsigned char a = (unsigned char)input.data[offset],
-                          b = (unsigned char)input.data[offset + 1];
-            uint32_t c = little ? a + 256u * b : 256u * a + b;
-            if (c >= 0xd800 && c <= 0xdbff) {
-                offset += 2;
-                if (offset >= input.size)
-                    y_fail(y, (YLoc){file, 1, 1}, "isolated surrogate");
-                a = (unsigned char)input.data[offset];
-                b = (unsigned char)input.data[offset + 1];
-                uint32_t low = little ? a + 256u * b : 256u * a + b;
-                if (low < 0xdc00 || low > 0xdfff)
-                    y_fail(y, (YLoc){file, 1, 1}, "isolated surrogate");
-                c = 0x10000 + ((c - 0xd800) << 10) + (low - 0xdc00);
-            } else if (c >= 0xdc00 && c <= 0xdfff)
-                y_fail(y, (YLoc){file, 1, 1}, "isolated surrogate");
-            u[count++] = c;
-        }
-    } else
-        while (offset < input.size)
-            u[count++] = y_decode(y, input, &offset, (YLoc){file, 1, 1});
-    /* Source line endings are normalized once, including raw string contents. */
-    size_t z = 0;
-    for (size_t i = 0; i < count; ++i) {
-        if (u[i] == '\r') {
-            if (i + 1 < count && u[i + 1] == '\n')
-                ++i;
-            u[z++] = '\n';
-        } else
-            u[z++] = u[i];
+typedef struct {
+    Y *y;
+    YText source;
+    YLoc loc;
+    size_t at;
+} LexCursor;
+
+static uint32_t source_scalar(LexCursor *cursor, size_t *at) {
+    const unsigned char first = (unsigned char)cursor->source.data[*at];
+    if (first < 128) {
+        ++*at;
+        return first;
     }
-    count = z;
-    u[count] = 0;
-    if (y->analysis) y_analysis_lines(y, file, u, count);
-    size_t p = 0;
-    int line = 1, column = 1;
+    return y_decode(cursor->y, cursor->source, at, cursor->loc);
+}
+
+static uint32_t look(LexCursor *cursor, size_t ahead) {
+    size_t at = cursor->at;
+    uint32_t scalar = UINT32_MAX;
+    while (at < cursor->source.size) {
+        scalar = source_scalar(cursor, &at);
+        if (!ahead--)
+            return scalar;
+    }
+    return UINT32_MAX;
+}
+
+static uint32_t advance(LexCursor *cursor) {
+    uint32_t scalar = source_scalar(cursor, &cursor->at);
+    if (scalar == '\r') {
+        if (cursor->at < cursor->source.size && cursor->source.data[cursor->at] == '\n')
+            ++cursor->at;
+        scalar = '\n';
+    }
+    if (scalar == '\n') {
+        ++cursor->loc.line;
+        cursor->loc.column = 1;
+    } else {
+        ++cursor->loc.column;
+    }
+    return scalar;
+}
+
+static YText utf16_source(Y *y, YText bytes, YLoc loc) {
+    if (bytes.size % 2)
+        y_fail(y, loc, "invalid UTF-16 length");
+    bool little = (unsigned char)bytes.data[0] == 255;
+    uint32_t *scalars = y_alloc(y, (bytes.size / 2) * sizeof(*scalars));
+    size_t count = 0;
+    for (size_t at = 2; at < bytes.size; at += 2) {
+        unsigned char a = bytes.data[at], b = bytes.data[at + 1];
+        uint32_t scalar = little ? a + 256u * b : 256u * a + b;
+        if (scalar >= 0xd800 && scalar <= 0xdbff) {
+            if (bytes.size - at < 4)
+                y_fail(y, loc, "isolated surrogate");
+            at += 2;
+            a = bytes.data[at];
+            b = bytes.data[at + 1];
+            uint32_t low = little ? a + 256u * b : 256u * a + b;
+            if (low < 0xdc00 || low > 0xdfff)
+                y_fail(y, loc, "isolated surrogate");
+            scalar = 0x10000 + ((scalar - 0xd800) << 10) + low - 0xdc00;
+        } else if (scalar >= 0xdc00 && scalar <= 0xdfff) {
+            y_fail(y, loc, "isolated surrogate");
+        }
+        scalars[count++] = scalar;
+    }
+    YText text = y_utf8(y, scalars, count);
+    y1_free(y_runtime(y), scalars);
+    return text;
+}
+
+static uint32_t escape(LexCursor *cursor, YLoc loc) {
+    Y *y = cursor->y;
+    if (cursor->at == cursor->source.size)
+        y_fail(y, loc, "unfinished escape");
+    uint32_t scalar = advance(cursor);
+    switch (scalar) {
+    case 'n': return '\n';
+    case 'r': return '\r';
+    case 't': return '\t';
+    case '0': return 0;
+    case '\\': case '\'': case '"': return scalar;
+    case 'u': {
+        if (look(cursor, 0) != '{')
+            y_fail(y, loc, "expected unicode brace");
+        advance(cursor);
+        uint32_t value = 0;
+        unsigned count = 0;
+        while (cursor->at < cursor->source.size && look(cursor, 0) != '}') {
+            uint32_t digit = advance(cursor);
+            int hex = digit >= '0' && digit <= '9' ? (int)(digit - '0') :
+                      digit >= 'a' && digit <= 'f' ? (int)(digit - 'a') + 10 :
+                      digit >= 'A' && digit <= 'F' ? (int)(digit - 'A') + 10 : -1;
+            if (hex < 0 || ++count > 6)
+                y_fail(y, loc, "invalid Unicode escape");
+            value = value * 16 + (uint32_t)hex;
+        }
+        if (!count || cursor->at == cursor->source.size || value > 0x10ffff ||
+            (value >= 0xd800 && value <= 0xdfff))
+            y_fail(y, loc, "invalid Unicode escape");
+        advance(cursor);
+        return value;
+    }
+    default: y_fail(y, loc, "unknown escape");
+    }
+}
+
+static bool raw_end(LexCursor *cursor, const char *tag, size_t length, uint32_t closing_quote) {
+    size_t at = cursor->at + 1;
+    return length < cursor->source.size - at &&
+           !memcmp(cursor->source.data + at, tag, length) &&
+           (at += length, source_scalar(cursor, &at) == closing_quote);
+}
+
+static const char *operator_text(const char *text, size_t length) {
+    static const char *const single[] = {
+        "!", "%", "&", "(", ")", "*", "+", ",", "-", ".", "/", ":", ";", "<", "=", ">", "?",
+        "[", "]", "^", "{", "|", "}", "~"
+    };
+    static const char *const pairs[] = {
+        "!=", "%=", "&&", "&=", "*=", "+=", "-=", "/=", "<<", "<=", "==", ">=", ">>", "^=", "|=", "||"
+    };
+    if (length == 3)
+        return text[0] == '<' ? "<<=" : ">>=";
+    const char *const *table = length == 1 ? single : pairs;
+    size_t count = length == 1 ? sizeof(single) / sizeof(*single) : sizeof(pairs) / sizeof(*pairs);
+    for (size_t i = 0; i < count; ++i)
+        if (!memcmp(table[i], text, length))
+            return table[i];
+    return NULL;
+}
+
+void y_lex(Y *y, YText input, const char *file) {
+    y1_free(y_runtime(y), y->lex_source);
+    y->lex_source = NULL;
+    y->tokens.size = 0;
+    y->cursor = 0;
+    LexCursor cursor = {.y = y, .source = input, .loc = {file, 1, 1}};
+    bool transcoded = input.size >= 2 &&
+        (!memcmp(input.data, "\xff\xfe", 2) || !memcmp(input.data, "\xfe\xff", 2));
+    if (transcoded) {
+        cursor.source = utf16_source(y, input, cursor.loc);
+        if (!y->analysis)
+            y->lex_source = cursor.source.data;
+    } else if (input.size >= 3 && !memcmp(input.data, "\xef\xbb\xbf", 3))
+        cursor.source = (YText){input.data + 3, input.size - 3};
+    y_analysis_lines(y, file, cursor.source);
+
+    uint32_t *literal = NULL;
+    size_t literal_capacity = 0;
     bool only_space = true;
-    if (count >= 2 && u[0] == '#' && u[1] == '!')
-        while (p < count && u[p] != '\n') {
-            ++p;
-            ++column;
-        }
-    while (p < count) {
-        YLoc loc = {file, line, column};
-        uint32_t c = normalize(u[p]);
+    if (cursor.source.size >= 2 && !memcmp(cursor.source.data, "#!", 2))
+        while (cursor.at < cursor.source.size && look(&cursor, 0) != '\n' && look(&cursor, 0) != '\r')
+            advance(&cursor);
+    while (cursor.at < cursor.source.size) {
+        size_t start = cursor.at;
+        YLoc loc = cursor.loc;
+        uint32_t raw = look(&cursor, 0), c = normalize(raw);
         if (c == ' ' || c == '\t') {
-            ++p;
-            ++column;
+            advance(&cursor);
             continue;
         }
-        if (c == '\n') {
-            ++p;
-            ++line;
-            column = 1;
+        if (c == '\r' || c == '\n') {
+            advance(&cursor);
             only_space = true;
-            token(y, YT_NEWLINE, (YText){"\n", 1}, loc, line, column);
+            token(y, YT_NEWLINE, (YText){"\n", 1}, loc, cursor.loc.line, cursor.loc.column);
             continue;
         }
-        if (c == '/' && p + 1 < count && u[p + 1] == '/' || c == '#' && only_space) {
-            while (p < count && u[p] != '\n') {
-                ++p;
-                ++column;
-            }
+        if ((c == '/' && normalize(look(&cursor, 1)) == '/') || (c == '#' && only_space)) {
+            while (cursor.at < cursor.source.size && look(&cursor, 0) != '\n' && look(&cursor, 0) != '\r')
+                advance(&cursor);
             continue;
         }
-        if (c == '/' && p + 1 < count && u[p + 1] == '*') {
-            p += 2;
-            column += 2;
-            bool closed = false;
-            while (p < count) {
-                if (u[p] == '*' && p + 1 < count && u[p + 1] == '/') {
-                    p += 2;
-                    column += 2;
-                    closed = true;
-                    break;
-                }
-                if (u[p++] == '\n') {
-                    ++line;
-                    column = 1;
-                } else
-                    ++column;
-            }
-            if (!closed)
+        if (c == '/' && normalize(look(&cursor, 1)) == '*') {
+            advance(&cursor);
+            advance(&cursor);
+            while (cursor.at < cursor.source.size &&
+                   !(look(&cursor, 0) == '*' && look(&cursor, 1) == '/'))
+                advance(&cursor);
+            if (cursor.at == cursor.source.size)
                 y_fail(y, loc, "unterminated comment");
+            advance(&cursor);
+            advance(&cursor);
             continue;
         }
         only_space = false;
-        bool raw = c == 'R' && p + 1 < count &&
-                   (u[p + 1] == '"' || u[p + 1] == 0xff02 || u[p + 1] == 0x201c);
-        uint32_t close = closing(raw ? u[p + 1] : u[p]);
-        if (close) {
-            bool character = !raw && (u[p] == '\'' || u[p] == 0xff07 || u[p] == 0x2018);
-            p += raw ? 2 : 1;
-            column += raw ? 2 : 1;
-            uint32_t tag[16];
-            size_t nt = 0;
-            if (raw) {
-                while (p < count && u[p] != '(') {
-                    uint32_t x = u[p++];
-                    ++column;
-                    if (nt == 16 || !(x == '_' || x >= 'a' && x <= 'z' || x >= 'A' && x <= 'Z' ||
-                                      x >= '0' && x <= '9'))
+        uint32_t following = raw == 'R' ? look(&cursor, 1) : UINT32_MAX;
+        bool raw_string = following == '"' || following == 0xff02 || following == 0x201c;
+        uint32_t end_quote = closing(raw_string ? following : raw);
+        if (end_quote) {
+            bool character = !raw_string && (raw == '\'' || raw == 0xff07 || raw == 0x2018);
+            if (raw_string)
+                advance(&cursor);
+            advance(&cursor);
+            size_t tag = cursor.at, tag_length = 0;
+            if (raw_string) {
+                while (cursor.at < cursor.source.size && look(&cursor, 0) != '(') {
+                    uint32_t part = advance(&cursor);
+                    if (tag_length == 16 || !(part == '_' || (part >= 'a' && part <= 'z') ||
+                                               (part >= 'A' && part <= 'Z') || (part >= '0' && part <= '9')))
                         y_fail(y, loc, "invalid raw string tag");
-                    tag[nt++] = x;
+                    ++tag_length;
                 }
-                if (p == count)
+                if (cursor.at == cursor.source.size)
                     y_fail(y, loc, "unterminated raw string");
-                ++p;
-                ++column;
+                advance(&cursor);
             }
-            uint32_t *out = y_alloc(y, (count - p + 1) * sizeof(*out));
             size_t n = 0;
             bool closed = false;
-            while (p < count) {
-                if (raw) {
-                    if (u[p] == ')' && p + nt + 1 < count && u[p + nt + 1] == close &&
-                        !memcmp(u + p + 1, tag, nt * sizeof(*tag))) {
-                        p += nt + 2;
-                        column += (int)nt + 2;
-                        closed = true;
-                        break;
-                    }
-                } else if (u[p] == close) {
-                    ++p;
-                    ++column;
+            while (cursor.at < cursor.source.size) {
+                uint32_t next = look(&cursor, 0);
+                if (raw_string ? next == ')' && raw_end(&cursor, cursor.source.data + tag, tag_length, end_quote)
+                               : next == end_quote) {
+                    size_t skip = raw_string ? tag_length + 2 : 1;
+                    while (skip--)
+                        advance(&cursor);
                     closed = true;
                     break;
                 }
-                uint32_t x = u[p++];
-                ++column;
-                if (x == '\n') {
-                    if (!raw)
-                        y_fail(y, loc, "newline in literal");
-                    ++line;
-                    column = 1;
+                uint32_t value = advance(&cursor);
+                if (!raw_string && value == '\n')
+                    y_fail(y, loc, "newline in literal");
+                if (!raw_string && value == '\\')
+                    value = escape(&cursor, loc);
+                if (n == literal_capacity) {
+                    size_t capacity = literal_capacity ? literal_capacity * 2 : 32;
+                    if (capacity < literal_capacity || capacity > SIZE_MAX / sizeof(*literal))
+                        y_fail(y, loc, "literal buffer capacity overflow");
+                    uint32_t *next_buffer = y_alloc(y, capacity * sizeof(*next_buffer));
+                    if (n)
+                        memcpy(next_buffer, literal, n * sizeof(*next_buffer));
+                    y1_free(y_runtime(y), literal);
+                    literal = next_buffer;
+                    literal_capacity = capacity;
                 }
-                if (!raw && x == '\\') {
-                    if (p == count)
-                        y_fail(y, loc, "unfinished escape");
-                    x = u[p++];
-                    ++column;
-                    switch (x) {
-                    case 'n':
-                        x = '\n';
-                        break;
-                    case 'r':
-                        x = '\r';
-                        break;
-                    case 't':
-                        x = '\t';
-                        break;
-                    case '0':
-                        x = 0;
-                        break;
-                    case '\\':
-                    case '\'':
-                    case '"':
-                        break;
-                    case 'u': {
-                        if (p == count || u[p++] != '{')
-                            y_fail(y, loc, "expected unicode brace");
-                        ++column;
-                        uint32_t value = 0;
-                        int digits_n = 0;
-                        while (p < count && u[p] != '}') {
-                            uint32_t d = u[p++];
-                            ++column;
-                            int v = d >= '0' && d <= '9'   ? (int)d - '0'
-                                    : d >= 'a' && d <= 'f' ? (int)d - 'a' + 10
-                                    : d >= 'A' && d <= 'F' ? (int)d - 'A' + 10
-                                                           : -1;
-                            if (v < 0 || ++digits_n > 6)
-                                y_fail(y, loc, "invalid Unicode escape");
-                            value = value * 16 + (uint32_t)v;
-                        }
-                        if (!digits_n || p == count || value > 0x10ffff ||
-                            (value >= 0xd800 && value <= 0xdfff))
-                            y_fail(y, loc, "invalid Unicode scalar");
-                        ++p;
-                        ++column;
-                        x = value;
-                        break;
-                    }
-                    default:
-                        y_fail(y, loc, "unknown escape");
-                    }
-                }
-                out[n++] = x;
+                literal[n++] = value;
             }
             if (!closed)
                 y_fail(y, loc, "unterminated literal");
             if (character && n > 1)
                 y_fail(y, loc, "character requires one scalar");
-            token(y, character ? YT_CHARACTER : YT_STRING, y_utf8(y, out, n), loc, line, column);
+            token(y, character ? YT_CHARACTER : YT_STRING, y_utf8(y, literal, n), loc,
+                  cursor.loc.line, cursor.loc.column);
             continue;
         }
-        if (letter(c)) {
-            size_t a = p;
-            while (p < count && (letter(normalize(u[p])) || digit(u[p]))) {
-                ++p;
-                ++column;
-            }
-            YText name = y_utf8(y, u + a, p - a);
+        if (raw == 0xff3f) {
+            advance(&cursor);
+            token(y, YT_WORD, (YText){"_", 1}, loc, cursor.loc.line, cursor.loc.column);
+            continue;
+        }
+        if (letter(raw)) {
+            do {
+                advance(&cursor);
+                raw = look(&cursor, 0);
+            } while (letter(raw) || digit(raw));
+            YText name = {cursor.source.data + start, cursor.at - start};
             if (name.size > 256)
                 y_fail(y, loc, "identifier exceeds 256 bytes");
-            token(y, YT_WORD, name, loc, line, column);
+            token(y, YT_WORD, name, loc, cursor.loc.line, cursor.loc.column);
             continue;
         }
         if (c >= '0' && c <= '9') {
-            size_t a = p;
-            bool hex = p + 1 < count && u[p] == '0' && (u[p + 1] == 'x' || u[p + 1] == 'X');
-            while (p < count) {
-                uint32_t x = u[p];
-                bool sign = p > a && (x == '+' || x == '-') &&
-                            (hex ? (u[p - 1] == 'p' || u[p - 1] == 'P')
-                                 : (u[p - 1] == 'e' || u[p - 1] == 'E'));
-                if (!(x >= '0' && x <= '9' || x >= 'a' && x <= 'z' || x >= 'A' && x <= 'Z' ||
-                      x == '_' || x == '.' || sign))
+            uint32_t prefix = c == '0' ? look(&cursor, 1) : UINT32_MAX;
+            bool hex = prefix == 'x' || prefix == 'X';
+            bool binary = prefix == 'b' || prefix == 'B';
+            uint32_t previous = advance(&cursor);
+            while (cursor.at < cursor.source.size) {
+                uint32_t part = look(&cursor, 0);
+                bool sign = (part == '+' || part == '-') &&
+                    (hex ? previous == 'p' || previous == 'P' :
+                     !binary && (previous == 'e' || previous == 'E'));
+                if (!((part >= '0' && part <= '9') || (part >= 'a' && part <= 'z') ||
+                      (part >= 'A' && part <= 'Z') || part == '_' || part == '.' || sign))
                     break;
-                ++p;
-                ++column;
+                previous = advance(&cursor);
             }
-            token(y, YT_NUMBER, y_utf8(y, u + a, p - a), loc, line, column);
+            token(y, YT_NUMBER, (YText){cursor.source.data + start, cursor.at - start}, loc,
+                  cursor.loc.line, cursor.loc.column);
             continue;
         }
         if (c == '$') {
-            size_t a = p++;
-            ++column;
-            if (p < count && u[p] == '#') {
-                ++p;
-                ++column;
-            } else
-                while (p < count && u[p] >= '0' && u[p] <= '9') {
-                    ++p;
-                    ++column;
-                }
-            if (p == a + 1)
+            advance(&cursor);
+            size_t parameter = cursor.at;
+            if (normalize(look(&cursor, 0)) == '#') {
+                advance(&cursor);
+                token(y, YT_WORD, (YText){"$#", 2}, loc, cursor.loc.line, cursor.loc.column);
+                continue;
+            }
+            uint32_t first = look(&cursor, 0);
+            while (look(&cursor, 0) >= '0' && look(&cursor, 0) <= '9')
+                advance(&cursor);
+            if (cursor.at == parameter || (first == '0' && cursor.at - parameter > 1))
                 y_fail(y, loc, "invalid parameter token");
-            token(y, YT_WORD, y_utf8(y, u + a, p - a), loc, line, column);
+            YText name = {cursor.source.data + start, cursor.at - start};
+            if (raw != '$') {
+                name = (YText){y_alloc(y, cursor.at - parameter + 2), cursor.at - parameter + 1};
+                name.data[0] = '$';
+                memcpy(name.data + 1, cursor.source.data + parameter, name.size - 1);
+            }
+            token(y, YT_WORD, name, loc, cursor.loc.line, cursor.loc.column);
             continue;
         }
-        char op[4] = {0};
-        size_t n = 1;
-        op[0] = (char)c;
-        for (size_t i = 1; i < 3 && p + i < count; ++i)
-            if (normalize(u[p + i]) < 128)
-                op[i] = (char)normalize(u[p + i]);
-        if ((op[0] == '<' || op[0] == '>') && op[1] == op[0] && op[2] == '=')
-            n = 3;
-        else if ((strchr("+-*/%&|^=!<>", op[0]) && op[1] == '=') ||
-                 op[0] == op[1] && strchr("&|<>", op[0]))
-            n = 2;
-        if (c >= 128 || !strchr("()[]{}.,;:+-*/%&|^~!?=<>", (int)c))
-            y_fail(y, loc, "invalid token");
-        if ((op[0] == '+' && op[1] == '+') || (op[0] == '-' && (op[1] == '-' || op[1] == '>')))
+        uint32_t second = normalize(look(&cursor, 1));
+        if ((c == '+' && second == '+') || (c == '-' && (second == '-' || second == '>')))
             y_fail(y, loc, "unsupported operator");
-        op[n] = 0;
-        token(y, YT_SYMBOL, (YText){y_string(y, op, n), n}, loc, line, column + (int)n);
-        p += n;
-        column += (int)n;
+        if (c == 0 || c >= 128 || !strchr("()[]{}.,;:+-*/%&|^~!?=<>", (int)c))
+            y_fail(y, loc, "invalid token");
+        char op[3] = {(char)c};
+        size_t n = 1;
+        if ((second == '=' && strchr("+-*/%&|^=!<>", (int)c)) ||
+            (c == second && strchr("&|<>", (int)c))) {
+            op[n++] = (char)second;
+            if ((c == '<' || c == '>') && c == second && normalize(look(&cursor, 2)) == '=')
+                op[n++] = '=';
+        }
+        const char *text = operator_text(op, n);
+        for (size_t i = 0; i < n; ++i)
+            advance(&cursor);
+        token(y, YT_SYMBOL, (YText){(char *)text, n}, loc, cursor.loc.line, cursor.loc.column);
     }
-    token(y, YT_END, (YText){"<eof>", 5}, (YLoc){file, line, column}, line, column);
+    token(y, YT_END, (YText){"<eof>", 5}, cursor.loc, cursor.loc.line, cursor.loc.column);
+    y1_free(y_runtime(y), literal);
 }

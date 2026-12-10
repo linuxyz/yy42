@@ -49,6 +49,9 @@ class Counter{
 Counter counter=new();assert(counter.sum(4)==10 && counter.sum(2)==13);
 )test");
 assert(engine.scalar_plans.len>=5);
+i32 base_count;
+for(ref instruction:engine.scalar_plans[0].code){if(instruction.code==17){base_count+=1;}}
+assert(base_count==1,"redundant array BASE instruction");
 assert(v.read(engine.globals.find("total")).small_integer==43);
 scalar.Result repeated=scalar.run(engine.scalar_plans[0],engine.globals);
 assert(repeated.used&&!repeated.returned);

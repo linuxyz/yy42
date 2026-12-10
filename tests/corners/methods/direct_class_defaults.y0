@@ -1,0 +1,13 @@
+// coding: utf-8
+// test: {"phase":"run","stdout":"explicit\nfallback\nok\n"}
+fn explicit_value() i32 { out("explicit\n"); return 12; }
+fn fallback() i32 { out("fallback\n"); return 8; }
+fn skipped() i32 { out("skipped\n"); return 0; }
+class Counter {
+    i32 first=skipped();
+    i32 second=fallback();
+    fn total() i32 { return first+second; }
+};
+Counter counter=new(first:explicit_value());
+assert(counter.total()==20);
+out("ok\n");

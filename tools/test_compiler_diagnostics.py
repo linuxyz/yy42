@@ -61,6 +61,7 @@ def main():
            'E1904', '--qbe', str(missing_tool))
     failed([G0C, '--cc', G0, entry, '-o', work / ('native' + SUFFIX)],
            'E1905', 'exit', 'compile.rsp')
+    assert not (work / ('native' + SUFFIX + '.c11') / '_main.c').exists()
     failed([*G1C, '--native', entry, '-o', work / ('qbe-native' + SUFFIX),
             '--qbe', G0, '--cc', G0, '--target', target, '--runtime-lib', SDK / 'liby1_runtime.a'],
            'E1905', 'QBE code generation', '_runtime.il', 'intermediates')

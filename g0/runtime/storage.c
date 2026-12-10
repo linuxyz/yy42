@@ -24,6 +24,17 @@ static uint64_t generation(YAggregate *a, size_t i) {
     while(a->borrow_source){i+=a->offset;a=a->borrow_source;}
     return a->generations?a->generations[i]:0;
 }
+bool y_same_receiver_position(YCell *left, YCell *right) {
+    while (left->alias) left = left->alias;
+    while (right->alias) right = right->alias;
+    if (left == right) return true;
+    if (!left->storage || !right->storage || left->generation != right->generation) return false;
+    size_t left_index = left->index, right_index = right->index;
+    YAggregate *a = left->storage, *b = right->storage;
+    while (a->borrow_source) { left_index += a->offset; a = a->borrow_source; }
+    while (b->borrow_source) { right_index += b->offset; b = b->borrow_source; }
+    return a == b && left_index == right_index;
+}
 bool y_cell_alive(YCell *c) {
     return c && c->alive && (!c->storage || (y_storage_alive(c->storage) &&
         c->index<c->storage->size && c->generation==generation(c->storage,c->index)));
@@ -31,6 +42,12 @@ bool y_cell_alive(YCell *c) {
 static void position(YCell *c, YAggregate *a, size_t i) {
     *c=(YCell){0};c->alive=true;c->type=a->element;c->storage=a;c->index=i;c->generation=generation(a,i);
     if(a->element->kind==Y_BOOL || (a->element->kind==Y_INT && a->element->bits<=32))c->scalar=y_item_integer(a,i);
+}
+YCell *y_array_borrow(YAggregate *a, size_t i, YCell *slot) {
+    if (!a->element) return a->items[i];
+    *slot = (YCell){0};
+    position(slot, a, i);
+    return slot;
 }
 YCell *y_position(Y *y, YNode *n, YAggregate *a, size_t i) {
     if(a->element && y->saved_location_node==n && y->saved_location_depth==(size_t)y->depth) {
@@ -161,12 +178,13 @@ YAggregate *y_array_view(Y *y, YAggregate *a, size_t offset, size_t size) {
     y_push(y,&a->views,v);return v;
 }
 YValue y_array_pop(Y *y, YAggregate *a, YLoc loc) {
+    y_check_traversal_edit(y, a, loc);
     if(!a->size)y_fail(y,loc,"pop from empty array");
     size_t i=a->size-1;YValue out=y_copy(y,y_item_value(a,i));
     if(!a->generations)a->generations=y_alloc(y,a->capacity*sizeof(*a->generations));
     if(a->generations[i]==UINT64_MAX)y_fail(y,loc,"array position generation exhausted");
     ++a->generations[i];
     if(a->items && a->items[i]){a->items[i]->alive=false;a->items[i]=NULL;}
-    for(size_t j=0;j<a->views.size;++j){YAggregate *v=a->views.data[j];if(v->offset+v->size>i)y_end_storage(v);}
-    y_invalidate(y_item_value(a,i));--a->size;a->shape[0]=(int64_t)a->size;return out;
+    for(size_t j=0;j<a->views.size;++j){YAggregate *v=a->views.data[j];if(v->offset+v->size>i)y_end_storage(y,v);}
+    y_invalidate(y,y_item_value(a,i));--a->size;a->shape[0]=(int64_t)a->size;return out;
 }

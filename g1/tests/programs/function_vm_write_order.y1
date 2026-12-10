@@ -1,0 +1,7 @@
+// test: {"error":"array index out of bounds"}
+fn update(f64[] input, i32 index) f64 {
+    input[index] = 1.0 / 0.0;
+    return input[0];
+}
+f64[1] values;
+f64 invalid = update(values, 1);

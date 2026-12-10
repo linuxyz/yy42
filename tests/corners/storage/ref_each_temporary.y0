@@ -1,0 +1,2 @@
+// test: {"phase":"compile","error":"array position"}
+for (ref item : [1, 2]) { out(item); }

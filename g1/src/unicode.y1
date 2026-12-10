@@ -742,5 +742,11 @@ fn _contains(const i32[,] ranges, char value) bool {
     }
     return false;
 }
-fn is_letter(char value) bool { return _contains(_letters, value); }
-fn is_digit(char value) bool { return _contains(_digits, value); }
+fn is_letter(char value) bool {
+    if(value<'\u{80}'){return value>='A'&&value<='Z'||value>='a'&&value<='z';}
+    return _contains(_letters,value);
+}
+fn is_digit(char value) bool {
+    if(value<'\u{80}'){return value>='0'&&value<='9';}
+    return _contains(_digits,value);
+}

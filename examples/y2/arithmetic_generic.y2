@@ -1,0 +1,118 @@
+// coding: utf-8
+// Y2 design example for a generic parser library.
+import parse as p;
+
+class Calculator {
+    f64[*] values;
+
+    fn push(f64 value) {
+        this.values.append(value);
+    }
+
+    fn negate() {
+        f64 value = this.values.pop();
+        this.push(-value);
+    }
+
+    fn reduce(char op, const p.Context info) bool {
+        if (op == '/' && this.values[-1] == 0.0) {
+            return p.fail(info, "division by zero");
+        }
+        f64 right = this.values.pop();
+        f64 left = this.values.pop();
+        if (op == '+') {
+            this.push(left + right);
+        } else if (op == '-') {
+            this.push(left - right);
+        } else if (op == '*') {
+            this.push(left * right);
+        } else {
+            this.push(left / right);
+        }
+        return true;
+    }
+};
+
+fn calculate(const str source) (f64, bool) {
+    // A named rule is a stable Parser object whose body is set by define.
+    p.Parser!(Calculator) expression = p.rule!(Calculator)("expression");
+    p.Parser!(Calculator) term = p.rule!(Calculator)("term");
+    p.Parser!(Calculator) unary = p.rule!(Calculator)("unary");
+    p.Parser!(Calculator) primary = p.rule!(Calculator)("primary");
+    p.Parser!(Calculator) negative = p.rule!(Calculator)("negative");
+    p.Parser!(Calculator) add = p.rule!(Calculator)("add");
+    p.Parser!(Calculator) subtract = p.rule!(Calculator)("subtract");
+    p.Parser!(Calculator) multiply = p.rule!(Calculator)("multiply");
+    p.Parser!(Calculator) divide = p.rule!(Calculator)("divide");
+
+    p.Parser!(Calculator) plus = p.lit!(Calculator)("+");
+    p.Parser!(Calculator) minus = p.lit!(Calculator)("-");
+    p.Parser!(Calculator) star = p.lit!(Calculator)("*");
+    p.Parser!(Calculator) slash = p.lit!(Calculator)("/");
+    p.Parser!(Calculator) open = p.lit!(Calculator)("(");
+    p.Parser!(Calculator) close = p.lit!(Calculator)(")");
+
+    // on passes the lexical value with its static type, f64 in this case.
+    p.Parser!(Calculator) number = p.on!(Calculator, f64)(p.real,
+        fn(Calculator state, f64 value, const p.Context _) bool {
+            state.push(value);
+            return true;
+        });
+
+    p.define(primary, number | (open >> expression >> p.expect(close, "expected )")));
+
+    p.define(negative, (minus >> p.expect(unary, "expected operand"))[
+        fn(Calculator state, const p.Context _) bool {
+            state.negate();
+            return true;
+        }]);
+    p.define(unary, (plus >> p.expect(unary, "expected operand")) | negative | primary);
+
+    p.define(multiply, (star >> p.expect(unary, "expected operand after *"))[
+        fn(Calculator state, const p.Context info) bool {
+            return state.reduce('*', info);
+        }]);
+    p.define(divide, (slash >> p.expect(unary, "expected operand after /"))[
+        fn(Calculator state, const p.Context info) bool {
+            return state.reduce('/', info);
+        }]);
+    p.define(term, unary >> p.many(multiply | divide));
+
+    p.define(add, (plus >> p.expect(term, "expected term after +"))[
+        fn(Calculator state, const p.Context info) bool {
+            return state.reduce('+', info);
+        }]);
+    p.define(subtract, (minus >> p.expect(term, "expected term after -"))[
+        fn(Calculator state, const p.Context info) bool {
+            return state.reduce('-', info);
+        }]);
+    p.define(expression, term >> p.many(add | subtract));
+
+    Calculator state = new Calculator();
+    if (!p.parseAll(expression, source, p.whitespace, state) || state.values.len != 1) {
+        return 0.0, false;
+    }
+    return state.values[0], true;
+}
+
+f64 result;
+bool ok;
+result, ok = calculate("1 + 2 * 3");
+assert(ok && result == 7.0);
+result, ok = calculate("(1 + 2) * 3");
+assert(ok && result == 9.0);
+result, ok = calculate("20 / 5 / 2");
+assert(ok && result == 2.0);
+result, ok = calculate("10 - 3 - 2");
+assert(ok && result == 5.0);
+result, ok = calculate("-2 * (3 + 4)");
+assert(ok && result == -14.0);
+result, ok = calculate("1--2");
+assert(ok && result == 3.0);
+result, ok = calculate("1 +");
+assert(!ok);
+result, ok = calculate("1 / 0");
+assert(!ok);
+result, ok = calculate("1 2");
+assert(!ok);
+out("ok\n");

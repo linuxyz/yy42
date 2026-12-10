@@ -1,0 +1,16 @@
+// coding: utf-8
+// test: {"phase":"run"}
+class Counter {
+    i32 value;
+    fn get() i32 { return value; }
+    fn read_callback() i32 {
+        fn() i32 operation=get;
+        return operation();
+    }
+    fn both() i32 { return get()+read_callback(); }
+    fn shadow(i32 value) i32 { return value+this.value; }
+};
+Counter counter=new(value:7);
+assert(counter.both()==14);
+assert(counter.shadow(3)==10);
+out("ok\n");

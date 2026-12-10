@@ -1,0 +1,15 @@
+i32[*] values = [1, 2, 3];
+struct Point { i32 value; };
+class Box { i32 value; };
+Point[1] points = [Point{value: 40}];
+Box[1] objects = [new Box(value: 40)];
+const Point[1] limits = [Point{value: 5}];
+i32 count;
+for (ref limit : limits) { count += limit.value; }
+assert(count == 5);
+for (ref number : values) { number += 1; }
+for (ref point : points) { point.value += 2; }
+for (ref entry : objects) { entry = new Box(value: 42); }
+assert(values[0] == 2 && values[2] == 4);
+assert(points[0].value == 42 && objects[0].value == 42);
+out("ok\n");

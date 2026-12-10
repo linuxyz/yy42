@@ -4,12 +4,15 @@ class Node {
     str text;
     str type;
     str identity;
+    str link_name;
+    str link_library;
     i32 token_kind;
     i32 line;
     i32 column;
     bool constant;
     bool returns_position;
     bool result_readonly;
+    bool ref_each;
     Node left;
     Node right;
     Node condition;
@@ -26,5 +29,7 @@ class Node {
     i32 module_id;
     i32 literal_id = -1;
     i32 scalar_plan = -1;
+    i32 function_plan = -1;
     i32 declaration_id = -1;
+    i32 method_id = -1;
 };

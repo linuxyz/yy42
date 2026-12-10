@@ -1,0 +1,5 @@
+// test: {"phase":"runtime","error":"structure change during array traversal"}
+i32[*] values = [1, 2];
+fn shrink() { values.pop(); }
+out("before\n");
+for (i32 value : values) { shrink(); }

@@ -90,6 +90,8 @@ EXPORTS
     y1_process_pid
     y1_process_run
     y1_process_run_bytes
+    y1_process_start
+    y1_process_wait_any
     y1_rand
     y1_resource_close
     y1_runtime_abi_version

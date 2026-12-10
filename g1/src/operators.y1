@@ -8,7 +8,19 @@ fn _digit(char value) i32 {
     if (value >= 'A' && value <= 'F') { return i32(ord(value) - ord('A')) + 10; }
     return -1;
 }
+// Return -1 for spellings that need the general literal parser.
+fn decimal_i32(const str source)i32 {
+    if(source=="" || length(source)>10){return -1;}
+    i64 result;
+    for(char digit:source){
+        if(digit<'0'||digit>'9'){return -1;}
+        result=result*10+i64(ord(digit)-ord('0'));
+    }
+    return result<=2147483647?i32(result):-1;
+}
 fn literal_number(const str source) v.Value {
+    i32 decimal=decimal_i32(source);
+    if(decimal>=0){return v.small_number(decimal);}
     str spelling=source; str selected;
     const str[12] integer_suffixes=["i8","i16","i32","i64","i128","i256","u8","u16","u32","u64","u128","u256"];
     for (str suffix:integer_suffixes) {
@@ -60,6 +72,11 @@ fn literal_number(const str source) v.Value {
         return selected=="f32" ? v.floating(f64(_strtof(cstr(clean),nil)),"f32") : v.floating(_strtod(cstr(clean),nil),"f64");
     }
     if (hexadecimal || binary_literal) { clean=substr(clean,2); }
+    if(selected=="u256"){
+        u256 large;
+        for(char digit_character:clean){large=large*u256(base)+u256(_digit(digit_character));}
+        return v.unsigned_number(large);
+    }
     i256 result;
     for (char character:clean) { result=result*i256(base)+i256(_digit(character)); }
     if (selected!="") { return v.cast(v.number(result,"i256"),selected); }
@@ -106,18 +123,19 @@ fn equal(v.Value a, v.Value b) bool {
     }
     if ((v.is_integer(a.type) || v.is_float(a.type)) && (v.is_integer(b.type) || v.is_float(b.type))) {
         str type = common(a.type, b.type); v.Value left = promote(a, type); v.Value right = promote(b, type);
-        return v.is_float(type) ? left.real == right.real : left.integer == right.integer;
+        return v.is_float(type) ? left.real == right.real :
+            type=="u256"?v.unsigned_value(left)==v.unsigned_value(right):left.integer == right.integer;
     }
     if (a.type == "str" && b.type == "str") { return a.text == b.text; }
     if (a.type == "char" && b.type == "char") { return a.character == b.character; }
     if (a.type == "bool" && b.type == "bool") { return a.flag == b.flag; }
     if (a.type == "class" && b.type == "class") { return a.resource == b.resource; }
     if (index(a.type,"fn") == 0 && index(b.type,"fn") == 0) { bool same_receiver = a.receiver == nil ? b.receiver == nil : b.receiver != nil && a.receiver.identity == b.receiver.identity;
-        bool same_cell = a.receiver_cell == nil ? b.receiver_cell == nil : b.receiver_cell != nil && a.receiver_cell.identity == b.receiver_cell.identity;
+        bool same_cell = a.receiver_place == nil ? b.receiver_place == nil : v.same_place(a.receiver_place,b.receiver_place);
         return a.function_id == b.function_id && same_receiver && same_cell; }
     if ((v.is_array(a.type) || a.type == "@array") && (v.is_array(b.type) || b.type == "@array")) {
-        if (a.items.len != b.items.len) { return false; }
-        for (i32 i = 0; i < a.items.len; i += 1) { if (!equal(v.read(a.items[i]), v.read(b.items[i]))) { return false; } }
+        if (v.count(a)!=v.count(b)) { return false; }
+        for (i32 i=0;i<v.count(a);i+=1){if(!equal(v.element(a,i),v.element(b,i))){return false;}}
         return true;
     }
     return false;
@@ -138,6 +156,23 @@ fn binary(const str operation, v.Value a, v.Value b) v.Value {
     }
     str type = common(a.type, b.type);
     v.Value left = promote(a, type); v.Value right = promote(b, type);
+    if(type=="u256"){
+        u256 x=v.unsigned_value(left);u256 y=v.unsigned_value(right);
+        if(operation=="+"){return v.unsigned_number(x+y);}
+        if(operation=="-"){return v.unsigned_number(x-y);}
+        if(operation=="*"){return v.unsigned_number(x*y);}
+        if(operation=="/"){return v.unsigned_number(x/y);}
+        if(operation=="%"){return v.unsigned_number(x%y);}
+        if(operation=="&"){return v.unsigned_number(x&y);}
+        if(operation=="|"){return v.unsigned_number(x|y);}
+        if(operation=="^"){return v.unsigned_number(x^y);}
+        if(operation=="<"){return v.boolean(x<y);}
+        if(operation=="<="){return v.boolean(x<=y);}
+        if(operation==">"){return v.boolean(x>y);}
+        if(operation==">="){return v.boolean(x>=y);}
+        assert((operation=="<<"||operation==">>")&&y<256u256,"invalid shift count");
+        return v.unsigned_number(operation=="<<"?x<<y:x>>y);
+    }
     if (ordered) {
         i32 compare;
         if (v.is_float(type)) { compare = left.real < right.real ? -1 : left.real > right.real ? 1 : 0; }
@@ -189,6 +224,12 @@ fn unary(const str operation, v.Value value) v.Value {
     if(value.type=="i32" && value.small_valid) {
         if(operation=="-"){return v.small_number(0-value.small_integer);}
         if(operation=="~"){return v.small_number(-1-value.small_integer);}
+    }
+    if(value.type=="u256"){
+        u256 bits=v.unsigned_value(value);
+        if(operation=="~"){return v.unsigned_number(~bits);}
+        assert(operation=="-"&&bits==0u256,"integer overflow");
+        return v.unsigned_number(0u256);
     }
     if (operation == "-") { return v.is_float(value.type) ? v.floating(-value.real, value.type) : v.cast(v.number(-value.integer, "i256"), value.type); }
     assert(operation == "~" && v.is_integer(value.type), "invalid unary operation");

@@ -47,9 +47,21 @@ YEnv *y_import(Y *y, const char *from, const char *name, YLoc loc) {
         y_fail(y, loc, "[E1101] cannot resolve module '%s'; last paths checked: %.*s.y0 and %s",
                name, (int)(strlen(path) - 3), path, path);
     path = (char *)y_source_path(y, path);
+    // Most imports differ by both path and identity. Read each identity once
+    // so scanning the module registry never reopens every preceding file.
+    YFileIdentity identity = {0};
+    bool identity_read = false;
     for (size_t i = 0; i < y->modules.size; ++i) {
         YModule *m = y->modules.data[i];
-        if (!strcmp(m->file, path) || y_same_file(y,m->file,path)) {
+        bool same = !strcmp(m->file, path);
+        if (!same && m->identity.valid) {
+            if (!identity_read) {
+                identity = y_file_identity(y, path);
+                identity_read = true;
+            }
+            same = y_equal_file_identity(m->identity, identity);
+        }
+        if (same) {
             if (m->phase == 1)
                 y_fail(y, loc, "[E1103] circular import of '%s'", path);
             return m->scope;
@@ -57,14 +69,14 @@ YEnv *y_import(Y *y, const char *from, const char *name, YLoc loc) {
     }
     YModule *m = y_alloc(y, sizeof(*m));
     m->file = path;
+    m->identity = identity_read ? identity : y_file_identity(y, path);
     m->scope = y_env(y, y->prelude, path);
     m->phase = 1;
     y_push(y, &y->modules, m);
-    YVec saved_tokens = y->tokens;
-    size_t cursor = y->cursor;
-    m->tree = y_parse(y, y_load_source(y, path), path);
-    y->tokens = saved_tokens;
-    y->cursor = cursor;
+    YText source = y_load_source(y, path);
+    m->tree = y_parse(y, source, path);
+    if (!y->analysis)
+        y1_free(y_runtime(y), source.data);
     y_check(y, m->tree, m->scope);
     m->phase = 2;
     return m->scope;

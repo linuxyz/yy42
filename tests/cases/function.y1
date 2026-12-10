@@ -3,4 +3,10 @@
 fn fact(i32 n) i32 { if(n<2){return 1;} return n*fact(n-1); }
 fn apply(fn(i32) i32 op,i32 n) i32 { return op(n); }
 fn second(i32 _,i32 _) i32 { return $2; }
+fn add(i32 value) i32 { return value+1; }
+fn twice(i32 value) i32 { return value*2; }
+fn(i32) i32 action=add;
+fn switch_target() i32 { action=twice; return 5; }
+assert(action(switch_target())==6);
+assert(action(5)==10);
 assert(apply(fact,5)==120); assert(second(1,9)==9); out("ok\n");

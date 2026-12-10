@@ -2,7 +2,10 @@
 #include "y1_std.h"
 #include "builtins.h"
 #include "analysis.h"
-#ifdef Y1_COMPILER_ENTRY
+#if defined(Y1_G0X_ENTRY)
+int y_g0x_cli(int, char **);
+#define y_cli y_g0x_cli
+#elif defined(Y1_COMPILER_ENTRY)
 #include "compiler.h"
 #define y_cli y_compiler_cli
 #endif
@@ -15,7 +18,7 @@
 #include <shellapi.h>
 #endif
 
-#ifndef Y1_COMPILER_ENTRY
+#if !defined(Y1_COMPILER_ENTRY) && !defined(Y1_G0X_ENTRY)
 static void diagnostic(Y *y) {
     fprintf(stderr, "%s:%d:%d: error: %s\n",
             y->error_loc.file ? y->error_loc.file
@@ -194,7 +197,7 @@ static int repl(Y *y) {
                 for (size_t cell_index = 0; cell_index < frame->owned.size; ++cell_index) {
                     YCell *cell = frame->owned.data[cell_index];
                     cell->alive = false;
-                    y_invalidate(y_cell_value(cell));
+                    y_invalidate(y,y_cell_value(cell));
                 }
             }
             y->returned_position = NULL;

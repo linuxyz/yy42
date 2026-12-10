@@ -1,0 +1,8 @@
+// test: {"phase":"runtime","error":"structure change during array traversal"}
+i32[*] values = [1, 2];
+fn grow() { values.append(3); }
+out("before\n");
+for (ref element : values) {
+    for (ref nested : values) { break; }
+    grow();
+}

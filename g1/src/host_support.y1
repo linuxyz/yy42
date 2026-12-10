@@ -15,20 +15,20 @@ fn rank(const str source, const str target) i32 {
     return 1000000;
 }
 fn unbox_0(v.Value value) u8[*] {
-    u8[*] result; for (v.Cell item : value.items) { result.append(u8(v.read(item).integer)); } return result;
+    return v.array_owner(value).array_data.u8_data;
 }
 fn unbox_1(v.Value value) str[*] {
-    str[*] result; for (v.Cell item : value.items) { result.append(v.read(item).text); } return result;
+    return v.array_owner(value).array_data.str_data;
 }
 fn unbox_2(v.Value value) class[*] {
-    class[*] result; for (v.Cell item : value.items) { result.append(v.read(item).resource); } return result;
+    return v.array_owner(value).array_data.resource_data;
 }
 fn box_0(const u8[] value) v.Value {
-    v.Value result = new(type: "u8[*]"); for (u8 item : value) { result.items.append(v.cell(v.number(i256(item), "u8"))); } return result;
+    v.Value result=v.array("u8[*]");result.array_data.u8_data=value;result.array_length=value.len;return result;
 }
 fn box_1(const str[] value) v.Value {
-    v.Value result = new(type: "str[*]"); for (str item : value) { result.items.append(v.cell(v.text(item))); } return result;
+    v.Value result=v.array("str[*]");result.array_data.str_data=value;result.array_length=value.len;return result;
 }
 fn box_2(const class[] value) v.Value {
-    v.Value result = new(type: "class[*]"); for (class item : value) { result.items.append(v.cell(new v.Value(type: "class", resource: item))); } return result;
+    v.Value result=v.array("class[*]");result.array_data.resource_data=value;result.array_length=value.len;return result;
 }

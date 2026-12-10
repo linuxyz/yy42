@@ -1,7 +1,36 @@
 // coding: utf-8
 // A payload never doubles as a variable, alias, or writable position.
+class ArrayData {
+    i8[*] i8_data;
+    i16[*] i16_data;
+    i32[*] i32_data;
+    i64[*] i64_data;
+    i128[*] i128_data;
+    i256[*] i256_data;
+    u8[*] u8_data;
+    u16[*] u16_data;
+    u32[*] u32_data;
+    u64[*] u64_data;
+    u128[*] u128_data;
+    u256[*] u256_data;
+    f32[*] f32_data;
+    f64[*] f64_data;
+    bool[*] bool_data;
+    char[*] char_data;
+    str[*] str_data;
+    class[*] resource_data;
+};
+class Iteration { i64 serial; };
+class TypedValues {
+    char[*] characters;
+    str[*] strings;
+    i256[*] signed_values;
+    u256[*] unsigned_values;
+    class[*] resources;
+};
+struct RawNumber {i64 signed_word;u64 unsigned_word;f64 real;i32 integer;};
 class Value {
-    class Numbers { i32[*] values; };
+    class Numbers {RawNumber[*] slots;TypedValues extra;};
     class Cell {
         Value value;
         bool alive = true;
@@ -11,8 +40,22 @@ class Value {
         i32 number_index;
         i32 declaration_id = -1;
     };
+    class Place {
+        Cell slot;
+        Value array;
+        i32 offset;
+        u64 epoch;
+        u64 generation;
+        bool constant;
+        str region_type;
+        bool temporary;
+        Iteration iteration;
+        i64 serial;
+    };
     str type = "nil";
     i256 integer;
+    u256 large_unsigned;
+    bool unsigned_high;
     i32 small_integer;
     bool small_valid;
     f64 real;
@@ -21,6 +64,19 @@ class Value {
     str text;
     class resource;
     Cell[*] items;
+    ArrayData array_data;
+    // A rectangular root keeps the shared backing; its rows keep windows.
+    ArrayData matrix_data;
+    i32 matrix_columns;
+    i32 array_offset;
+    bool array_shared;
+    Value[*] array_values;
+    str array_element;
+    i32 array_length;
+    u64 array_epoch;
+    u64[*] array_generations;
+    bool array_captured;
+    i32 array_traversals;
     Value source;
     bool expired;
     i32 marked;
@@ -32,17 +88,12 @@ class Value {
     bool vacant;
     str[*] member_names;
     Value receiver;
-    Cell receiver_cell;
+    Place receiver_place;
     bool receiver_constant;
 };
 using Cell = Value.Cell;
 using Numbers = Value.Numbers;
-class Place {
-    Cell slot;
-    bool constant;
-    str region_type;
-    bool temporary;
-};
+using Place = Value.Place;
 class Frame { Cell[*] owned; };
 i32 _next_identity;
 i32 _epoch;
@@ -67,6 +118,25 @@ fn number(i256 value, const str type = "i32") Value {
     }
     return result;
 }
+fn unsigned_number(u256 value,const str type="u256") Value {
+    if(value<(u256(1)<<255u256)){return number(i256(value),type);}
+    return new Value(type:type,large_unsigned:value,unsigned_high:true);
+}
+fn unsigned_value(Value value)u256 {
+    return value.unsigned_high?value.large_unsigned:u256(value.integer);
+}
+fn unsigned_text(u256 value)str {
+    if(value==0u256){return "0";}
+    str output;
+    while(value!=0u256){
+        output=str(chr(u32(value%10u256)+u32(48)))+output;
+        value/=10u256;
+    }
+    return output;
+}
+fn numeric_text(Value value)str {
+    return value.unsigned_high?unsigned_text(value.large_unsigned):integer_text(value.integer);
+}
 fn small_number(i32 value) Value { return new Value(type:"i32",integer:i256(value),small_integer:value,small_valid:true); }
 fn floating(f64 value, const str type = "f64") Value { return new Value(type: type, real: type == "f32" ? f64(f32(value)) : value); }
 fn text(const str value) Value { return new Value(type: "str", text: value); }
@@ -79,48 +149,124 @@ fn cell(Value value, bool constant = false) Cell {
 // A cell's numeric buffer is authoritative while attached. Reads materialize a
 // snapshot; ordinary writes detach just that cell, preserving other aliases.
 fn scalar_value(Cell slot)i32 {
-    if(slot.numbers!=nil){return slot.numbers.values[slot.number_index];}
-    return slot.value.type=="bool"?(slot.value.flag?1:0):slot.value.small_integer;
+    if(slot.numbers!=nil){return slot.numbers.slots[slot.number_index].integer;}
+    if(slot.value.small_valid){return slot.value.small_integer;}
+    if(slot.value.type=="bool"){return slot.value.flag?1:0;}
+    return i32(slot.value.integer);
 }
+fn is_float(const str type) bool { return type == "f32" || type == "f64"; }
 fn materialize(Cell slot){
     if(slot.numbers==nil){return;}
-    i32 current=slot.numbers.values[slot.number_index];
+    str type=slot.value.type;
+    if(type=="char"){
+        char current_character=slot.numbers.extra.characters[slot.number_index];
+        if(current_character!=slot.value.character){slot.value=character(current_character);}
+        return;
+    }
+    if(type=="str"){
+        str current_string=slot.numbers.extra.strings[slot.number_index];
+        if(current_string!=slot.value.text){slot.value=text(current_string);}
+        return;
+    }
+    if(type=="i128"||type=="i256"){
+        i256 current_signed=slot.numbers.extra.signed_values[slot.number_index];
+        if(current_signed!=slot.value.integer){slot.value=number(current_signed,type);}
+        return;
+    }
+    if(type=="u128"||type=="u256"){
+        u256 current_unsigned=slot.numbers.extra.unsigned_values[slot.number_index];
+        if(current_unsigned!=unsigned_value(slot.value)){slot.value=unsigned_number(current_unsigned,type);}
+        return;
+    }
+    if(type=="class"){
+        class held=slot.numbers.extra.resources[slot.number_index];
+        if(held!=slot.value.resource){slot.value=new Value(type:type,resource:held);}
+        return;
+    }
+    if(is_float(type)){
+        f64 real=slot.numbers.slots[slot.number_index].real;
+        slot.value=floating(real,slot.value.type);
+        return;
+    }
+    if(slot.value.type=="i64"||slot.value.type=="u32"||slot.value.type=="u64"){
+        i256 integer=slot.value.type=="u64"?i256(slot.numbers.slots[slot.number_index].unsigned_word):
+            i256(slot.numbers.slots[slot.number_index].signed_word);
+        if(slot.value.integer!=integer){slot.value=number(integer,slot.value.type);}
+        return;
+    }
+    i32 current=slot.numbers.slots[slot.number_index].integer;
     if(slot.value.type=="bool"){
         if(slot.value.flag!=(current!=0)){slot.value=boolean(current!=0);}
-    }else if(slot.value.small_integer!=current){slot.value=small_number(current);}
+    }else if(slot.value.type=="i32"){
+        if(slot.value.small_integer!=current){slot.value=small_number(current);}
+    }else if(slot.value.integer!=i256(current)){
+        slot.value=number(i256(current),slot.value.type);
+    }
 }
 fn location(Cell slot, bool constant = false, const str region_type = "") Place {
     return new Place(slot: slot, constant: constant || slot.constant, region_type: region_type);
+}
+fn alias(Place place, bool constant, const str region_type) Place {
+    return new Place(slot:place.slot,array:place.array,offset:place.offset,epoch:place.epoch,generation:place.generation,
+        constant:constant||place.constant,region_type:region_type,temporary:place.temporary,
+        iteration:place.iteration,serial:place.serial);
 }
 fn check_value(Value value) {
     assert(value != nil && !value.expired, "invalidated binding");
     if (value.source != nil) {
         assert(!value.source.expired, "invalidated binding");
-        for (Cell item : value.items) { assert(item.alive, "invalidated binding"); }
     }
 }
 fn check(Place place, bool write = false) {
-    assert(place != nil && place.slot != nil && place.slot.alive, "invalidated binding");
+    assert(place != nil && (place.iteration==nil||place.serial==place.iteration.serial), "invalidated binding");
+    if(place.array!=nil){
+        Value owner=place.array;
+        check_value(owner);
+        assert(place.epoch==owner.array_epoch&&place.offset<owner.array_length&&
+            (place.offset<owner.array_generations.len?owner.array_generations[place.offset]:u64(0))==place.generation,"invalidated binding");
+        assert(!write||!place.constant,"write through const binding");
+        return;
+    }
+    assert(place.slot != nil && place.slot.alive, "invalidated binding");
     assert(!write || (!place.constant && !place.slot.constant), "write through const binding");
     check_value(place.slot.value);
 }
 // These named position results borrow storage owned by the interpreter's cells.
-fn readable(Place place) const Value& { check(place); materialize(place.slot);return place.slot.value; }
-fn writable(Place place) Value& { check(place, true);materialize(place.slot);place.slot.numbers=nil;return place.slot.value; }
+fn readable(Place place) const Value& { check(place);assert(place.slot!=nil,"position requires a cell");materialize(place.slot);return place.slot.value; }
+fn prepare_write(Place place) {
+    check(place, true);
+    assert(place.slot!=nil,"position requires a cell");
+    materialize(place.slot);
+    place.slot.numbers=nil;
+}
+fn writable(Place place) Value& { prepare_write(place);return place.slot.value; }
 fn read(Cell slot) Value {
     assert(slot != nil && slot.alive, "invalidated binding");
     check_value(slot.value);materialize(slot);return slot.value;
 }
-fn read(Place place) Value {
-    check(place);materialize(place.slot);Value value = place.slot.value;
-    if (place.region_type != "") { return new Value(type: place.region_type, items: value.items, source: value); }
-    return value;
+fn array_start(const str type)i32 {
+    if(index(type,"fn(")==0){return -1;}
+    if(substr(type,0,1)!="("){return index(type,"[");}
+    i32 depth;i32 position;
+    for(char part:type){
+        if(part=='('){depth+=1;}
+        else if(part==')'){depth-=1;}
+        else if(part=='['&&depth==0){return position;}
+        position+=1;
+    }
+    return -1;
 }
-fn is_array(const str type) bool { return index(type, "[") >= 0 && index(type, "fn(") != 0; }
+fn is_array(const str type) bool { return array_start(type)>=0; }
+fn with_array_suffix(const str element,const str suffix)str {
+    if(suffix==""){return element;}
+    return index(element,"fn(")==0?"("+element+")"+suffix:element+suffix;
+}
 fn invalidate(Value value) {
     if (value == nil || value.expired || (!is_array(value.type) && value.kind != "struct")) { return; }
+    assert(value.array_traversals==0,"structure change during array traversal");
     value.expired = true;
     for (Cell item : value.items) { item.alive = false; invalidate(item.value); item.value = nil; }
+    if(value.source==nil){for(Value element:value.array_values){invalidate(element);}value.array_values=[];value.array_data=nil;value.matrix_data=nil;}
 }
 fn retire(Frame frame) {
     for (Cell slot : frame.owned) { slot.alive = false; invalidate(slot.value); slot.value = nil; }
@@ -130,46 +276,75 @@ fn has_objects() bool { return _objects.len > 0; }
 fn mark(Value value) {
     if (value == nil || value.expired || value.marked == _epoch) { return; }
     value.marked = _epoch;
-    for (Cell slot : value.items) { if (slot.alive) { mark(slot.value); } }
+    for (ref slot : value.items) { if (slot.alive) { mark(slot.value); } }
+    for (ref element:value.array_values){mark(element);}
+    if(value.source!=nil){mark(value.source);}
     if (value.receiver != nil) { mark(value.receiver); }
 }
-fn collect(const Value[] roots) {
-    _epoch += 1;
-    for (Value root : roots) { mark(root); }
-    Value[*] survivors;
-    for (Value object : _objects) {
+fn begin_collection() { _epoch += 1; }
+fn sweep() {
+    i32 retained;
+    for (i32 i=0;i<_objects.len;i+=1) {
+        Value object=_objects[i];
         if (!object.expired && object.marked != _epoch) {
             object.expired = true;
             for (Cell member : object.items) { member.alive = false; invalidate(member.value); member.value = nil; }
         }
-        if (!object.expired) { survivors.append(object); }
+        if (!object.expired) {
+            if(retained!=i){_objects[retained]=object;}
+            retained+=1;
+        }
     }
-    _objects = survivors;
+    while(_objects.len>retained){_objects.pop();}
 }
-fn is_integer(const str type) bool {
-    return index(" i8 i16 i32 i64 i128 i256 u8 u16 u32 u64 u128 u256 ", " " + type + " ") >= 0;
+fn collect(const Value[] roots) {
+    begin_collection();
+    for (ref root : roots) { mark(root); }
+    sweep();
 }
-fn is_float(const str type) bool { return type == "f32" || type == "f64"; }
-fn width(const str type) i32 { return i32(int(substr(type, 1))); }
+fn integer_width(const str type)i32 {
+    if(type=="i32"||type=="u32"){return 32;}
+    if(type=="i64"||type=="u64"){return 64;}
+    if(type=="i8"||type=="u8"){return 8;}
+    if(type=="i16"||type=="u16"){return 16;}
+    if(type=="i128"||type=="u128"){return 128;}
+    if(type=="i256"||type=="u256"){return 256;}
+    return 0;
+}
+fn is_integer(const str type) bool { return integer_width(type) != 0; }
+fn width(const str type) i32 {
+    i32 bits=integer_width(type);
+    return bits!=0?bits:type=="f32"?32:type=="f64"?64:i32(int(substr(type,1)));
+}
 fn element_type(const str type) str {
-    i32 first = index(type, "[");
+    i32 first = array_start(type);
     i32 last = index(type, "]", first);
     str inside = substr(type, first + 1, last - first - 1);
     i32 comma = index(inside, ",");
     str base = substr(type, 0, first);
     str tail = substr(type, last + 1);
     if (comma >= 0) { return base + "[" + substr(inside, comma + 1) + "]" + tail; }
+    if(tail==""&&substr(base,0,1)=="("){return substr(base,1,length(base)-2);}
     return base + tail;
 }
-fn array_base(const str type) str { return substr(type, 0, index(type, "[")); }
+fn array_base(const str type) str {
+    str base=substr(type,0,array_start(type));
+    return substr(base,0,1)=="("?substr(base,1,length(base)-2):base;
+}
 fn dimensions(const str type) i32 {
-    i32 first = index(type, "["); i32 last = index(type, "]", first);
+    i32 first = array_start(type); i32 last = index(type, "]", first);
     i32 count = 1;
     for (char part : substr(type, first, last - first)) { if (part == ',') { count += 1; } }
     return count;
 }
+fn traversal_view(const str type)str {
+    i32 close=index(type,"]",array_start(type));
+    str suffix="[";
+    for(i32 axis=1;axis<dimensions(type);axis+=1){suffix+=",";}
+    return with_array_suffix(array_base(type),suffix+substr(type,close));
+}
 fn outer_length(const str type) i32 {
-    i32 first = index(type, "["); i32 last = index(type, "]", first);
+    i32 first = array_start(type); i32 last = index(type, "]", first);
     str inside = substr(type, first + 1, last - first - 1);
     i32 comma = index(inside, ","); if (comma >= 0) { inside = substr(inside, 0, comma); }
     if (inside == "*") { return -2; }
@@ -182,31 +357,236 @@ fn array_matches(const str source, const str target) bool {
     i32 source_length=outer_length(source);
     return (source_length >= 0 || source_length == -2 || source_length == -1) &&
         array_base(source)==array_base(target) && dimensions(source)==dimensions(target) &&
-        substr(source,index(source,"]")+1)==substr(target,index(target,"]")+1);
+        substr(source,index(source,"]",array_start(source))+1)==substr(target,index(target,"]",array_start(target))+1);
+}
+fn array_owner(Value value)Value {return value.source==nil?value:value.source;}
+fn count(Value value)i32 {return array_owner(value).array_length;}
+fn array(const str type)Value {
+    str element=type=="@array"?"":element_type(type);
+    _next_identity+=1;
+    Value result=new(type:type,array_element:element,identity:_next_identity);
+    if(is_integer(element)||is_float(element)||element=="bool"||element=="char"||element=="str"||element=="class"){result.array_data=new();}
+    return result;
+}
+fn element_place(Value value,i32 at,bool constant=false)Place {
+    Value owner=array_owner(value);
+    check_value(owner);
+    assert(at>=0&&at<owner.array_length,"array index out of bounds");
+    owner.array_captured=true;
+    u64 generation=at<owner.array_generations.len?owner.array_generations[at]:u64(0);
+    return new Place(array:owner,offset:at,epoch:owner.array_epoch,generation:generation,constant:constant);
+}
+fn element(Value value,i32 at)Value {
+    Value owner=array_owner(value);
+    check_value(owner);
+    assert(at>=0&&at<owner.array_length,"array index out of bounds");
+    ArrayData raw=owner.array_data;
+    if(raw==nil){return owner.array_values[at];}
+    at+=owner.array_offset;
+    str type=owner.array_element;
+    if(type=="i8"){return number(i256(raw.i8_data[at]),"i8");}
+    if(type=="i16"){return number(i256(raw.i16_data[at]),"i16");}
+    if(type=="i32"){return small_number(raw.i32_data[at]);}
+    if(type=="i64"){return number(i256(raw.i64_data[at]),"i64");}
+    if(type=="i128"){return number(i256(raw.i128_data[at]),"i128");}
+    if(type=="i256"){return number(i256(raw.i256_data[at]),"i256");}
+    if(type=="u8"){return number(i256(raw.u8_data[at]),"u8");}
+    if(type=="u16"){return number(i256(raw.u16_data[at]),"u16");}
+    if(type=="u32"){return number(i256(raw.u32_data[at]),"u32");}
+    if(type=="u64"){return number(i256(raw.u64_data[at]),"u64");}
+    if(type=="u128"){return number(i256(raw.u128_data[at]),"u128");}
+    if(type=="u256"){return unsigned_number(raw.u256_data[at]);}
+    if(type=="f32"){return floating(f64(raw.f32_data[at]),"f32");}
+    if(type=="f64"){return floating(f64(raw.f64_data[at]),"f64");}
+    if(type=="bool"){return boolean(raw.bool_data[at]);}
+    if(type=="char"){return character(raw.char_data[at]);}
+    if(type=="str"){return text(raw.str_data[at]);}
+    if(type=="class"){return new Value(type:"class",resource:raw.resource_data[at]);}
+    assert(false,"invalid array element type");return nil;
+}
+fn read(Place place)Value {
+    check(place);
+    Value value=place.array!=nil?element(place.array,place.offset):read(place.slot);
+    if(place.region_type!=""){return new Value(type:place.region_type,source:array_owner(value));}
+    return value;
+}
+fn append(Value owner,Value item){
+    assert(owner.array_traversals==0,"structure change during array traversal");
+    assert(owner.array_length<2147483647,"array length overflow");
+    ArrayData raw=owner.array_data;
+    str type=owner.array_element;
+    if(type=="i8"){raw.i8_data.append(i8(item.integer));}
+    else if(type=="i16"){raw.i16_data.append(i16(item.integer));}
+    else if(type=="i32"){raw.i32_data.append(i32(item.integer));}
+    else if(type=="i64"){raw.i64_data.append(i64(item.integer));}
+    else if(type=="i128"){raw.i128_data.append(i128(item.integer));}
+    else if(type=="i256"){raw.i256_data.append(i256(item.integer));}
+    else if(type=="u8"){raw.u8_data.append(u8(item.integer));}
+    else if(type=="u16"){raw.u16_data.append(u16(item.integer));}
+    else if(type=="u32"){raw.u32_data.append(u32(item.integer));}
+    else if(type=="u64"){raw.u64_data.append(u64(item.integer));}
+    else if(type=="u128"){raw.u128_data.append(u128(item.integer));}
+    else if(type=="u256"){raw.u256_data.append(unsigned_value(item));}
+    else if(type=="f32"){raw.f32_data.append(f32(item.real));}
+    else if(type=="f64"){raw.f64_data.append(f64(item.real));}
+    else if(type=="bool"){raw.bool_data.append(item.flag);}
+    else if(type=="char"){raw.char_data.append(item.character);}
+    else if(type=="str"){raw.str_data.append(item.text);}
+    else if(type=="class"){raw.resource_data.append(item.resource);}
+    else {owner.array_values.append(item);}
+    owner.array_length+=1;
+}
+fn store_element(Value owner,i32 at,Value item){
+    ArrayData raw=owner.array_data;
+    at+=owner.array_offset;
+    str type=owner.array_element;
+    if(type=="i8"){raw.i8_data[at]=i8(item.integer);}
+    else if(type=="i16"){raw.i16_data[at]=i16(item.integer);}
+    else if(type=="i32"){raw.i32_data[at]=i32(item.integer);}
+    else if(type=="i64"){raw.i64_data[at]=i64(item.integer);}
+    else if(type=="i128"){raw.i128_data[at]=i128(item.integer);}
+    else if(type=="i256"){raw.i256_data[at]=i256(item.integer);}
+    else if(type=="u8"){raw.u8_data[at]=u8(item.integer);}
+    else if(type=="u16"){raw.u16_data[at]=u16(item.integer);}
+    else if(type=="u32"){raw.u32_data[at]=u32(item.integer);}
+    else if(type=="u64"){raw.u64_data[at]=u64(item.integer);}
+    else if(type=="u128"){raw.u128_data[at]=u128(item.integer);}
+    else if(type=="u256"){raw.u256_data[at]=unsigned_value(item);}
+    else if(type=="f32"){raw.f32_data[at]=f32(item.real);}
+    else if(type=="f64"){raw.f64_data[at]=f64(item.real);}
+    else if(type=="bool"){raw.bool_data[at]=item.flag;}
+    else if(type=="char"){raw.char_data[at]=item.character;}
+    else if(type=="str"){raw.str_data[at]=item.text;}
+    else if(type=="class"){raw.resource_data[at]=item.resource;}
+    else {owner.array_values[at]=item;}
+}
+// Called only on freshly built matrices whose rows have independent storage.
+fn flatten_matrix(Value owner){
+    if(owner.matrix_data!=nil||!is_array(owner.type)||dimensions(owner.type)!=2||
+       outer_length(owner.type)<=0||owner.array_length==0){return;}
+    Value first_row=owner.array_values[0];
+    if(first_row.array_data==nil||first_row.array_shared){return;}
+    str element_kind=first_row.array_element;
+    if(!is_integer(element_kind)&&!is_float(element_kind)&&element_kind!="bool"&&element_kind!="char"){return;}
+    i32 columns=first_row.array_length;
+    if(columns<=0||i64(columns)*i64(owner.array_length)>2147483647i64){return;}
+    for(ref row:owner.array_values){
+        if(row.array_data==nil||row.array_shared||row.array_length!=columns||row.array_element!=element_kind){return;}
+    }
+    Value flat=array(with_array_suffix(element_kind,"[*]"));
+    for(ref copied_row:owner.array_values){
+        for(i32 column=0;column<columns;column+=1){append(flat,element(copied_row,column));}
+    }
+    i32 offset;
+    for(ref bound_row:owner.array_values){
+        bound_row.array_data=flat.array_data;
+        bound_row.array_offset=offset;
+        bound_row.array_shared=true;
+        offset+=columns;
+    }
+    owner.matrix_data=flat.array_data;
+    owner.matrix_columns=columns;
+}
+fn copy_array_data(Value destination,Value source){
+    Value origin=array_owner(source);
+    if(destination.array_shared){
+        assert(destination.array_length==origin.array_length,"array shape mismatch");
+        for(i32 at=0;at<origin.array_length;at+=1){store_element(destination,at,element(origin,at));}
+        return;
+    }
+    if(origin.array_shared){
+        Value detached=array(destination.type);
+        for(i32 index_value=0;index_value<origin.array_length;index_value+=1){append(detached,element(origin,index_value));}
+        origin=detached;
+    }
+    ArrayData target=destination.array_data;
+    ArrayData raw=origin.array_data;
+    str type=origin.array_element;
+    if(type=="i8"){target.i8_data=raw.i8_data;}
+    else if(type=="i16"){target.i16_data=raw.i16_data;}
+    else if(type=="i32"){target.i32_data=raw.i32_data;}
+    else if(type=="i64"){target.i64_data=raw.i64_data;}
+    else if(type=="i128"){target.i128_data=raw.i128_data;}
+    else if(type=="i256"){target.i256_data=raw.i256_data;}
+    else if(type=="u8"){target.u8_data=raw.u8_data;}
+    else if(type=="u16"){target.u16_data=raw.u16_data;}
+    else if(type=="u32"){target.u32_data=raw.u32_data;}
+    else if(type=="u64"){target.u64_data=raw.u64_data;}
+    else if(type=="u128"){target.u128_data=raw.u128_data;}
+    else if(type=="u256"){target.u256_data=raw.u256_data;}
+    else if(type=="f32"){target.f32_data=raw.f32_data;}
+    else if(type=="f64"){target.f64_data=raw.f64_data;}
+    else if(type=="bool"){target.bool_data=raw.bool_data;}
+    else if(type=="char"){target.char_data=raw.char_data;}
+    else if(type=="str"){target.str_data=raw.str_data;}
+    else if(type=="class"){target.resource_data=raw.resource_data;}
+    else {assert(false,"invalid array element type");}
+    destination.array_length=origin.array_length;
 }
 fn copy(Value value) Value {
     if (value.kind == "class") { return value; }
-    Value result = new Value(type: value.type, integer: value.integer, small_integer:value.small_integer,small_valid:value.small_valid,real: value.real,
+    if(is_array(value.type)||value.type=="@array"){
+        Value copied=array(value.type);Value owner=array_owner(value);
+        if(owner.array_data!=nil){copy_array_data(copied,owner);}
+        else {for(Value array_item:owner.array_values){append(copied,copy(array_item));}flatten_matrix(copied);}
+        return copied;
+    }
+    Value result = new Value(type: value.type, integer: value.integer, large_unsigned:value.large_unsigned,unsigned_high:value.unsigned_high,small_integer:value.small_integer,small_valid:value.small_valid,real: value.real,
                              flag: value.flag, character: value.character, text: value.text,
                              resource: value.resource, function_id: value.function_id);
     result.position_function = value.position_function;
     result.overloads = value.overloads;
-    result.receiver = value.receiver; result.receiver_cell = value.receiver_cell; result.receiver_constant = value.receiver_constant;
+    result.receiver = value.receiver; result.receiver_place = value.receiver_place; result.receiver_constant = value.receiver_constant;
     result.kind = value.kind; result.vacant = value.vacant; result.member_names = value.member_names;
     for (Cell item : value.items) { result.items.append(cell(copy(read(item)))); }
+    return result;
+}
+fn pop(Value owner)Value {
+    assert(owner.array_traversals==0,"structure change during array traversal");
+    assert(owner.array_length>0,"invalid pop");
+    i32 at=owner.array_length-1;
+    Value result=element(owner,at);
+    ArrayData raw=owner.array_data;
+    str type=owner.array_element;
+    if(owner.array_captured){
+        while(owner.array_generations.len<=at){owner.array_generations.append(u64(0));}
+        owner.array_generations[at]+=u64(1);
+    }
+    if(type=="i8"){raw.i8_data.pop();}
+    else if(type=="i16"){raw.i16_data.pop();}
+    else if(type=="i32"){raw.i32_data.pop();}
+    else if(type=="i64"){raw.i64_data.pop();}
+    else if(type=="i128"){raw.i128_data.pop();}
+    else if(type=="i256"){raw.i256_data.pop();}
+    else if(type=="u8"){raw.u8_data.pop();}
+    else if(type=="u16"){raw.u16_data.pop();}
+    else if(type=="u32"){raw.u32_data.pop();}
+    else if(type=="u64"){raw.u64_data.pop();}
+    else if(type=="u128"){raw.u128_data.pop();}
+    else if(type=="u256"){raw.u256_data.pop();}
+    else if(type=="f32"){raw.f32_data.pop();}
+    else if(type=="f64"){raw.f64_data.pop();}
+    else if(type=="bool"){raw.bool_data.pop();}
+    else if(type=="char"){raw.char_data.pop();}
+    else if(type=="str"){raw.str_data.pop();}
+    else if(type=="class"){raw.resource_data.pop();}
+    else {Value removed=owner.array_values.pop();result=copy(removed);invalidate(removed);}
+    owner.array_length=at;
     return result;
 }
 str[*] type_names;
 Value[*] type_defaults;
 fn default_value(const str type) Value {
     for (i32 t = 0; t < type_names.len; t += 1) { if (type == type_names[t]) { return copy(type_defaults[t]); } }
-    Value result = new(type: type,small_valid:type=="i32");
     if (is_array(type)) {
-        i32 count = outer_length(type);
-        assert(count != -1, "region type is parameter-only");
-        for (i32 i = 0; i < count; i += 1) { result.items.append(cell(default_value(element_type(type)))); }
+        Value result=array(type);
+        i32 length=outer_length(type);
+        assert(length!=-1,"region type is parameter-only");
+        for(i32 i=0;i<length;i+=1){append(result,default_value(result.array_element));}
+        flatten_matrix(result);
+        return result;
     }
-    return result;
+    return new Value(type:type,small_valid:type=="i32");
 }
 fn cast(Value value, const str target) Value {
     if (value.type == target) { return copy(value); }
@@ -214,7 +594,9 @@ fn cast(Value value, const str target) Value {
         Value empty = default_value(target);
         assert(target == "class" || empty.kind == "class" || index(target, "fn(") == 0, "invalid nil conversion"); return empty;
     }
+    if(target=="u256"&&is_integer(value.type)){return unsigned_number(unsigned_value(value));}
     if (is_integer(target)) {
+        assert(!value.unsigned_high,"integer overflow");
         i256 converted;
         if (is_integer(value.type)) { converted = value.integer; }
         else if (is_float(value.type)) { converted = i256(value.real); }
@@ -233,6 +615,12 @@ fn cast(Value value, const str target) Value {
         return number(converted, target);
     }
     if (is_float(target)) {
+        if(value.unsigned_high){
+            f64 high=f64(value.large_unsigned);
+            if(target=="f32"){high=f64(f32(high));}
+            assert(u256(high)==value.large_unsigned,"inexact integer to float conversion");
+            return floating(high,target);
+        }
         f64 floating_value;
         if (is_float(value.type)) { floating_value = value.real; }
         else { assert(is_integer(value.type), "unsupported float conversion"); floating_value = f64(value.integer); }
@@ -240,23 +628,30 @@ fn cast(Value value, const str target) Value {
         if (is_integer(value.type)) { assert(i256(floating_value) == value.integer, "inexact integer to float conversion"); }
         return floating(floating_value, target);
     }
-    if (target == "char" && is_integer(value.type)) { return character(chr(u32(value.integer))); }
+    if (target == "char" && is_integer(value.type)) {
+        assert(!value.unsigned_high,"integer overflow");
+        return character(chr(u32(value.integer)));
+    }
     if (target == "str" && value.type == "char") { return text(str(value.character)); }
     if (target == "u8[*]" && value.type == "str") {
-        Value encoded = new(type: target); u8[*] encoded_bytes = u8[*](value.text);
-        for (u8 encoded_byte : encoded_bytes) { encoded.items.append(cell(number(i256(encoded_byte), "u8"))); }
+        Value encoded=array(target);
+        encoded.array_data.u8_data=u8[*](value.text);
+        encoded.array_length=encoded.array_data.u8_data.len;
         return encoded;
     }
     if (target == "str" && is_array(value.type) && element_type(value.type) == "u8") {
-        u8[*] decoded_bytes;
-        for (Cell decoded_cell : value.items) { decoded_bytes.append(u8(read(decoded_cell).integer)); }
-        return text(str(decoded_bytes));
+        Value bytes=array_owner(value);
+        if(bytes.array_shared){bytes=copy(bytes);}
+        return text(str(bytes.array_data.u8_data));
     }
     if (is_array(target) && (is_array(value.type) || value.type == "@array")) {
         i32 count = outer_length(target);
-        assert(count < 0 || count == value.items.len, "array shape mismatch");
-        Value converted_array = new(type: target);
-        for (Cell array_cell : value.items) { converted_array.items.append(cell(cast(read(array_cell), element_type(target)))); }
+        assert(count < 0 || count == array_owner(value).array_length, "array shape mismatch");
+        Value converted_array=array(target);
+        Value origin=array_owner(value);
+        if(origin.array_data!=nil&&origin.array_element==converted_array.array_element){copy_array_data(converted_array,origin);}
+        else {for(i32 at=0;at<origin.array_length;at+=1){append(converted_array,cast(element(origin,at),converted_array.array_element));}}
+        flatten_matrix(converted_array);
         return converted_array;
     }
     if (index(target, "fn(") == 0 && index(value.type, "fn") == 0) {
@@ -267,14 +662,15 @@ fn cast(Value value, const str target) Value {
     return new();
 }
 fn same_shape(Value left,Value right) bool {
-    if (left.items.len!=right.items.len) { return false; }
+    if(count(left)!=count(right)){return false;}
     if (dimensions(left.type)>1) {
-        for (i32 i=0;i<left.items.len;i+=1) { if (!same_shape(read(left.items[i]),read(right.items[i]))) { return false; } }
+        for(i32 i=0;i<count(left);i+=1){if(!same_shape(element(left,i),element(right,i))){return false;}}
     }
     return true;
 }
 fn validate_assignment(Place place, Value replacement) {
     check(place, true);
+    if(place.array!=nil&&place.array.array_data!=nil){return;}
     Value old = read(place);
     if (place.region_type != "" || (is_array(old.type) && outer_length(old.type) >= 0)) {
         assert(same_shape(old, replacement), "array shape mismatch");
@@ -282,9 +678,23 @@ fn validate_assignment(Place place, Value replacement) {
 }
 fn assign(Place place, Value replacement) {
     validate_assignment(place, replacement);
+    if(place.array!=nil&&place.array.array_data!=nil){store_element(place.array,place.offset,replacement);return;}
     Value old = read(place);
-    if (is_array(old.type) || old.kind == "struct") {
-        if (place.region_type != "" || old.kind == "struct" || outer_length(old.type) >= 0) {
+    if(is_array(old.type)){
+        Value owner=array_owner(old);
+        Value incoming=array_owner(replacement);
+        bool preserve=place.region_type!=""||outer_length(old.type)>=0;
+        assert(preserve||owner.array_traversals==0,"structure change during array traversal");
+        if(!preserve){owner.array_epoch+=u64(1);owner.array_generations=[];owner.array_captured=false;}
+        if(owner.array_data!=nil){copy_array_data(owner,incoming);}
+        else if(preserve){
+            for(i32 at=0;at<owner.array_length;at+=1){assign(element_place(owner,at),element(incoming,at));}
+        }else{
+            for(Value previous:owner.array_values){invalidate(previous);}
+            owner.array_values=incoming.array_values;owner.array_length=incoming.array_length;
+        }
+    }
+    else if(old.kind=="struct"){
             assert(old.items.len == replacement.items.len, "array shape mismatch");
             for (i32 i = 0; i < old.items.len; i += 1) {
                 // Readonly fields keep their declared access through ordinary struct copies.
@@ -292,22 +702,16 @@ fn assign(Place place, Value replacement) {
                 bool readonly = old.items[i].constant; old.items[i].constant = false;
                 assign(member, read(replacement.items[i])); old.items[i].constant = readonly;
             }
-        }
-        else {
-            for (Cell item : old.items) { item.alive = false; invalidate(item.value); item.value = nil; }
-            old.items = replacement.items;
-        }
     }
-    else { writable(place) = replacement; }
+    else if(place.array!=nil){store_element(place.array,place.offset,replacement);}
+    else { prepare_write(place);place.slot.value=replacement; }
 }
 fn same_place(Place a, Place b) bool {
     if (a == nil || b == nil) { return false; }
-    if (a.slot.identity == b.slot.identity) { return true; }
-    Value left = read(a); Value right = read(b);
-    if (left.source == nil || right.source == nil || left.items.len != right.items.len || left.type != right.type) { return false; }
-    if (left.items.len == 0) { return false; }
-    for (i32 i = 0; i < left.items.len; i += 1) { if (left.items[i].identity != right.items[i].identity) { return false; } }
-    return true;
+    if(a.array!=nil||b.array!=nil){
+        return a.array!=nil&&b.array!=nil&&a.array.identity==b.array.identity&&a.offset==b.offset&&a.epoch==b.epoch&&a.generation==b.generation;
+    }
+    return a.slot.identity==b.slot.identity;
 }
 
 class Environment {
@@ -328,6 +732,12 @@ class Environment {
         return nil;
     }
     fn bind(const str name, Place place) { this.names.append(name); this.slots.append(place); }
+    fn unbind(i32 offset) {
+        for(i32 item=offset+1;item<this.names.len;item+=1){
+            this.names[item-1]=this.names[item];this.slots[item-1]=this.slots[item];
+        }
+        this.names.pop();this.slots.pop();
+    }
 };
 fn owned(Environment scope, Value value, bool constant = false) Place {
     Cell slot = cell(value, constant);

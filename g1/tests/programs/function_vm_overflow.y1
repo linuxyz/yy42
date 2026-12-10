@@ -1,0 +1,4 @@
+// test: {"error":"overflow"}
+fn add(i32 input) i32 { return input + 1; }
+fn forward(i32 input) i32 { return add(input); }
+i32 invalid = forward(2147483647);

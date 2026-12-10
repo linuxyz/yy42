@@ -1,0 +1,81 @@
+// coding: utf-8
+import ../src/runtime as rt;
+import ../src/scalar;
+import ../src/value as v;
+
+rt.Engine engine=rt.create();
+rt.run(engine,"char[*] letters=['a']; str[*] words=[\"ab\"]; i128[*] signed128=[9223372036854775808i128]; i256[*] signed256=[123i256]; u128[*] unsigned128=[18446744073709551615u128]; u256[*] unsigned256=[0xfffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffeu256];");
+rt.run(engine,"for(ref letter:letters){letter='b';} for(ref word:words){word+=\"!\";} for(ref s128:signed128){s128+=1i128;} for(ref s256:signed256){s256+=1i256;} for(ref u128word:unsigned128){u128word+=1u128;} for(ref u256word:unsigned256){u256word|=1u256;}");
+assert(engine.scalar_plans.len==6);
+assert(v.element(v.read(engine.globals.find("letters")),0).character=='b');
+assert(v.element(v.read(engine.globals.find("words")),0).text=="ab!");
+assert(v.element(v.read(engine.globals.find("signed128")),0).integer==9223372036854775809i256);
+assert(v.element(v.read(engine.globals.find("signed256")),0).integer==124i256);
+assert(v.element(v.read(engine.globals.find("unsigned128")),0).integer==18446744073709551616i256);
+assert(v.unsigned_value(v.element(v.read(engine.globals.find("unsigned256")),0))==
+       0xffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffu256);
+for(i32 scalar_index=0;scalar_index<6;scalar_index+=1){
+    assert(scalar.run(engine.scalar_plans[scalar_index],engine.globals).used);
+}
+
+rt.run(engine,"struct Pair {i32 x;}; class Item {str name;}; Pair[2] pairs=[Pair{x:2},Pair{x:3}]; Item[*] items=[new Item(name:\"a\")]; i32[2,2,2] cube=[[[1,2],[3,4]],[[5,6],[7,8]]];");
+rt.run(engine,"for(ref pair:pairs){pair.x+=1;} for(ref item:items){item.name+=\"!\";} for(ref layer:cube){layer[0u128,1u256]+=2;}");
+assert(engine.scalar_plans.len==9);
+assert(scalar.run(engine.scalar_plans[6],engine.globals).used);
+assert(scalar.run(engine.scalar_plans[7],engine.globals).used);
+assert(scalar.run(engine.scalar_plans[8],engine.globals).used);
+
+assert(v.read(v.element(v.read(engine.globals.find("pairs")),0).items[0]).integer==4i256);
+assert(v.read(v.element(v.read(engine.globals.find("items")),0).items[0]).text=="a!!");
+assert(v.element(v.element(v.element(v.read(engine.globals.find("cube")),1),0),1).integer==10i256);
+
+rt.run(engine,"using Action=fn(i32)i32; fn twice(i32 x)i32{return x*2;} fn triple(i32 x)i32{return x*3;} Action old=twice; Action replacement=triple; Action[2] actions=[old,old];");
+rt.run(engine,"for(ref action:actions){action=replacement;} assert(actions[0](4)==12);");
+assert(engine.scalar_plans.len==10);
+assert(scalar.run(engine.scalar_plans[9],engine.globals).used);
+
+rt.run(engine,"class first_resource; class second_resource; class[*] resources=[first_resource]; i32[*] values=[1,2]; i32[2] replacement_values=[7,8];");
+v.read(engine.globals.find("second_resource")).resource=cstr("b");
+rt.run(engine,"for(ref resource:resources){resource=second_resource;} for(ref entry:values){values=replacement_values;break;}");
+assert(engine.scalar_plans.len==12);
+assert(scalar.run(engine.scalar_plans[10],engine.globals).used);
+assert(scalar.run(engine.scalar_plans[11],engine.globals).used);
+assert(v.element(v.read(engine.globals.find("resources")),0).resource==
+       v.read(engine.globals.find("second_resource")).resource);
+assert(v.element(v.read(engine.globals.find("values")),0).integer==7i256);
+// The fused plan still executes the original typed operations in order.
+i32 field_updates;
+for(i32 field_plan=6;field_plan<=7;field_plan+=1){
+    for(ref instruction:engine.scalar_plans[field_plan].code){
+        if(instruction.code==41){field_updates+=1;}
+    }
+}
+assert(field_updates==2,"missing fused struct/class field update");
+
+rt.Engine numeric_engine=rt.create();
+rt.run(numeric_engine,"i64[*] words=[9223372036854775800i64]; f32[*] singles=[16777216f32];");
+rt.run(numeric_engine,"for(ref word:words){word+=2i64;} for(ref single:singles){single+=1f32; single+=2f32;} assert(words[0]==9223372036854775802i64&&singles[0]==16777218f32);");
+assert(numeric_engine.scalar_plans.len==2);
+for(ref plan:numeric_engine.scalar_plans){
+    bool has_fused_read;
+    for(ref operation:plan.code){if(operation.code==18&&(operation.op&1)!=0){has_fused_read=true;}}
+    assert(has_fused_read,"missing fused typed element read");
+}
+rt.Engine matrix_engine=rt.create();
+rt.run(matrix_engine,R"matrix(
+f64[2, 3] grid=[[1.0,2.0,3.0],[4.0,5.0,6.0]];
+f64[3] detached=grid[1];
+i32 turn;
+while(turn<2){grid[1,0]+=1.0;turn+=1;}
+for(ref row:grid){row[2]+=10.0;}
+assert(grid[0,2]==13.0&&grid[-1,-1]==16.0&&grid[1,0]==6.0);
+assert(detached[0]==4.0&&detached[2]==6.0);
+grid[0]=grid[1];
+assert(grid[0,0]==6.0&&grid[0,2]==16.0);
+u8[2, 2] bytes=[[65,66],[67,68]];
+assert(str(bytes[1])=="CD");
+)matrix");
+v.Value matrix=v.read(matrix_engine.globals.find("grid"));
+assert(matrix.matrix_data!=nil&&matrix.matrix_columns==3);
+assert(v.element(matrix,1).array_data==matrix.matrix_data&&v.element(matrix,1).array_offset==3);
+out("ok\n");

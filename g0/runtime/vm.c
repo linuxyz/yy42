@@ -6,11 +6,25 @@
 #include <math.h>
 void Y1_AOT_ABI_LINK(void) {}
 
+struct YEachFrame {
+    YEachFrame *parent;
+    YAggregate *array;
+    YBinding *ref_key, *view_key;
+    YBinding ref, view;
+};
+
 static YBinding *binding(Y *y, YNode *n) {
     if (n->kind == YN_MEMBER)
         return n->binding;
     YBinding *resolved = n->binding;
     if (resolved) {
+        if (resolved->each_local) {
+            for (YEachFrame *loop = y->each; loop; loop = loop->parent) {
+                if (loop->ref_key == resolved) return &loop->ref;
+                if (loop->view_key == resolved) return &loop->view;
+            }
+            y_fail(y, n->token.loc, "inactive foreach binding");
+        }
         /* Frames clone their checked declaration scope in the same slot order. */
         if (y->active && resolved->scope == y->active->scope)
             return y->current->bindings.data[resolved->slot_index];
@@ -29,6 +43,30 @@ static YValue read_cell(Y *y, YCell *c, YLoc loc) {
     if ((y->native_checks & Y_CHECK_LIFETIME) && storage && !y_storage_alive(storage))
         y_fail(y,loc,"invalidated interior binding");
     return value;
+}
+bool y_readonly_location(YCell *cell) {
+    for (; cell; cell = cell->alias)
+        if (cell->readonly) return true;
+    return false;
+}
+YCell *y_const_location(Y *y, YCell *cell, bool readonly, YLoc loc) {
+    if (!readonly || y_readonly_location(cell)) return cell;
+    YCell *view = y_cell(y, read_cell(y, cell, loc), true);
+    view->alias = cell;
+    return view;
+}
+YValue y_method_value(Y *y, YFunction *method, YCell *receiver, YLoc loc) {
+    if (!receiver) y_fail(y, loc, "missing receiver");
+    YValue object = read_cell(y, receiver, loc);
+    if (!object.aggregate) y_fail(y, loc, "nil receiver");
+    bool readonly = y_readonly_location(receiver);
+    if (object.type->kind == Y_STRUCT && readonly)
+        y_fail(y, loc, "structure method requires writable receiver");
+    YValue result = {0};
+    result.type = method->type;
+    result.function = method;
+    result.receiver = object.type->kind == Y_CLASS ? y_cell(y, object, readonly) : receiver;
+    return result;
 }
 static bool truth(Y *y, YValue v, YLoc loc) {
     if (v.type->kind != Y_BOOL)
@@ -241,15 +279,18 @@ YCell *y_locate(Y *y, YNode *n) {
         if (!strcmp(n->name, "this")) {
             if (!y->receiver)
                 y_fail(y, loc, "missing receiver");
-            return y_cell(y, *y->receiver, false);
+            return y->receiver;
         }
-        if (y->receiver && y->active && y->active->owner) {
+        if (y->receiver && y->active && y->active->owner && n->binding &&
+            ((YBinding *)n->binding)->scope == y->active->owner->scope) {
             YType *owner = y->active->owner;
             for (size_t i = 0; i < owner->fields.size; ++i)
                 if (!strcmp(((YParam *)owner->fields.data[i])->name, n->name)) {
-                    if (!y->receiver->aggregate)
+                    YValue object = read_cell(y, y->receiver, loc);
+                    if (!object.aggregate)
                         y_fail(y, loc, "nil receiver");
-                    return y->receiver->aggregate->items[i];
+                    return y_const_location(y, object.aggregate->items[i],
+                                            y_readonly_location(y->receiver), loc);
                 }
         }
         YBinding *b = binding(y, n);
@@ -262,17 +303,20 @@ YCell *y_locate(Y *y, YNode *n) {
     if (n->kind == YN_MEMBER) {
         if (n->binding && ((YBinding *)n->binding)->cell)
             return ((YBinding *)n->binding)->cell;
-        YValue base = y_eval(y, n->a);
+        YCell *base_slot = n->a->location ? y_locate(y, n->a) : NULL;
+        YValue base = base_slot ? read_cell(y, base_slot, loc) : y_eval(y, n->a);
         if ((y->native_checks & Y_CHECK_NIL) && !base.aggregate)
             y_fail(y, loc, "nil receiver");
         if (n->field < 0 || (size_t)n->field >= base.aggregate->size)
             y_fail(y, loc, "member is not a location");
         YCell *c = base.aggregate->items[n->field];
         read_cell(y, c, loc);
-        return c;
+        return y_const_location(y, c, y_readonly_location(base_slot), loc);
     }
     if (n->kind == YN_INDEX) {
-        YValue base = y_eval(y, n->a);
+        YCell *base_slot = n->a->location ? y_locate(y, n->a) : NULL;
+        YValue base = base_slot ? read_cell(y, base_slot, loc) : y_eval(y, n->a);
+        bool readonly = y_readonly_location(base_slot);
         YAggregate *a = base.aggregate;
         if ((y->native_checks & Y_CHECK_NIL) && !a)
             y_fail(y, loc, "missing array storage");
@@ -295,7 +339,7 @@ YCell *y_locate(Y *y, YNode *n) {
         if (n->body.size == a->rank) {
             YCell *c = y_position(y,n,a,offset);
             read_cell(y, c, loc);
-            return c;
+            return y_const_location(y, c, readonly, loc);
         }
         YValue v = {0};
         v.type = n->type;
@@ -304,7 +348,7 @@ YCell *y_locate(Y *y, YNode *n) {
         region->shape=y_alloc(y,region->rank*sizeof(*region->shape));
         memcpy(region->shape,a->shape+n->body.size,region->rank*sizeof(*region->shape));
         y_array_layout(y,region);
-        return y_cell(y, v, false);
+        return y_cell(y, v, readonly);
     }
     y_fail(y, loc, "expression has no location");
 #endif
@@ -352,6 +396,8 @@ static YValue eval(Y *y, YNode *n) {
             return v;
         }
         if (n->function) {
+            if (n->function->owner)
+                return y_method_value(y, n->function, y->receiver, loc);
             v.function = n->function;
             return v;
         }
@@ -387,25 +433,50 @@ static YValue eval(Y *y, YNode *n) {
         }
         return v;
     }
-    case YN_RECORD:
     case YN_NEW: {
         YType *t = n->type;
-        if (n->kind == YN_NEW) {
-            v.aggregate = y_alloc(y, sizeof(*v.aggregate));
-            v.aggregate->type = t;
-            y_push(y, &y->objects, v.aggregate);
-            /* Field initializers can call user code and reach a collection point. */
-            YValue *construction = y_alloc(y, sizeof(*construction));
-            *construction = v;
-            y_push(y, &y->temporaries, construction);
-            for (size_t i = 0; i < t->fields.size; ++i) {
-                YParam *field = t->fields.data[i];
-                y_append(y, v.aggregate,
-                         field->initial ? y_copy(y, y_eval(y, field->initial))
-                                        : y_default(y, field->type));
+        size_t count = t->fields.size, roots = y->temporaries.size;
+        YValue *initial = y_alloc(y, count * sizeof(*initial));
+        for (size_t i = 0; i < n->labels.size; ++i) {
+            for (size_t j = 0; j < count; ++j) {
+                YParam *field = t->fields.data[j];
+                if (strcmp(n->labels.data[i], field->name)) continue;
+                initial[j] = y_copy(y, y_convert(y, y_eval(y, n->body.data[i]), field->type, loc));
+                if (initial[j].aggregate || initial[j].receiver)
+                    y_push(y, &y->temporaries, &initial[j]);
+                break;
             }
-        } else
-            v = y_default(y, t);
+        }
+        YEnv *caller = y->current;
+        YFunction *active = y->active;
+        YCell *receiver = y->receiver;
+        y->current = t->scope->parent;
+        y->active = NULL;
+        y->receiver = NULL;
+        for (size_t i = 0; i < count; ++i) {
+            if (initial[i].type) continue;
+            YParam *field = t->fields.data[i];
+            initial[i] = field->initial ?
+                y_copy(y, y_convert(y, y_eval(y, field->initial), field->type, loc)) :
+                y_default(y, field->type);
+            if (initial[i].aggregate || initial[i].receiver)
+                y_push(y, &y->temporaries, &initial[i]);
+        }
+        y->current = caller;
+        y->active = active;
+        y->receiver = receiver;
+        v.aggregate = y_alloc(y, sizeof(*v.aggregate));
+        v.aggregate->type = t;
+        for (size_t i = 0; i < count; ++i)
+            y_append(y, v.aggregate, initial[i]);
+        y_push(y, &y->objects, v.aggregate);
+        y->temporaries.size = roots;
+        y1_free(y_runtime(y), initial);
+        return v;
+    }
+    case YN_RECORD: {
+        YType *t = n->type;
+        v = y_default(y, t);
         for (size_t i = 0; i < n->labels.size; ++i)
             for (size_t j = 0; j < t->fields.size; ++j) {
                 YParam *field = t->fields.data[j];
@@ -442,11 +513,8 @@ static YValue eval(Y *y, YNode *n) {
             if (n->function->owner) {
                 YCell *receiver =
                     n->a->location ? y_locate(y, n->a) : y_cell(y, y_eval(y, n->a), false);
-                YValue base = read_cell(y, receiver, loc);
-                if (!base.aggregate)
-                    y_fail(y, loc, "nil receiver");
-                v.receiver =
-                    base.type->kind == Y_CLASS ? y_cell(y, base, receiver->readonly) : receiver;
+                receiver = y_const_location(y, receiver, n->a->readonly_path, loc);
+                return y_method_value(y, n->function, receiver, loc);
             }
             return v;
         }
@@ -534,7 +602,10 @@ static YValue eval(Y *y, YNode *n) {
         if (n->op && !strcmp(n->op, "cast"))
             return y_convert(y, y_eval(y, n->body.data[0]), n->type, loc);
         if (n->op && (!strcmp(n->op, "append") || !strcmp(n->op, "pop"))) {
-            YValue a = y_eval(y, n->a->a);
+            YNode *array = n->a->a;
+            YCell *position = array->location ? y_locate(y, array) : NULL;
+            if (y_readonly_location(position)) y_fail(y, loc, "write through const binding");
+            YValue a = position ? read_cell(y, position, loc) : y_eval(y, array);
             if (!strcmp(n->op, "append")) {
                 YValue value = y_convert(y, y_eval(y, n->body.data[0]), a.type->element, loc);
                 y_append(y, a.aggregate, y_copy(y, value));
@@ -547,21 +618,20 @@ static YValue eval(Y *y, YNode *n) {
         }
         YFunction *f = n->function;
         YCell *receiver = NULL;
-        if (!f || n->a->type && n->a->type->kind == Y_FUNCTION && n->a->kind != YN_NAME &&
-                      n->a->kind != YN_MEMBER) {
+        size_t receiver_root = SIZE_MAX;
+        if (!f) {
             YValue fn = y_eval(y, n->a);
             f = fn.function;
             receiver = fn.receiver;
-        } else if (n->a->kind == YN_NAME) {
-            YBinding *b = binding(y, n->a);
-            if (b && b->cell) {
-                YValue fn = read_cell(y, b->cell, loc);
-                f = fn.function;
-                receiver = fn.receiver;
+        } else if (f->owner) {
+            size_t first_root = y->temporaries.size;
+            receiver = y_eval(y, n->a).receiver;
+            if (f->returns_position && f->owner->kind == Y_CLASS &&
+                n->a->kind == YN_MEMBER && n->a->a->kind == YN_NAME &&
+                y->temporaries.size > first_root) {
+                /* The call owns this snapshot. The returned position borrows the object. */
+                receiver_root = y->temporaries.size - 1;
             }
-        } else if (n->a->kind == YN_MEMBER && f && f->owner) {
-            YValue fn = y_eval(y, n->a);
-            receiver = fn.receiver;
         }
         if ((y->native_checks & Y_CHECK_NIL) && !f)
             y_fail(y, loc, "call of nil function");
@@ -576,14 +646,18 @@ static YValue eval(Y *y, YNode *n) {
             if (n->argument_fields && n->argument_fields[i]) {
                 if (!value.aggregate)
                     y_fail(y, loc, "nil receiver in direct field match");
-                at = value.aggregate->items[n->argument_fields[i] - 1];
+                at = y_const_location(y, value.aggregate->items[n->argument_fields[i] - 1],
+                                      y_readonly_location(at), loc);
                 value = read_cell(y, at, loc);
             }
             value = y_convert(y, value, p->type, loc);
             YCell *passed;
             if (at &&
-                (p->type->kind == Y_STRUCT || p->type->kind == Y_ARRAY || p->type->kind == Y_STR))
+                (p->type->kind == Y_STRUCT || p->type->kind == Y_ARRAY || p->type->kind == Y_STR)) {
+                if (!p->readonly && y_readonly_location(at))
+                    y_fail(y, loc, "writable argument required");
                 passed = at;
+            }
             else if (y_value_type(p->type)) {
                 passed = &arguments->cells[i];
                 *passed = (YCell){0};
@@ -593,14 +667,16 @@ static YValue eval(Y *y, YNode *n) {
                                 false); /* The call binds a cell separately from its view type. */
             if (!arg->location && (p->type->kind == Y_STRUCT || p->type->kind == Y_ARRAY || p->type->kind == Y_STR))
                 passed->temporary_argument = true;
-            YValue *boxed = y_value_type(p->type) ? &arguments->values[i] : y_alloc(y, sizeof(*boxed));
+            YValue *boxed = &arguments->values[i];
             *boxed = value;
-            if (value.aggregate || value.receiver) y_push(y, &y->temporaries, boxed);
+            y_hold_value(y, value);
             y_push(y, &args, boxed);
             y_push(y, &args, passed);
         }
         YValue result = y_call(y, f, args, receiver, loc);
         y_arguments_end(y);
+        if (receiver_root != SIZE_MAX)
+            *(YValue *)y->temporaries.data[receiver_root] = (YValue){0};
         return result;
     }
     default:
@@ -625,6 +701,11 @@ YValue y_eval(Y *y, YNode *n) {
     v = eval(y, n);
     }
 #endif
+    y_hold_value(y,v);
+    return v;
+}
+
+void y_hold_value(Y *y, YValue v) {
     if (v.aggregate || v.receiver) {
         /* A root's lifetime ends when its statement restores temporaries.size.
            Reuse only inactive slots; live nested calls keep distinct entries. */
@@ -639,7 +720,6 @@ YValue y_eval(Y *y, YNode *n) {
         *root = v;
         y_push(y, &y->temporaries, root);
     }
-    return v;
 }
 /* Bindings and register workspaces do not escape a function. Location cells
    remain separate allocations so borrowed receivers and stale positions keep
@@ -684,7 +764,7 @@ YValue y_call(Y *y, YFunction *f, YVec given, YCell *receiver, YLoc loc) {
     }
     YEnv *caller = y->current;
     YFunction *active = y->active;
-    YValue *saved_receiver = y->receiver;
+    YCell *saved_receiver = y->receiver;
     YValue default_values[8]; YCell default_cells[8];
     for (size_t i = values.size; i < f->params.size; ++i) {
         YParam *p = f->params.data[i];
@@ -697,11 +777,20 @@ YValue y_call(Y *y, YFunction *f, YVec given, YCell *receiver, YLoc loc) {
         YValue *v = inline_value ? &default_values[i] : y_alloc(y, sizeof(*v));
         YCell*at=p->initial->location?y_locate(y,p->initial):NULL;
         *v=at?read_cell(y,at,loc):y_eval(y,p->initial);v->type=p->initial->type;
-        if(p->argument_field){if(!v->aggregate)y_fail(y,loc,"nil receiver in default direct field match");at=v->aggregate->items[p->argument_field-1];*v=read_cell(y,at,loc);}
+        if (p->argument_field) {
+            if (!v->aggregate) y_fail(y,loc,"nil receiver in default direct field match");
+            at = y_const_location(y, v->aggregate->items[p->argument_field - 1],
+                                  y_readonly_location(at), loc);
+            *v = read_cell(y,at,loc);
+        }
         *v=y_convert(y,*v,p->type,loc);
         bool borrowed=p->type->kind==Y_STRUCT||p->type->kind==Y_ARRAY||p->type->kind==Y_STR;
         YCell *passed;
-        if (at && borrowed) passed = at;
+        if (at && borrowed) {
+            if (!p->readonly && y_readonly_location(at))
+                y_fail(y, loc, "writable argument required");
+            passed = at;
+        }
         else if (inline_value) { passed = &default_cells[i]; *passed = (YCell){0}; y_cell_set(y,passed,*v); passed->alive=true; }
         else passed = y_cell(y,y_copy(y,*v),false);
         if(borrowed&&!at)passed->temporary_argument=true;
@@ -771,25 +860,20 @@ YValue y_call(Y *y, YFunction *f, YVec given, YCell *receiver, YLoc loc) {
     y_push(y, &y->frames, frame);
     y->current = frame;
     y->active = f;
-    YValue receiver_value=receiver?y_cell_value(receiver):(YValue){0};
-    y->receiver=receiver?&receiver_value:NULL;
+    y->receiver = receiver;
     if (receiver)
         read_cell(y, receiver, loc);
     YFlow flow = y_exec(y, f->body);
-    YVec out = reusable ? flow.values : (YVec){0};
-    for (size_t i = 0; i < flow.values.size; ++i) {
-        if (reusable) {
-            *(YValue *)out.data[i] = y_convert(y, *(YValue *)out.data[i], f->results.data[i], loc);
-            continue;
-        }
-        YValue *v = y_alloc(y, sizeof(*v));
-        *v = y_copy(y, y_convert(y, *(YValue *)flow.values.data[i], f->results.data[i], loc));
-        y_push(y, &out, v);
+    /* A normal return already snapshots values as it evaluates each operand. */
+    YVec out = flow.values;
+    for (size_t i = 0; i < out.size; ++i) {
+        YValue *v = out.data[i];
+        *v = y_convert(y, *v, f->results.data[i], loc);
     }
     for (size_t i = 0; i < frame->owned.size; ++i) {
         YCell *cell = frame->owned.data[i];
         cell->alive = false;
-        y_invalidate(y_cell_value(cell));
+        y_invalidate(y,y_cell_value(cell));
     }
     if (y->frames.size)
         --y->frames.size;
@@ -842,6 +926,74 @@ static YCell *each_cell(Y *y, YNode *decl) {
     if (decl->a->kind == YN_NAME && !strcmp(decl->a->name, "_")) return NULL;
     return y_locate(y, decl->a);
 }
+void y_check_traversal_edit(Y *y, YAggregate *array, YLoc loc) {
+    for (YEachFrame *loop = y->each; loop; loop = loop->parent)
+        for (YAggregate *source = loop->array; source; source = source->borrow_source)
+            if (source == array) y_fail(y, loc, "structure change during array traversal");
+}
+
+YFlow y_each(Y *y, YNode *n) {
+    YLoc loc = n->token.loc;
+    YCell *source_cell = n->a->location ? y_locate(y, n->a) : NULL;
+    YValue source = source_cell ? read_cell(y, source_cell, loc) : y_eval(y, n->a);
+    bool array = source.type->kind == Y_ARRAY;
+    if (n->ref_each && !source_cell)
+        y_fail(y, loc, "ref foreach requires an array position");
+    bool readonly = y_readonly_location(source_cell);
+    size_t roots = y->temporaries.size;
+    y_push(y, &y->temporaries, &source);
+    YCell *target = n->ref_each ? NULL : each_cell(y, n->first);
+    YEachFrame loop = {.parent=y->each, .array=array ? source.aggregate : NULL,
+                        .ref_key=n->ref_each ? n->first->binding : NULL,
+                        .view_key=n->b ? n->b->binding : NULL};
+    if (n->b) {
+        YValue view = source;
+        view.type = n->b->type;
+        loop.view.cell = y_cell(y, view, readonly);
+    }
+    y->each = &loop;
+    YFlow result = {0};
+    size_t at = 0;
+    size_t count = array ? (size_t)source.aggregate->shape[0] : 0;
+    for (size_t index = 0; array ? index < count : at < source.text.size; ++index) {
+        YCell position;
+        YCell *retained_position = NULL;
+        YValue item = {0};
+        if (!array) {
+            item.type = y_type(y, "char");
+            item.character = y_decode(y, source.text, &at, loc);
+        } else if (source.aggregate->rank == 1) {
+            if (n->ref_each) {
+                if (n->first->type->kind == Y_STRUCT && source.aggregate->element)
+                    retained_position = y_alloc(y, sizeof(*retained_position));
+                loop.ref.cell = y_array_borrow(source.aggregate, index,
+                                                retained_position ? retained_position : &position);
+                if (source.aggregate->element) loop.ref.cell->readonly = readonly;
+                else loop.ref.cell = y_const_location(y, loop.ref.cell, readonly, loc);
+            }
+            else item = y_item_value(source.aggregate, index);
+        } else {
+            YAggregate *storage = source.aggregate;
+            size_t width = storage->strides[0];
+            item.type = n->ref_each ? n->first->type :
+                y_array_type(y, source.type->element, storage->shape + 1, storage->rank - 1);
+            YAggregate *region = y_array_view(y, storage, index * width, width);
+            region->rank = storage->rank - 1;
+            region->shape = storage->shape + 1;
+            y_array_layout(y, region);
+            item.aggregate = region;
+            if (n->ref_each) loop.ref.cell = retained_position = y_cell(y, item, readonly);
+        }
+        if (target) y_write(y, target, y_convert(y, item, y_cell_value(target).type, loc), loc);
+        result = y_exec(y, n->second);
+        if (retained_position) retained_position->alive = false;
+        loop.ref.cell = NULL;
+        if (result.flow == 1 || result.flow == 2) break;
+    }
+    y->each = loop.parent;
+    y->temporaries.size = roots;
+    return result.flow == 1 ? result : (YFlow){0};
+}
 #ifndef Y1_AOT_ONLY
 static YFlow execute(Y *y, YNode *n) {
     YFlow next = {0};
@@ -866,7 +1018,13 @@ static YFlow execute(Y *y, YNode *n) {
             number_initialize(y,n);break;
         }
         /* VM_ONLY_END */
-        YValue v = n->a ? y_convert(y, y_eval(y, n->a), n->type, loc) : y_default(y, n->type);
+        YValue v;
+        if (n->a) {
+            YValue source = y_eval(y, n->a);
+            v = y_convert(y, source, n->type, loc);
+            if (v.aggregate == source.aggregate)
+                v = y_copy(y, v);
+        } else v = y_default(y, n->type);
         YBinding *b = binding(y, n);
         /* Scalar slots cannot be captured by method values or stored as references.
            Reinitializing a loop declaration can therefore reuse its live slot. */
@@ -875,7 +1033,7 @@ static YFlow execute(Y *y, YNode *n) {
         if (scalar && b->cell && b->cell->alive && !b->cell->alias)
             y_cell_set(y,b->cell,v);
         else {
-            b->cell = y_local_cell(y, b, y_copy(y, v), n->readonly);
+            b->cell = y_local_cell(y, b, v, n->readonly);
             if (y->active) y_push(y, &y->current->owned, b->cell);
         }
         break;
@@ -1013,37 +1171,7 @@ static YFlow execute(Y *y, YNode *n) {
                 y_exec(y, n->third);
         }
         break;
-    case YN_EACH: {
-        YValue source = y_eval(y, n->a);
-        YCell *target = each_cell(y, n->first);
-        size_t at = 0, index = 0;
-        while (source.type->kind == Y_STR ? at < source.text.size
-                                          : index < (size_t)source.aggregate->shape[0]) {
-            YValue item;
-            if (source.type->kind == Y_STR) {
-                item = y_default(y, y_type(y, "char"));
-                item.character = y_decode(y, source.text, &at, loc);
-            } else if (source.aggregate->rank == 1) {
-                item = y_item_value(source.aggregate,index++);
-            } else {
-                size_t count = source.aggregate->size / (size_t)source.aggregate->shape[0];
-                item =
-                    y_default(y, y_array_type(y, source.type->element, source.aggregate->shape + 1,
-                                              source.aggregate->rank - 1));
-                for (size_t i = 0; i < count; ++i)
-                    y_item_set(y,item.aggregate,i,
-                        y_copy(y, y_item_value(source.aggregate,index * count + i)));
-                ++index;
-            }
-            if (target) y_write(y, target, y_convert(y, item, y_cell_value(target).type, loc), loc);
-            YFlow f = y_exec(y, n->second);
-            if (f.flow == 1)
-                return f;
-            if (f.flow == 2)
-                break;
-        }
-        break;
-    }
+    case YN_EACH: return y_each(y, n);
     case YN_SWITCH: {
         YValue value = y_eval(y, n->a);
         YNode *selected = NULL, *fallback = NULL;
@@ -1137,12 +1265,8 @@ void y_prepare(Y*y,YNode*node){y_fail(y,node?node->token.loc:(YLoc){0},"AST prep
 #endif
 YFlow y_exec(Y *y, YNode *n) {
     size_t roots = y->temporaries.size;
-    if (!y->collecting && y->objects.size && y->steps >= y->next_collection) {
-        bool running=y->scalar_running;y->scalar_running=false;
-        y->next_collection = y->steps + 128;
-        y_collect(y, false);
-        y->scalar_running=running;++y->scalar_epoch;
-    }
+    if (!y->collecting && y->objects.size && y->steps >= y->next_collection)
+        y_collect_step(y);
     YFlow out = {0};
     bool running=y->scalar_running;
 #ifndef Y1_AOT_ONLY

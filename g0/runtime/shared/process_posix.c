@@ -6,10 +6,94 @@
 #include <fcntl.h>
 #include <poll.h>
 #include <signal.h>
+#include <spawn.h>
 #include <unistd.h>
 #include <sys/wait.h>
 #include <pthread.h>
 #include <time.h>
+extern char **environ;
+
+struct Y1Child { Y1Resource resource; pid_t pid; };
+
+static pid_t wait_child(pid_t pid,int *status,int options) {
+    pid_t result;
+    do { result=waitpid(pid,status,options); } while(result<0&&errno==EINTR);
+    return result;
+}
+
+static bool close_child(Y1Resource *resource) {
+    return wait_child(((Y1Child *)resource)->pid,NULL,0)>0;
+}
+
+Y1Status y1_process_start(Y1Context *ctx,Y1Strings args,Y1String output,Y1String error,Y1Child **out) {
+    if(!args.size||!args.data[0].size)
+        return y1_rt_error(ctx,Y1_ERROR_ARGUMENT,"process requires a nonempty executable argv");
+    if(args.size>SIZE_MAX/sizeof(char *)-1)
+        return y1_rt_error(ctx,Y1_ERROR_MEMORY,"process argument array overflow");
+    char **argv=y1_alloc(ctx,(args.size+1)*sizeof(*argv));
+    if(!argv) return Y1_ERROR_MEMORY;
+    char *output_path=NULL,*error_path=NULL;
+    Y1Status status=y1_rt_os_text(ctx,output,&output_path);
+    if(!status) status=y1_rt_os_text(ctx,error,&error_path);
+    size_t used=0;
+    while(!status&&used<args.size) {
+        status=y1_rt_os_text(ctx,args.data[used],&argv[used]);
+        if(!status) ++used;
+    }
+    argv[used]=NULL;
+    Y1Child *child=NULL;
+    if(!status) {
+        child=y1_alloc(ctx,sizeof(*child));
+        if(!child) status=Y1_ERROR_MEMORY;
+    }
+    if(!status) {
+        posix_spawn_file_actions_t actions;
+        int failure=posix_spawn_file_actions_init(&actions);
+        if(!failure) {
+            failure=posix_spawn_file_actions_addopen(&actions,0,"/dev/null",O_RDONLY,0);
+            if(!failure) failure=posix_spawn_file_actions_addopen(&actions,1,output_path,O_WRONLY|O_CREAT|O_TRUNC,0666);
+            if(!failure) failure=posix_spawn_file_actions_addopen(&actions,2,error_path,O_WRONLY|O_CREAT|O_TRUNC,0666);
+            if(!failure) failure=posix_spawnp(&child->pid,argv[0],&actions,NULL,argv,environ);
+            posix_spawn_file_actions_destroy(&actions);
+        }
+        if(failure) status=y1_rt_error(ctx,Y1_ERROR_IO,"process startup or output redirection failed");
+    }
+    for(size_t i=0;i<used;++i) y1_free(ctx,argv[i]);
+    y1_free(ctx,argv);
+    y1_free(ctx,output_path);
+    y1_free(ctx,error_path);
+    if(status) { y1_free(ctx,child); return status; }
+    y1_rt_resource_init(ctx,&child->resource,Y1_RESOURCE_CHILD,close_child);
+    *out=child;
+    return Y1_OK;
+}
+
+Y1Status y1_process_wait_any(Y1Context *ctx,Y1Child *const *children,size_t count,int32_t *index,int32_t *code) {
+    if(!count||count>Y1_CHILD_WAIT_LIMIT)
+        return y1_rt_error(ctx,Y1_ERROR_ARGUMENT,"process wait requires 1 to 64 handles");
+    for(size_t i=0;i<count;++i) {
+        Y1Status status=y1_rt_resource_check(ctx,(Y1Resource *)children[i],Y1_RESOURCE_CHILD,false);
+        if(status) return status;
+        for(size_t j=0;j<i;++j) if(children[i]==children[j])
+            return y1_rt_error(ctx,Y1_ERROR_ARGUMENT,"duplicate process handle");
+    }
+    /* Check only supplied children so unrelated child statuses remain waitable. */
+    for(;;) {
+        for(size_t i=0;i<count;++i) {
+            int exit_status;
+            pid_t result=wait_child(children[i]->pid,&exit_status,count==1?0:WNOHANG);
+            if(result<0) return y1_rt_error(ctx,Y1_ERROR_IO,"process wait failed");
+            if(result>0) {
+                children[i]->resource.closed=true;
+                *index=(int32_t)i;
+                *code=WIFEXITED(exit_status)?WEXITSTATUS(exit_status):128+WTERMSIG(exit_status);
+                return Y1_OK;
+            }
+        }
+        struct timespec interval={0,2000000};
+        while(nanosleep(&interval,&interval)<0&&errno==EINTR) {}
+    }
+}
 static ssize_t write_pipe(int fd,const void *data,size_t size) {
     sigset_t set,previous,pending; sigemptyset(&set); sigaddset(&set,SIGPIPE);
     int error=pthread_sigmask(SIG_BLOCK,&set,&previous); if(error) {errno=error; return -1;}

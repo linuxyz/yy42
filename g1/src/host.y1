@@ -534,15 +534,15 @@ fn _call_64(v.Value[] args, const str[] arguments) v.Value[*] {
 }
 fn _call_65(v.Value[] args, const str[] arguments) v.Value[*] {
     v.Value[*] result;
-    u256 a0 = u256(v.cast(args[0], "u256").integer);
+    u256 a0 = v.unsigned_value(v.cast(args[0], "u256"));
     u256 r0;
     r0 = abs(a0);
-    result.append(v.number(i256(r0), "u256"));
+    result.append(v.unsigned_number(r0));
     return result;
 }
 fn _call_66(v.Value[] args, const str[] arguments) v.Value[*] {
     v.Value[*] result;
-    u256 a0 = u256(v.cast(args[0], "u256").integer);
+    u256 a0 = v.unsigned_value(v.cast(args[0], "u256"));
     i64 r0;
     r0 = int(a0);
     result.append(v.number(i256(r0), "i64"));
@@ -1238,6 +1238,26 @@ fn _call_143(v.Value[] args, const str[] arguments) v.Value[*] {
     u64 r0;
     r0 = process.pid();
     result.append(v.number(i256(r0), "u64"));
+    return result;
+}
+fn _call_144(v.Value[] args, const str[] arguments) v.Value[*] {
+    v.Value[*] result;
+    const str[*] a0 = h.unbox_1(v.cast(args[0], "str[*]"));
+    const str a1 = v.cast(args[1], "str").text;
+    const str a2 = v.cast(args[2], "str").text;
+    class r0;
+    r0 = process.start(a0, a1, a2);
+    result.append(new v.Value(type: "class", resource: r0));
+    return result;
+}
+fn _call_145(v.Value[] args, const str[] arguments) v.Value[*] {
+    v.Value[*] result;
+    const class[*] a0 = h.unbox_2(v.cast(args[0], "class[*]"));
+    i32 r0;
+    i32 r1;
+    r0, r1 = process.wait_any(a0);
+    result.append(v.number(i256(r0), "i32"));
+    result.append(v.number(i256(r1), "i32"));
     return result;
 }
 fn writes(const str name, i32 count, i32 parameter) bool {
@@ -2018,6 +2038,18 @@ fn invoke(const str name, v.Value[] args, const str[] arguments) v.Value[*] {
         i32 score_143;
         if (score_143 < best) { best = score_143; chosen = 143; }
     }
+    if (name == "sys/process.start" && args.len == 3) {
+        i32 score_144;
+        score_144 += h.rank(args[0].type, "str[]");
+        score_144 += h.rank(args[1].type, "str");
+        score_144 += h.rank(args[2].type, "str");
+        if (score_144 < best) { best = score_144; chosen = 144; }
+    }
+    if (name == "sys/process.wait_any" && args.len == 1) {
+        i32 score_145;
+        score_145 += h.rank(args[0].type, "class[]");
+        if (score_145 < best) { best = score_145; chosen = 145; }
+    }
     assert(chosen >= 0 && best < 1000000, "no matching host overload: " + name);
     if (chosen == 0) { return _call_0(args, arguments); }
     if (chosen == 1) { return _call_1(args, arguments); }
@@ -2163,5 +2195,7 @@ fn invoke(const str name, v.Value[] args, const str[] arguments) v.Value[*] {
     if (chosen == 141) { return _call_141(args, arguments); }
     if (chosen == 142) { return _call_142(args, arguments); }
     if (chosen == 143) { return _call_143(args, arguments); }
+    if (chosen == 144) { return _call_144(args, arguments); }
+    if (chosen == 145) { return _call_145(args, arguments); }
     assert(false, "invalid host binding"); return [];
 }

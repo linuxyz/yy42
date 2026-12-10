@@ -88,15 +88,33 @@ void y_make_directory(Y *y, const char *path) {
     mkdir(path, 0755);
 #endif
 }
-bool y_same_file(Y*y,const char*a,const char*b) {
+YFileIdentity y_file_identity(Y *y, const char *path) {
 #ifdef _WIN32
-    HANDLE first=CreateFileW(y_wide(y,(YText){(char*)a,strlen(a)}),FILE_READ_ATTRIBUTES,FILE_SHARE_READ|FILE_SHARE_WRITE|FILE_SHARE_DELETE,NULL,OPEN_EXISTING,FILE_FLAG_BACKUP_SEMANTICS,NULL);
-    if(first==INVALID_HANDLE_VALUE)return false;
-    HANDLE second=CreateFileW(y_wide(y,(YText){(char*)b,strlen(b)}),FILE_READ_ATTRIBUTES,FILE_SHARE_READ|FILE_SHARE_WRITE|FILE_SHARE_DELETE,NULL,OPEN_EXISTING,FILE_FLAG_BACKUP_SEMANTICS,NULL);
-    if(second==INVALID_HANDLE_VALUE){CloseHandle(first);return false;}BY_HANDLE_FILE_INFORMATION x,z;
-    bool same=GetFileInformationByHandle(first,&x)&&GetFileInformationByHandle(second,&z)&&x.dwVolumeSerialNumber==z.dwVolumeSerialNumber&&x.nFileIndexHigh==z.nFileIndexHigh&&x.nFileIndexLow==z.nFileIndexLow;
-    CloseHandle(first);CloseHandle(second);return same;
+    HANDLE file = CreateFileW(y_wide(y, (YText){(char *)path, strlen(path)}), FILE_READ_ATTRIBUTES,
+                              FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, NULL, OPEN_EXISTING,
+                              FILE_FLAG_BACKUP_SEMANTICS, NULL);
+    if (file == INVALID_HANDLE_VALUE)
+        return (YFileIdentity){0};
+    BY_HANDLE_FILE_INFORMATION info;
+    bool valid = GetFileInformationByHandle(file, &info);
+    CloseHandle(file);
+    if (!valid)
+        return (YFileIdentity){0};
+    return (YFileIdentity){info.dwVolumeSerialNumber, (uint64_t)info.nFileIndexHigh << 32 | info.nFileIndexLow, true};
 #else
-    (void)y;struct stat x,z;return !stat(a,&x)&&!stat(b,&z)&&x.st_dev==z.st_dev&&x.st_ino==z.st_ino;
+    (void)y;
+    struct stat info;
+    if (stat(path, &info))
+        return (YFileIdentity){0};
+    return (YFileIdentity){(uint64_t)info.st_dev, (uint64_t)info.st_ino, true};
 #endif
+}
+
+bool y_equal_file_identity(YFileIdentity a, YFileIdentity b) {
+    return a.valid && b.valid && a.device == b.device && a.file == b.file;
+}
+
+bool y_same_file(Y *y, const char *a, const char *b) {
+    YFileIdentity first = y_file_identity(y, a);
+    return first.valid && y_equal_file_identity(first, y_file_identity(y, b));
 }

@@ -27,59 +27,194 @@ fn check_tool(const str tool,const str flag){
         diagnostics.fail("y1-g1c",0,0,"toolchain","executable for "+flag+" not found: '"+tool+"'","E1904");
     }
 }
-str[*] arguments=process.args();
-bool native=arguments.len==12&&arguments[0]=="--native";
-if(!(arguments.len==4&&arguments[0]=="--emit-il"||native)){
-    diagnostics.fail("y1-g1c",0,0,"command line",
-        "usage: y1-g1c --emit-il INPUT -o DIRECTORY | --native INPUT -o EXE --qbe QBE --cc CC --target amd64_win|amd64_sysv --runtime-lib ARCHIVE","E1901");
-}
-option(arguments,2,"-o");
-if(native){
-    option(arguments,4,"--qbe");option(arguments,6,"--cc");
-    option(arguments,8,"--target");option(arguments,10,"--runtime-lib");
-    if(arguments[9]!="amd64_win"&&arguments[9]!="amd64_sysv"){
-        diagnostics.fail("y1-g1c",0,0,"command line","unsupported target '"+arguments[9]+"'; use amd64_win or amd64_sysv","E1901");
-    }
-    if(fs.exists(fs.absolute(arguments[3]))){
-        diagnostics.fail("y1-g1c",0,0,"output","native output already exists: "+fs.absolute(arguments[3])+"; select another -o path","E1903");
-    }
-    check_tool(arguments[5],"--qbe");check_tool(arguments[7],"--cc");
-    if(!fs.isfile(arguments[11])){
-        diagnostics.fail("y1-g1c",0,0,"toolchain","runtime archive not found: "+fs.absolute(arguments[11]),"E1904");
+fn reserve_workspace(const str output)str {
+    model.mkdirs(fs.parent(output));
+    i32 attempt;
+    while(true){
+        str candidate=output+".partial"+(attempt==0?"":"."+sprintf("%d",attempt));
+        if(fs.mkdir(candidate)){return candidate;}
+        if(!fs.exists(candidate)){diagnostics.fail("y1-g1c",0,0,"output","cannot create workspace: "+candidate,"E1903");}
+        attempt+=1;
     }
 }
-model.Graph graph=model.create(arguments[1]);
-qbe.Compiler compiled=qbe.compile(graph);
-// Read support before creating output; failed checking never writes partial IL.
-str bridge=files.read_text(fs.join(fs.parent($0),"compiler/runtime.il"));
-str entry="export function $_main() {\n@entry\n    call $"+graph.units[0].prefix+"__module_main()\n    ret\n}\n";
-entry+="export function w $main(w %argc, l %argv) {\n@entry\n    %abi =w call $y1_runtime_abi_version()\n    %valid =w ceqw %abi, 1\n    jnz %valid, @create, @failure\n@create\n    %ctx =l call $y1_context_create(l 0)\n    %exists =w cnel %ctx, 0\n    jnz %exists, @run, @failure\n@failure\n    ret 1\n@run\n    storel %ctx, $y1_g1_context\n    call $y1_g1_set_args(w %argc, l %argv)\n    call $_main()\n    call $y1_context_destroy(l %ctx)\n    ret 0\n}\n";
-str output=fs.absolute(arguments[3])+(native?".g1-build":"");
-// A fresh directory avoids mixing stale object files and unrelated user output.
-if(fs.exists(output)){
-    diagnostics.fail("y1-g1c",0,0,"output","output directory already exists: "+output+"; select another -o path","E1903");
-}
-model.mkdirs(output);
-str manifest="_runtime.il\n_main.il\n";
-for(model.Unit unit:compiled.graph.units){
-    str name=model.filename(unit);str destination=fs.join(output,name);
-    model.mkdirs(fs.parent(destination));files.write_text(destination,unit.output);manifest+=name+"\n";
-}
-files.write_text(fs.join(output,"_runtime.il"),bridge);
-files.write_text(fs.join(output,"_main.il"),entry);
-files.write_text(fs.join(output,"modules.txt"),manifest);
-if(native){
-    str[*] inputs=["_runtime.il","_main.il"];
-    for(model.Unit native_unit:graph.units){inputs.append(model.filename(native_unit));}
-    str[*] link=[arguments[7]];
-    for(str input:inputs){
-        str il=fs.join(output,input);str assembly=il+".s";str object=il+".o";
-        command([arguments[5],"-t",arguments[9],"-o",assembly,il],"QBE code generation",il,output);
-        command([arguments[7],"-c",assembly,"-o",object],"assemble",assembly,output);link.append(object);
+class ObjectTask {
+    str il;
+    str output;
+    str error;
+    bool assembling;
+    class child;
+};
+class ObjectPool {
+    str workspace;
+    str qbe;
+    str cc;
+    str target;
+    i32 limit;
+    ObjectTask[*] active;
+};
+
+fn advance(ObjectPool pool){
+    class[*] children;
+    for(ObjectTask task:pool.active){children.append(task.child);}
+    i32 index;i32 status;
+    index,status=process.wait_any(children);
+    ObjectTask current=pool.active[index];
+    str stdout=files.read_text(current.output);
+    str stderr=files.read_text(current.error);
+    if(stdout!=""){out(stdout);}
+    if(stderr!=""){err(stderr);}
+    if(status!=0){
+        if(stderr!=""&&substr(stderr,-1)!="\n"){err("\n");}
+        str tool=current.assembling?pool.cc:pool.qbe;
+        str phase=current.assembling?"assemble":"QBE code generation";
+        str artifact=current.assembling?current.il+".s":current.il;
+        diagnostics.fail("y1-g1c",0,0,phase,"'"+tool+"' failed with exit code "+
+            sprintf("%d",status)+" while building '"+artifact+"'; intermediates: "+pool.workspace,"E1905");
     }
-    link.append(fs.absolute(arguments[11]));
-    if(arguments[9]=="amd64_win"){link.append("-lws2_32");}
-    else{link.append("-lm");link.append("-ldl");link.append("-lpthread");}
-    str executable=fs.absolute(arguments[3]);
-    link.append("-o");link.append(executable);command(link,"link",executable,output);
+    if(current.assembling){
+        pool.active[index]=pool.active[-1];
+        pool.active.pop();
+    }else{
+        current.assembling=true;
+        current.output=current.il+".cc.stdout";
+        current.error=current.il+".cc.stderr";
+        current.child=process.start([pool.cc,"-c",current.il+".s","-o",current.il+".o"],current.output,current.error);
+    }
 }
+
+fn submit(ObjectPool pool,const str input){
+    while(pool.active.len>=pool.limit){advance(pool);}
+    str il=fs.join(pool.workspace,input);
+    ObjectTask task=new(il:il,output:il+".qbe.stdout",error:il+".qbe.stderr");
+    task.child=process.start([pool.qbe,"-t",pool.target,"-o",il+".s",il],task.output,task.error);
+    pool.active.append(task);
+}
+fn response_argument(const str value)str {
+    str quoted="\"";
+    for(char part:value){
+        if(part=='\\'||part=='"'){quoted+="\\";}
+        quoted+=str(part);
+    }
+    return quoted+"\"\n";
+}
+fn build(const str[] arguments,const str compiler_directory){
+    bool native=arguments.len>=12&&arguments[0]=="--native";
+    bool trace;
+    i32 jobs=4;
+    i32 count=arguments.len;
+    if(native){
+        bool jobs_seen;
+        for(i32 extra=12;extra<arguments.len;extra+=1){
+            if(!trace&&arguments[extra]=="--trace"){trace=true;continue;}
+            if(!jobs_seen&&arguments[extra]=="--jobs"&&extra+1<arguments.len){
+                extra+=1;
+                i32 parsed;
+                str operand=arguments[extra];
+                for(char digit:operand){
+                    if(digit<'0'||digit>'9'||parsed>6){parsed=0;break;}
+                    parsed=parsed*10+i32(ord(digit))-48;
+                }
+                if(parsed<1||parsed>64){
+                    diagnostics.fail("y1-g1c",0,0,"command line","--jobs requires an integer from 1 to 64","E1901");
+                }
+                jobs=parsed;
+                jobs_seen=true;
+                continue;
+            }
+            diagnostics.fail("y1-g1c",0,0,"command line","unexpected option: "+arguments[extra],"E1901");
+        }
+    }else if(count>0&&arguments[-1]=="--trace"){
+        trace=true;
+        count-=1;
+    }
+    bool list_units=count==2&&arguments[0]=="--list-units";
+    bool scoped=count==6&&arguments[0]=="--emit-il"&&arguments[4]=="--unit";
+    if(!(count==4&&arguments[0]=="--emit-il"||native||list_units||scoped)){
+        diagnostics.fail("y1-g1c",0,0,"command line",
+            "usage: y1-g1c --list-units INPUT | --emit-il INPUT -o DIRECTORY [--unit FILE] [--trace] | --native INPUT -o EXE --qbe QBE --cc CC --target amd64_win|amd64_sysv --runtime-lib ARCHIVE [--jobs N] [--trace]","E1901");
+    }
+    if(!list_units){option(arguments,2,"-o");}
+    if(native){
+        option(arguments,4,"--qbe");option(arguments,6,"--cc");
+        option(arguments,8,"--target");option(arguments,10,"--runtime-lib");
+        if(arguments[9]!="amd64_win"&&arguments[9]!="amd64_sysv"){
+            diagnostics.fail("y1-g1c",0,0,"command line","unsupported target '"+arguments[9]+"'; use amd64_win or amd64_sysv","E1901");
+        }
+        if(fs.exists(fs.absolute(arguments[3]))){
+            diagnostics.fail("y1-g1c",0,0,"output","native output already exists: "+fs.absolute(arguments[3])+"; select another -o path","E1903");
+        }
+        check_tool(arguments[5],"--qbe");check_tool(arguments[7],"--cc");
+        if(!fs.isfile(arguments[11])){
+            diagnostics.fail("y1-g1c",0,0,"toolchain","runtime archive not found: "+fs.absolute(arguments[11]),"E1904");
+        }
+    }
+    str standard_library=fs.join(compiler_directory,"bootstrap/lib");
+    if(!fs.isdir(standard_library)){standard_library=fs.join(compiler_directory,"../build/g0/lib");}
+    str output=list_units?"":fs.absolute(arguments[3])+(native?".g1-build":"");
+    if(!list_units&&fs.exists(output)){
+        diagnostics.fail("y1-g1c",0,0,"output","output directory already exists: "+output+"; select another -o path","E1903");
+    }
+    model.Graph graph=model.create(arguments[1],standard_library,trace,list_units);
+    if(list_units){
+        for(i32 listed:graph.order){out(model.filename(graph.units[listed])+"\n");}
+        return;
+    }
+    i32 selected=-1;
+    if(scoped){
+        for(i32 candidate:graph.order){
+            if(model.filename(graph.units[candidate])==arguments[5]){selected=candidate;break;}
+        }
+        if(selected<0){diagnostics.fail("y1-g1c",0,0,"command line","unknown module output: "+arguments[5],"E1901");}
+    }
+    model.materialize(graph);
+    qbe.Compiler compiled=qbe.prepare_compiler(graph);
+    str bridge=files.read_text(fs.join(compiler_directory,"compiler/runtime.il"));
+    // Publish the workspace after lowering and assembly so diagnostics can retain partial files.
+    str workspace=reserve_workspace(output);
+    if(trace){err("workspace "+workspace+"\n");}
+    ObjectPool pool;
+    if(native){pool=new(workspace:workspace,qbe:arguments[5],cc:arguments[7],target:arguments[9],limit:jobs);}
+    str[*] inputs=["_runtime.il"];
+    files.write_text(fs.join(workspace,inputs[0]),bridge);
+    if(native){submit(pool,inputs[0]);}
+    for(i32 id:graph.order){
+        model.Unit unit=graph.units[id];
+        qbe.prepare_module(compiled,unit);
+        if(scoped&&id!=selected){qbe.release_bodies(compiled,unit);continue;}
+        str name=model.filename(unit);
+        str destination=fs.join(workspace,name);
+        model.mkdirs(fs.parent(destination));
+        qbe.compile_module(compiled,unit,destination);
+        if(native){submit(pool,name);}
+        inputs.append(name);
+        if(scoped){break;}
+    }
+    str entry="export function $_main() {\n@entry\n    call $"+graph.units[0].prefix+"__module_main()\n    ret\n}\n";
+    entry+="export function w $main(w %argc, l %argv) {\n@entry\n    %abi =w call $y1_runtime_abi_version()\n    %valid =w ceqw %abi, 1\n    jnz %valid, @create, @failure\n@create\n    %ctx =l call $y1_context_create(l 0)\n    %exists =w cnel %ctx, 0\n    jnz %exists, @run, @failure\n@failure\n    ret 1\n@run\n    storel %ctx, $y1_g1_context\n    call $y1_g1_set_args(w %argc, l %argv)\n    call $_main()\n    call $y1_context_destroy(l %ctx)\n    ret 0\n}\n";
+    inputs.append("_main.il");
+    files.write_text(fs.join(workspace,"_main.il"),entry);
+    if(native){
+        submit(pool,"_main.il");
+        while(pool.active.len>0){advance(pool);}
+    }
+    files.write_text(fs.join(workspace,"modules.txt"),join("\n",inputs)+"\n");
+    if(fs.exists(output)||!fs.rename(workspace,output)){
+        diagnostics.fail("y1-g1c",0,0,"output","cannot publish "+output+"; intermediates: "+workspace,"E1903");
+    }
+    if(native){
+        str[*] link;
+        for(str input:inputs){link.append(fs.join(output,input)+".o");}
+        link.append(fs.absolute(arguments[11]));
+        if(arguments[9]=="amd64_win"){link.append("-lws2_32");}
+        else{link.append("-lm");link.append("-ldl");link.append("-lpthread");}
+        str executable=fs.absolute(arguments[3]);
+        link.append("-o");link.append(executable);
+        str[*] encoded;
+        for(str link_argument:link){encoded.append(response_argument(link_argument));}
+        str response=fs.join(output,"link.rsp");
+        files.write_text(response,join("",encoded));
+        command([arguments[7],"@"+response],"link",executable,output);
+    }
+}
+
+build(process.args(),fs.parent($0));

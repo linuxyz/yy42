@@ -7,14 +7,14 @@
 typedef struct { Y *y; } Trace;
 static void mark_value(Trace *, YValue);
 static void mark_cell(Trace *trace, YCell *cell) {
-    if (!cell || !cell->alive)
+    if (!y_cell_alive(cell))
         return;
     if (cell->alias) mark_cell(trace, cell->alias);
     else mark_value(trace,y_cell_value(cell));
 }
 
 static void mark_value(Trace *trace, YValue v) {
-    if (v.receiver && y_cell_value(v.receiver).type->kind == Y_CLASS)
+    if (v.receiver && v.function && v.function->owner && v.function->owner->kind == Y_CLASS)
         mark_cell(trace, v.receiver);
     if (!v.aggregate || !y_storage_alive(v.aggregate))
         return;
@@ -24,6 +24,10 @@ static void mark_value(Trace *trace, YValue v) {
             return;
         a->marked = true;
     }
+    if (a->element && (a->element->kind == Y_INT || a->element->kind == Y_FLOAT ||
+                      a->element->kind == Y_BOOL || a->element->kind == Y_CHAR ||
+                      a->element->kind == Y_STR))
+        return;
     for (size_t i = 0; i < a->size; ++i)
         if (a->element || a->items[i]->alive)
             mark_value(trace, y_item_value(a,i));
@@ -40,7 +44,7 @@ static void roots(Y *y) {
     for(size_t i=0;i<y->frames.size;++i) mark_env(&trace,y->frames.data[i]);
     for(size_t i=0;i<y->modules.size;++i) mark_env(&trace,((YModule *)y->modules.data[i])->scope);
     for(size_t i=0;i<y->temporaries.size;++i) mark_value(&trace,*(YValue *)y->temporaries.data[i]);
-    if(y->receiver && y->receiver->type->kind == Y_CLASS) mark_value(&trace,*y->receiver);
+    if(y->receiver && y->receiver->type->kind == Y_CLASS) mark_cell(&trace,y->receiver);
 }
 
 static void discard_closed(Y *y) {
@@ -103,12 +107,13 @@ void y_collect(Y *y, bool final) {
                 y_push(y, &arguments, y_cell(y, *v, false));
                 y_call(y, a->release, arguments, NULL, (YLoc){0});
             }
-            if(a->native_kind&&a->native&&(!strcmp(a->native_kind,"file")||!strcmp(a->native_kind,"directory")||!strcmp(a->native_kind,"socket"))) {
+            if(a->native_kind&&a->native&&(!strcmp(a->native_kind,"file")||!strcmp(a->native_kind,"directory")||
+                                         !strcmp(a->native_kind,"socket")||!strcmp(a->native_kind,"process"))) {
                 bool closed; y_runtime_check(y,y1_resource_close(y_runtime(y),a->native,&closed),(YLoc){0});
             }
             a->closed = true;
             a->finalizing = false;
-            y_end_storage(a);
+            y_end_storage(y,a);
         }
         discard_closed(y);
         if (resurrected) {
@@ -117,4 +122,15 @@ void y_collect(Y *y, bool final) {
         }
     } while (final);
     y->collecting = false;
+}
+
+void y_collect_step(Y *y) {
+    bool running = y->scalar_running;
+    y->scalar_running = false;
+    y_collect(y, false);
+    y->scalar_running = running;
+    ++y->scalar_epoch;
+    // Charge at least one statement per retained object before tracing it again.
+    uint64_t interval = y->objects.size > 128 ? y->objects.size : 128;
+    y->next_collection = interval <= UINT64_MAX - y->steps ? y->steps + interval : UINT64_MAX;
 }

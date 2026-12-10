@@ -7,12 +7,13 @@ assert(uni.is_letter('中') && uni.is_letter('A') && !uni.is_letter('😀'));
 assert(uni.is_digit('９') && !uni.is_digit('A'));
 lexer.Scanner result = lexer.scan("i32 变量 = 0xFE+1; // comment\nstr text＝“中😀\\n”；\n$#\n");
 assert(result.error == "", result.error);
-assert(result.output[1].text == "变量");
-assert(result.output[3].text == "0xFE" && result.output[4].text == "+");
-assert(result.output[10].text == "=");
+assert(lexer.text(result, 1) == "变量");
+assert(result.start(1) == 4 && result.end(1) == 10);
+assert(lexer.text(result, 3) == "0xFE" && lexer.text(result, 4) == "+");
+assert(lexer.text(result, 10) == "=");
 bool found;
-for (tok.Token token : result.output) {
-    if (token.kind == tok.STRING) { assert(token.text == "中😀\n"); found = true; }
+for (i32 token = 0; token < result.count(); token += 1) {
+    if (result.kind(token) == tok.STRING) { assert(lexer.text(result, token) == "中😀\n"); found = true; }
 }
 assert(found);
 result = lexer.scan("/* unfinished");
@@ -25,15 +26,23 @@ str b=R“(全角；\t)”;
 f32 f=0x1.fp-3f32; u32 n=0xFF_FFu32;
 )SOURCE");
 assert(result.error=="",result.error);
-assert(result.output[3].kind==tok.STRING && result.output[3].text=="\\n /*raw*/ “中”\nline");
+assert(result.kind(3)==tok.STRING && lexer.text(result, 3)=="\\n /*raw*/ “中”\nline");
 bool exponent_found; bool suffix_found;
-for (tok.Token current:result.output) {
-    if (current.text=="0x1.fp-3f32") { exponent_found=true; }
-    if (current.text=="0xFF_FFu32") { suffix_found=true; }
+for (i32 current = 0; current < result.count(); current += 1) {
+    if (lexer.text(result, current)=="0x1.fp-3f32") { exponent_found=true; }
+    if (lexer.text(result, current)=="0xFF_FFu32") { suffix_found=true; }
 }
 assert(exponent_found && suffix_found);
 result=lexer.scan("R\"tag(x)other\""); assert(result.error=="unterminated raw string");
 result=lexer.scan("R\"bad tag(x)bad tag\""); assert(result.error=="invalid raw string tag");
 result=lexer.scan("R\"abcdefghijklmnopq(x)abcdefghijklmnopq\""); assert(result.error=="invalid raw string tag");
-result=lexer.scan("R\"(a\r\nb\rc)\""); assert(result.error=="" && result.output[0].text=="a\nb\nc");
+result=lexer.scan("R\"(a\r\nb\rc)\""); assert(result.error=="" && lexer.text(result, 0)=="a\nb\nc");
+result=lexer.scan("\u{FEFF}a＋＝b\r\n＄＃\n");
+assert(result.error=="" && result.start(0)==3 && result.end(0)==4);
+assert(result.start(1)==4 && result.end(1)==10 && result.matches(1,"+="));
+assert(result.row(4)==2 && result.col(4)==1 && lexer.text(result,4)=="$#");
+result=new lexer.Scanner(input:u8[*]("fn f(){ import ./nested; str braces=\"}\"; }\r\nimport ./top;\n"));
+lexer.scan_source(result,true);
+assert(result.error=="" && result.count()==6);
+assert(lexer.text(result,0)=="import" && lexer.text(result,3)=="top");
 out("ok\n");

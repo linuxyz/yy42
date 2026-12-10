@@ -31,15 +31,22 @@ static char *temporary(Y*y){
     y_fail(y,(YLoc){0},"cannot create C compiler staging directory");
 }
 #endif
-YVec y_c_stage(Y*y,YVec arguments,YCOutput*out){
+YVec y_c_stage(Y*y,YVec arguments,YCOutput*out,bool link){
 #ifdef _WIN32
-    bool needed=false;for(size_t i=1;i<arguments.size;++i)if(!ascii(arguments.data[i]))needed=true;if(!needed)return arguments;
-    out->tool_directory=temporary(y);
-    for(size_t i=0;i<out->files.size;++i){const char*source=out->files.data[i];const char*name=relative(out->directory,source);if(!name)y_fail(y,(YLoc){0},"C staging input outside generated directory");copy(y,out,source,name);}
-    tree(y,out,join(y,y->executable_directory,"include"),"_sdk/include");tree(y,out,join(y,y->executable_directory,"builtins"),"_sdk/builtins");
+    if(!out->tool_directory){
+        bool needed=false;for(size_t i=1;i<arguments.size;++i)if(!ascii(arguments.data[i]))needed=true;if(!needed)return arguments;
+        out->tool_directory=temporary(y);
+        tree(y,out,join(y,y->executable_directory,"include"),"_sdk/include");tree(y,out,join(y,y->executable_directory,"builtins"),"_sdk/builtins");
+    }
+    for(;out->staged_files<out->files.size;++out->staged_files){
+        const char *source=out->files.data[out->staged_files];
+        const char *name=relative(out->directory,source);
+        if(!name)y_fail(y,(YLoc){0},"C staging input outside generated directory");
+        copy(y,out,source,name);
+    }
     YVec result={0};
     for(size_t i=0;i<arguments.size;++i){const char*arg=arguments.data[i],*name=NULL;
-        if(i&& !strcmp(arguments.data[i-1],"-o"))arg="program.exe";
+        if(link&&i&&!strcmp(arguments.data[i-1],"-o"))arg="program.exe";
         else if(i&& !strncmp(arg,"-I",2)&&relative(y->executable_directory,arg+2))arg="-I_sdk/include";
         else if(i&&(name=relative(out->directory,arg)))arg=name;
         else if(i&&(name=relative(y->executable_directory,arg))){const char*target=join(y,"_sdk",name);copy(y,out,arg,target);arg=target;}
@@ -47,6 +54,6 @@ YVec y_c_stage(Y*y,YVec arguments,YCOutput*out){
     }
     return result;
 #else
-    (void)y;(void)out;return arguments;
+    (void)y;(void)out;(void)link;return arguments;
 #endif
 }

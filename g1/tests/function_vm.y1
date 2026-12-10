@@ -1,0 +1,106 @@
+import ../src/runtime as rt;
+
+rt.Engine engine = rt.create();
+rt.run(engine, R"test(
+fn sum(const i32[] input) i32 {
+    i32 total;
+    for (i32 index = 0; index < input.len; index += 1) {
+        total += input[index];
+    }
+    return total;
+}
+fn adjusted(const i32[] input, i32 seed) i32 {
+    return sum(input) + seed;
+}
+fn selected(const i32[] input, i32 limit) bool {
+    i32 index;
+    while (index < input.len) {
+        index += 1;
+        if (index == 1) { continue; }
+        if (input[index - 1] > limit) { return true; }
+        if (index == 3) { break; }
+    }
+    return false;
+}
+fn element(const i32[] input, i32 index) i32 { return input[index]; }
+fn fallback(i32 x) i32 { return i32(i64(x) + i64(1)); }
+fn choose(bool first, const i32[] a, const i32[] b) i32 {
+    if (first) { return sum(a); }
+    return sum(b);
+}
+i32[3] fixed = [1,2,3];
+i32[*] growing = [4,5];
+assert(adjusted(fixed, 10) == 16);
+assert(adjusted(growing, 1) == 10);
+growing.append(6);
+assert(adjusted(growing, 1) == 16);
+assert(selected(fixed, 2));
+assert(!selected(fixed, 3));
+assert(element(growing, -1) == 6);
+assert(fallback(4) == 5);
+assert(choose(true, fixed, growing) == 6);
+assert(choose(false, fixed, growing) == 15);
+)test");
+assert(engine.functions.len==6);
+assert(engine.functions[0].function_plan>=0);
+assert(engine.functions[1].function_plan>=0);
+assert(engine.function_plans[engine.functions[1].function_plan].calls.len==1);
+assert(engine.functions[2].function_plan>=0);
+assert(engine.functions[3].function_plan>=0);
+assert(engine.functions[4].function_plan<0);
+assert(engine.functions[5].function_plan>=0);
+assert(engine.function_plans[engine.functions[5].function_plan].calls.len==2);
+
+rt.Engine extended = rt.create();
+rt.run(extended, R"test(
+fn pair(f64 value, i32 count) (f64, i32) {
+    return value * 1.5 + count, count + 1;
+}
+fn update(f64[] real, i32[] whole) (f64, i32) {
+    real[-1], whole[0] = pair(real[-1], whole[0]);
+    return real[-1], whole[0];
+}
+fn forward(f64[] reals, i32[] wholes) (f64, i32) {
+    f64 result;
+    i32 count;
+    result, count = update(reals, wholes);
+    return result, count;
+}
+fn change(f64[] input) f64 {
+    input[0] = 100.0;
+    return 5.0;
+}
+fn compound(f64[] input) f64 {
+    input[0] += change(input);
+    return -input[0];
+}
+fn rotate(i32 first, i32 second) (i32, i32) {
+    first, second = second, first;
+    return first, second;
+}
+fn mutate(i32[] input) { input[0] = 12; }
+fn invoke_mutate(i32[] input) i32 {
+    mutate(input);
+    return input[0];
+}
+f64[2] data = [2.0,4.0];
+i32[*] counts = [3,4];
+f64 real;
+i32 whole;
+real, whole = forward(data, counts);
+assert(real == 9.0 && whole == 4);
+assert(data[-1] == 9.0 && counts[0] == 4);
+assert(compound(data) == -7.0 && data[0] == 7.0);
+assert(invoke_mutate(counts) == 12 && counts[0] == 12);
+i32 left;
+i32 right;
+left, right = rotate(1, 2);
+assert(left == 2 && right == 1);
+)test");
+assert(extended.functions.len==8);
+for(ref declaration:extended.functions){assert(declaration.function_plan>=0);}
+out("ok\n");
+
+
+
+

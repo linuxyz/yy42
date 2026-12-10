@@ -317,3 +317,101 @@ Y1Status y1_int_from_real(Y1Context *ctx,double value,Y1Int *out) {
     if(!operation.status) *out=result;
     return operation.status;
 }
+
+/* Pointer ABI for native backends without an integer register wider than 64 bits.
+   Values are immutable and owned by the runtime context. Null represents zero. */
+static Y1Int native_integer(const Y1Int *value) {
+    return value ? *value : (Y1Int){0};
+}
+
+static Y1Status native_integer_result(Y1Context *ctx, Y1Int value, int width,
+                                      uint32_t sign, Y1Int **out) {
+    if (!y1_int_fits(value, width, sign != 0))
+        return y1_rt_error(ctx, Y1_ERROR_RANGE, "integer overflow");
+    if (y1_int_zero(value)) {
+        *out = NULL;
+        return Y1_OK;
+    }
+    *out = y1_alloc(ctx, sizeof(**out));
+    if (!*out)
+        return y1_rt_error(ctx, Y1_ERROR_MEMORY, "allocation failed");
+    **out = value;
+    return Y1_OK;
+}
+
+Y1Status y1_qbe_int_parse(Y1Context *ctx, const Y1String *text, int width,
+                         uint32_t sign, Y1Int **out) {
+    Y1Int value;
+    Y1Status status = y1_int_parse(ctx, *text, &value);
+    return status ? status : native_integer_result(ctx, value, width, sign, out);
+}
+
+Y1Status y1_qbe_int_from_bits(Y1Context *ctx, uint64_t bits, uint32_t signed_input,
+                              int width, uint32_t sign, Y1Int **out) {
+    Y1Int value = {0};
+    value.negative = signed_input && bits >> 63;
+    uint64_t magnitude = value.negative ? UINT64_C(0) - bits : bits;
+    value.words[0] = (uint32_t)magnitude;
+    value.words[1] = (uint32_t)(magnitude >> 32);
+    return native_integer_result(ctx, value, width, sign, out);
+}
+
+Y1Status y1_qbe_int_from_float(Y1Context *ctx, double input, int width,
+                               uint32_t sign, Y1Int **out) {
+    Y1Int value;
+    Y1Status status = y1_int_from_real(ctx, input, &value);
+    return status ? status : native_integer_result(ctx, value, width, sign, out);
+}
+
+Y1Status y1_qbe_int_convert(Y1Context *ctx, Y1Int *value, int width,
+                            uint32_t sign, Y1Int **out) {
+    if (!y1_int_fits(native_integer(value), width, sign != 0))
+        return y1_rt_error(ctx, Y1_ERROR_RANGE, "integer conversion outside target range");
+    *out = value;
+    return Y1_OK;
+}
+
+Y1Status y1_qbe_int_to_bits(Y1Context *ctx, const Y1Int *input, int width,
+                            uint32_t sign, uint64_t *out) {
+    Y1Int value = native_integer(input);
+    if (!y1_int_fits(value, width, sign != 0))
+        return y1_rt_error(ctx, Y1_ERROR_RANGE, "integer conversion outside target range");
+    uint64_t magnitude = (uint64_t)value.words[1] << 32 | value.words[0];
+    *out = value.negative ? UINT64_C(0) - magnitude : magnitude;
+    return Y1_OK;
+}
+
+double y1_qbe_int_real(const Y1Int *value) { return y1_int_real(native_integer(value)); }
+
+int y1_qbe_int_compare(const Y1Int *left, const Y1Int *right) {
+    return y1_int_compare(native_integer(left), native_integer(right));
+}
+
+Y1Status y1_qbe_int_not(Y1Context *ctx, const Y1Int *input, int width,
+                       uint32_t sign, Y1Int **out) {
+    Y1Int mask = y1_int(-1);
+    if (!sign) {
+        mask = (Y1Int){0};
+        for (int i = 0; i < width / 32; ++i)
+            mask.words[i] = UINT32_MAX;
+    }
+    Y1Int value;
+    Y1Status status = y1_int_op(ctx, "-", mask, native_integer(input), &value);
+    return status ? status : native_integer_result(ctx, value, width, sign, out);
+}
+
+Y1Status y1_qbe_int_binary(Y1Context *ctx, const Y1String *operation, const Y1Int *left,
+                          const Y1Int *right, int width, uint32_t sign, Y1Int **out) {
+    if (!operation->size || operation->size > 2)
+        return y1_rt_error(ctx, Y1_ERROR_ARGUMENT, "unknown integer operator");
+    char op[3] = {0};
+    memcpy(op, operation->data, operation->size);
+    Y1Int a = native_integer(left), b = native_integer(right), value;
+    if ((op[0] == '<' || op[0] == '>') &&
+        (!y1_int_fits(b, 9, false) || b.words[0] >= (uint32_t)width))
+        return y1_rt_error(ctx, Y1_ERROR_RANGE, "invalid shift count");
+    if (op[0] == '<' && a.negative)
+        return y1_rt_error(ctx, Y1_ERROR_RANGE, "left shift requires nonnegative value");
+    Y1Status status = y1_int_op(ctx, op, a, b, &value);
+    return status ? status : native_integer_result(ctx, value, width, sign, out);
+}

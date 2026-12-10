@@ -126,7 +126,7 @@ System registration=selected-stdlib module+name+signature incl const; mismatch C
 - socket.bind/connect(class,const str host,i32 port)->bool port0..65535,empty bind host wildcard;listen(class,i32 backlog)->bool;accept(class)->class/nil. send(class,const u8[][,i32 flags])->i32 actual bytes MAY SHORT;recv(class,i32 count[,i32 flags])->u8[*],count0..67108864,stream EOFempty;failureRE. Flags default0,nonzero host-specific.
 - socket.getpeername/getsockname(class)->(str numericAddress,i32 port)/RE;shutdown(class,i32 0/1/2 receive/send/both)->bool;setsockopt(class,const str option,i32)->bool;getsockopt(class,const str option)->i32/RE;options reuseaddr/keepalive/nodelay integerbool,recv_timeout_ms/send_timeout_ms milliseconds;unknown RE,unsupported settingfalse.
 - socket.select(const class[] readers,const class[] writers,i32 timeout_ms)->(class[*],class[*]) fresh ready arrays,input order+duplicates preserved,inputs unchanged;negative infinite/0poll/positive ms,timeout empty pair,set capacity/wait failure RE.
-- std/fs: read_text(const str path)->str,write_text(const str path,const str text); whole strictUTF8,open/read/write/close failures RE.
+- std/fs: read_bytes(const str path)->u8[*],read_text(const str path)->str,write_text(const str path,const str text); whole file,strictUTF8 for text,open/read/write/close failures RE.
 - std/qbe: emit_assembly(const str il,const str output,const str qbe,const str target)->(i32,str,str),build_native(const str il,const str output,const str qbe,const str cc,const str target)->(i32,str,str). Save output+.ssa,QBE IL stdin/assembly stdout saved on success; native output+.s then cc links output; status/stdout/stderr,failed QBE no link,retain intermediates.
 
 ## C ABI/external resources

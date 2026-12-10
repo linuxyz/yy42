@@ -7,12 +7,82 @@ const i32 CHARACTER = 4;
 const i32 SYMBOL = 5;
 const i32 NEWLINE = 6;
 
-class Token {
-    i32 kind;
-    str text;
-    i32 line = 1;
-    i32 column = 1;
-};
+// Grammar codes pack ASCII spelling in source order. Zero is reserved for other tokens.
+const i64 AMP = 0x26i64;
+const i64 AMP_ASSIGN = 0x263di64;
+const i64 AND = 0x2626i64;
+const i64 ASSIGN = 0x3di64;
+const i64 BANG = 0x21i64;
+const i64 BAR = 0x7ci64;
+const i64 BAR_ASSIGN = 0x7c3di64;
+const i64 CARET = 0x5ei64;
+const i64 CARET_ASSIGN = 0x5e3di64;
+const i64 COLON = 0x3ai64;
+const i64 COMMA = 0x2ci64;
+const i64 DOT = 0x2ei64;
+const i64 EQ = 0x3d3di64;
+const i64 GE = 0x3e3di64;
+const i64 GT = 0x3ei64;
+const i64 KW_AS = 0x6173i64;
+const i64 KW_BREAK = 0x627265616bi64;
+const i64 KW_CASE = 0x63617365i64;
+const i64 KW_CLASS = 0x636c617373i64;
+const i64 KW_CONST = 0x636f6e7374i64;
+const i64 KW_CONTINUE = 0x636f6e74696e7565i64;
+const i64 KW_DEFAULT = 0x64656661756c74i64;
+const i64 KW_ELSE = 0x656c7365i64;
+const i64 KW_EXTERN = 0x65787465726ei64;
+const i64 KW_FALSE = 0x66616c7365i64;
+const i64 KW_FN = 0x666ei64;
+const i64 KW_FOR = 0x666f72i64;
+const i64 KW_REF = 0x726566i64;
+const i64 KW_IF = 0x6966i64;
+const i64 KW_IMPORT = 0x696d706f7274i64;
+const i64 KW_NEW = 0x6e6577i64;
+const i64 KW_NIL = 0x6e696ci64;
+const i64 KW_RETURN = 0x72657475726ei64;
+const i64 KW_SIZEOF = 0x73697a656f66i64;
+const i64 KW_STRUCT = 0x737472756374i64;
+const i64 KW_SWITCH = 0x737769746368i64;
+const i64 KW_TRUE = 0x74727565i64;
+const i64 KW_USING = 0x7573696e67i64;
+const i64 KW_WHILE = 0x7768696c65i64;
+const i64 LBRACE = 0x7bi64;
+const i64 LBRACKET = 0x5bi64;
+const i64 LE = 0x3c3di64;
+const i64 LPAREN = 0x28i64;
+const i64 LT = 0x3ci64;
+const i64 MINUS = 0x2di64;
+const i64 MINUS_ASSIGN = 0x2d3di64;
+const i64 NE = 0x213di64;
+const i64 OR = 0x7c7ci64;
+const i64 PERCENT = 0x25i64;
+const i64 PERCENT_ASSIGN = 0x253di64;
+const i64 PLUS = 0x2bi64;
+const i64 PLUS_ASSIGN = 0x2b3di64;
+const i64 QUESTION = 0x3fi64;
+const i64 RBRACE = 0x7di64;
+const i64 RBRACKET = 0x5di64;
+const i64 RPAREN = 0x29i64;
+const i64 SEMI = 0x3bi64;
+const i64 SHL = 0x3c3ci64;
+const i64 SHL_ASSIGN = 0x3c3c3di64;
+const i64 SHR = 0x3e3ei64;
+const i64 SHR_ASSIGN = 0x3e3e3di64;
+const i64 SLASH = 0x2fi64;
+const i64 SLASH_ASSIGN = 0x2f3di64;
+const i64 STAR = 0x2ai64;
+const i64 STAR_ASSIGN = 0x2a3di64;
+const i64 TILDE = 0x7ei64;
+
+fn grammar_text(i64 code)str {
+    u8[*] bytes;
+    for(i32 shift=56;shift>=0;shift-=8){
+        u8 byte=u8((code>>shift)&255);
+        if(byte!=u8(0)){bytes.append(byte);}
+    }
+    return str(bytes);
+}
 
 fn normalize(char value) char {
     if (value == '【') { return '['; }

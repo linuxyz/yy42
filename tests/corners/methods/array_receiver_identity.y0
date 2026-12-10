@@ -1,0 +1,17 @@
+// coding: utf-8
+// test: {"phase":"run"}
+struct Counter {
+    i32 value;
+    fn get() i32 { return value; }
+};
+Counter[*] counters=[Counter{value:1}];
+fn first(Counter[] items) fn() i32 { return items[0].get; }
+fn() i32 original=counters[0].get;
+fn() i32 through_view=first(counters);
+assert(original==through_view);
+counters.pop();
+counters.append(Counter{value:2});
+fn() i32 replacement=counters[0].get;
+assert(original!=replacement);
+assert(replacement()==2);
+out("ok\n");
