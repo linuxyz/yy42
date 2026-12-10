@@ -25,6 +25,24 @@ char *y_c_relative(Y*y,const char*directory,const char*file){
 static YCModule *file_module(YCOutput*out,const char*file){
     if(!file)return NULL;for(size_t i=0;i<out->modules.size;++i){YCModule*m=out->modules.data[i];if(!strcmp(m->file,file))return m;}return NULL;
 }
+const char *y_c_record_name(Y *y, YType *type) {
+    const char *name = NULL;
+    for (YType *record = type; record; record = record->scope->parent->owner) {
+        YEnv *parent = record->scope->parent;
+        const char *part = record->name;
+        if (part[0] == '_') {
+            for (size_t i = 0; i < parent->bindings.size; ++i) {
+                YBinding *binding = parent->bindings.data[i];
+                if (binding->is_type && binding->type == record && binding->name[0] != '_') {
+                    part = binding->name;
+                    break;
+                }
+            }
+        }
+        name = name ? format(y, "%s.%s", part, name) : part;
+    }
+    return name;
+}
 static YLoc definition_loc(YNode*n,YType*t,int depth){
     if(!n||depth>512)return (YLoc){0};
     if((n->kind==YN_TYPE||n->kind==YN_VARIABLE||n->kind==YN_NEW||n->kind==YN_RECORD)&&(n->type==t||n->syntax==t))return n->token.loc;
@@ -45,6 +63,9 @@ static char *type_id(Y*y,YCOutput*out,YType*t,int depth){
     case Y_FUNCTION:{char*s="fn(";for(size_t i=0;i<t->params.size;++i)s=format(y,"%s%s%s;",s,t->readonly&&t->readonly[i]?"const ":"",type_id(y,out,t->params.data[i],depth+1));s=format(y,"%s)->(",s);for(size_t i=0;i<t->results.size;++i)s=format(y,"%s%s;",s,type_id(y,out,t->results.data[i],depth+1));return format(y,"%s)",s);}
     case Y_STRUCT:case Y_CLASS:{
         YCModule*m=file_module(out,t->scope?t->scope->file:NULL);
+        if (m && t->name && t->scope->parent)
+            return format(y, "%s(%s:%s)", t->kind == Y_CLASS ? "class" : "struct", m->logical,
+                          y_c_record_name(y, t));
         if(m)for(size_t i=0;i<m->scope->bindings.size;++i){YBinding*b=m->scope->bindings.data[i];if(b->is_type&&b->type==t)return format(y,"%s(%s:%s)",t->kind==Y_CLASS?"class":"struct",m->logical,b->name);}
         /* Anonymous types are nominal; use their defining source position. */
         YLoc loc={0};if(t->fields.size)loc=((YParam*)t->fields.data[0])->loc;
@@ -52,6 +73,22 @@ static char *type_id(Y*y,YCOutput*out,YType*t,int depth){
         if(!loc.file)return format(y,"runtime(%s:%s)",t->kind==Y_CLASS?"class":"struct",t->name?t->name:"");
         YCModule*origin=file_module(out,loc.file);return format(y,"anonymous(%s:%d:%d)",origin?origin->logical:"runtime",loc.line,loc.column);
     }}y_fail(y,(YLoc){0},"unsupported type in C signature");
+}
+const char *y_c_type_signature(Y *y, YCOutput *output, YType *type) {
+    return type_id(y, output, type, 0);
+}
+const char *y_c_function_signature(Y *y, YCOutput *output, YFunction *function) {
+    char *signature = "fn(";
+    for (size_t i = 0; i < function->params.size; ++i) {
+        YParam *parameter = function->params.data[i];
+        signature = format(y, "%s%s%s;", signature, parameter->readonly ? "const " : "",
+                           y_c_type_signature(y, output, parameter->type));
+    }
+    signature = format(y, "%s)->%s%s(", signature, function->result_readonly ? "const " : "",
+                       function->returns_position ? "&" : "");
+    for (size_t i = 0; i < function->results.size; ++i)
+        signature = format(y, "%s%s;", signature, y_c_type_signature(y, output, function->results.data[i]));
+    return format(y, "%s)", signature);
 }
 static void export_one(Y*y,YCModule*m,int kind,const char*name,const char*signature,void*definition){
     YCExport*e=y_alloc(y,sizeof(*e));e->kind=kind;e->name=name;e->signature=signature;e->definition=definition;
@@ -65,10 +102,7 @@ void y_c_exports(Y*y,YCOutput*out){
         for(size_t k=0;k<m->scope->bindings.size;++k){YBinding*b=m->scope->bindings.data[k];
             if(!b->name||b->name[0]=='_'||b->name[0]=='$'||(b->type&&b->type->kind==Y_MODULE))continue;
             if(b->functions.size){for(size_t j=0;j<b->functions.size;++j){YFunction*f=b->functions.data[j];if(f->owner||!y_function_exported(f))continue;
-                char*s="fn(";for(size_t a=0;a<f->params.size;++a){YParam*p=f->params.data[a];s=format(y,"%s%s%s;",s,p->readonly?"const ":"",type_id(y,out,p->type,0));}
-                s=format(y,"%s)->%s%s(",s,f->result_readonly?"const ":"",f->returns_position?"&":"");
-                for(size_t a=0;a<f->results.size;++a)s=format(y,"%s%s;",s,type_id(y,out,f->results.data[a],0));s=format(y,"%s)",s);
-                export_one(y,m,0,b->name,s,f);
+                export_one(y,m,0,b->name,y_c_function_signature(y,out,f),f);
             }}else export_one(y,m,b->is_type?2:1,b->name,NULL,b->is_type?(void*)b->type:(void*)b);
         }
     }

@@ -34,7 +34,7 @@ python tools/build_qbe.py
 build/g1/y1-g1c.cmd --native program.y1 -o build/program.exe --qbe build/tools/qbe-1.3/qbe.exe --cc C:/DevHome/.tools/llvm-mingw/bin/clang.exe --target amd64_win --runtime-lib build/g0/liby1_runtime.a
 ```
 
-`build_qbe.py` 读取并校验本地 `.tools/qbe-1.3.tar.xz`。Linux 将目标改为 `amd64_sysv`，指定 Linux 的 QBE、`cc` 和 `liby1_runtime.a`。编译器选项按示例顺序传入；输出目录、执行文件及本机编译中间目录 `EXE.g1-build/` 必须不存在。
+`build_qbe.py` 读取并校验本地 `.tools/qbe-1.3.tar.xz`。Linux x64 使用目标 `amd64_sysv`，Linux arm64 使用 `arm64`，并指定对应平台的 QBE、`cc` 和 `liby1_runtime.a`。编译器选项按示例顺序传入；输出目录、执行文件及本机编译中间目录 `EXE.g1-build/` 必须不存在。
 
 `--native` 默认同时处理最多 4 个 module 的 object files。可在参数末尾用 `--jobs N` 指定 1–64 个任务槽，例如 `--jobs 1` 串行构建。每份 IL 就绪后可提交给 QBE，随后汇编。所有任务成功后按 `modules.txt` 的顺序链接。工具输出保存在各 module 的 `.qbe.stdout`、`.qbe.stderr`、`.cc.stdout` 和 `.cc.stderr` 中。工具失败时保留 `.partial` 目录。
 
@@ -48,7 +48,7 @@ python tools/bootstrap_g1c.py --interpreter
 
 可用 `--seed PATH` 指定已有的原生 g1c。脚本先用它构建所选源码，再用该产物生成待比较的两代原生编译器。编译器的 `--list-units INPUT` 从顶层导入建立依赖图，并列出依赖顺序中的模块 IL 路径。使用 `--emit-il INPUT -o DIRECTORY --unit FILE` 可以生成列表中的一个模块。命令读取所需的模块声明，输出包含该模块和公共入口文件。
 
-`--interpreter` 让 Stage 2 编译器继续构建 `y1-g1-stage2`，并用 REPL 验证 native interpreter。
+`--interpreter` 让 Stage 2 编译器继续构建 `y1-g1-stage2`，并用 REPL 验证 native interpreter。`--bin-dir` 将通过验证的两个原生产物以 `y1-g1c` 和 `y1-g1` 的名称复制到指定目录。
 
 ## 支持范围
 

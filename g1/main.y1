@@ -10,7 +10,8 @@ import ./src/parser;
 str[*] arguments = process.args();
 runtime.Engine interpreter = runtime.create();
 str host_directory = paths.parent($0);
-interpreter.library = paths.join(host_directory, "bootstrap/lib");
+interpreter.library = paths.join(paths.parent(process.executable()), "lib");
+if (!paths.isdir(interpreter.library)) { interpreter.library = paths.join(host_directory, "bootstrap/lib"); }
 if (!paths.isdir(interpreter.library)) { interpreter.library = paths.join(host_directory, "../build/g0/lib"); }
 str library = interpreter.library;
 if (arguments.len > 0 && arguments[0] != "repl") {

@@ -16,13 +16,30 @@ static unsigned parse_checks(Y*y,const char*text){
 }
 static char *join(Y*y,const char*a,const char*b){size_t n=strlen(a)+strlen(b)+2;char*p=y_alloc(y,n);snprintf(p,n,"%s/%s",a,b);return p;}
 static void arg(Y*y,YVec*v,const char*s){y_push(y,v,(void*)s);}
-static YVec command(Y*y,YVec args,YCOutput*generated,const char *artifact,bool link){
+static const char *option_path(Y *y, const char *option, const char *path) {
+    size_t n = strlen(option) + strlen(path) + 1;
+    char *text = y_alloc(y, n);
+    snprintf(text, n, "%s%s", option, path);
+    return text;
+}
+static bool msvc_driver(const char *cc) {
+#ifdef _WIN32
+    const char *name = cc;
+    for (const char *p = cc; *p; ++p)
+        if (*p == '/' || *p == '\\') name = p + 1;
+    return !_stricmp(name, "cl") || !_stricmp(name, "cl.exe");
+#else
+    (void)cc;
+    return false;
+#endif
+}
+static YVec command(Y*y,YVec args,YCOutput*generated,const char *artifact,bool link,bool msvc){
     YVec effective=y_c_stage(y,args,generated,link);generated->tool_arguments=effective;
     const char*directory=generated->tool_directory?generated->tool_directory:generated->directory;
     char response_name[64]="compile.rsp";
     if(!link)snprintf(response_name,sizeof(response_name),"unit-%zu.compile.rsp",generated->objects.size);
     char*response=join(y,directory,response_name);FILE*out=y_open_file(y,(YText){response,strlen(response)},"wb");if(!out)y_fail(y,(YLoc){response,1,1},"cannot create compiler response file");
-    for(size_t i=1;i<effective.size;++i){const char*s=effective.data[i];fputc('"',out);for(;*s;++s){if(*s=='\\'||*s=='"')fputc('\\',out);fputc(*s,out);}fputs("\"\n",out);}bool bad=ferror(out)!=0;bad|=fclose(out)!=0;if(bad)y_fail(y,(YLoc){response,1,1},"cannot finish compiler response file");
+    for(size_t i=1;i<effective.size;++i){const char*s=effective.data[i];fputc('"',out);for(;*s;++s){if((!msvc&&*s=='\\')||*s=='"')fputc('\\',out);fputc(*s,out);}fputs("\"\n",out);}bool bad=ferror(out)!=0;bad|=fclose(out)!=0;if(bad)y_fail(y,(YLoc){response,1,1},"cannot finish compiler response file");
     y_push(y,generated->tool_directory?&generated->tool_files:&generated->files,response);char*flag=y_alloc(y,strlen(response)+2);sprintf(flag,"@%s",response);YVec actual={0};y_push(y,&actual,effective.data[0]);y_push(y,&actual,flag);
     Y1String*argv=y_alloc(y,actual.size*sizeof(*argv));for(size_t i=0;i<actual.size;++i){const char*s=actual.data[i];argv[i]=(Y1String){s,strlen(s)};}
     const char*cwd=generated->tool_directory?generated->tool_directory:"";
@@ -33,7 +50,8 @@ static YVec command(Y*y,YVec args,YCOutput*generated,const char *artifact,bool l
     if (status != Y1_OK)
         y_fail(y, (YLoc){0}, "[E1904] cannot run C compiler '%s': %s; generated C: %s",
                argv[0].data, y1_error(runtime), generated->directory);
-    fwrite(result.output.data,1,result.output.size,stdout);fwrite(result.error.data,1,result.error.size,stderr);
+    if (!msvc || result.code) fwrite(result.output.data,1,result.output.size,msvc?stderr:stdout);
+    fwrite(result.error.data,1,result.error.size,stderr);
     if (result.error.size && result.error.data[result.error.size - 1] != '\n') fputc('\n', stderr);
     if (result.code)
         y_fail(y, (YLoc){0},
@@ -45,18 +63,24 @@ static YVec command(Y*y,YVec args,YCOutput*generated,const char *artifact,bool l
 typedef struct {
     YVec flags;
     bool keep_objects;
+    bool msvc;
 } NativeBuild;
 
 static void compile_source(Y *y,YCOutput *generated,const char *source,void *context){
     NativeBuild *build=context;
     size_t length=strlen(source);
-    char *object=y_alloc(y,length+3);
-    snprintf(object,length+3,"%s.o",source);
+    char *object=y_alloc(y,length+5);
+    snprintf(object,length+5,"%s%s",source,build->msvc?".obj":".o");
     YVec args=build->flags;
-    arg(y,&args,"-c");arg(y,&args,source);arg(y,&args,"-o");arg(y,&args,object);
-    command(y,args,generated,source,false);
+    if (build->msvc) {
+        arg(y,&args,"/c");arg(y,&args,source);arg(y,&args,option_path(y,"/Fo",object));
+    } else {
+        arg(y,&args,"-c");arg(y,&args,source);arg(y,&args,"-o");arg(y,&args,object);
+    }
+    command(y,args,generated,source,false,build->msvc);
     if(generated->tool_directory){
         const char *relative=generated->tool_arguments.data[generated->tool_arguments.size-1];
+        if (build->msvc) relative += 3; /* Strip /Fo from the staged filename. */
         char *staged=join(y,generated->tool_directory,relative);
         y_push(y,&generated->tool_files,staged);
         if(build->keep_objects)y_c_copy(y,staged,object,true);
@@ -147,11 +171,19 @@ int y_compiler_cli(int argc,char**argv){
         if(!options.cc)options.cc=getenv("CC");
         if(!options.cc){char*config=join(y,y->executable_directory,"compiler.path");FILE*input=y_open_file(y,(YText){config,strlen(config)},"rb");if(input){char line[32768];if(fgets(line,sizeof(line),input)){line[strcspn(line,"\r\n")]=0;options.cc=y_string(y,line,strlen(line));}fclose(input);}}
         if(!options.cc)options.cc="cc";
+        build.msvc=msvc_driver(options.cc);
         YVec *flags=&build.flags;
-        arg(y,flags,options.cc);arg(y,flags,"-std=c11");arg(y,flags,"-pedantic-errors");arg(y,flags,"-w");
-        arg(y,flags,options.optimization==3?"-O3":options.optimization==2?"-O2":options.optimization==1?"-O1":"-O0");
-        if(options.fast_float)arg(y,flags,"-ffast-math");else arg(y,flags,"-ffp-contract=off");
-        char*include=join(y,y->executable_directory,"include");char*flag=y_alloc(y,strlen(include)+3);sprintf(flag,"-I%s",include);arg(y,flags,flag);
+        arg(y,flags,options.cc);
+        if (build.msvc) {
+            arg(y,flags,"/nologo");arg(y,flags,"/std:c11");arg(y,flags,"/utf-8");arg(y,flags,"/MD");arg(y,flags,"/w");
+            arg(y,flags,options.optimization>=2?"/O2":options.optimization==1?"/O1":"/Od");
+            arg(y,flags,options.fast_float?"/fp:fast":"/fp:strict");
+        } else {
+            arg(y,flags,"-std=c11");arg(y,flags,"-pedantic-errors");arg(y,flags,"-w");
+            arg(y,flags,options.optimization==3?"-O3":options.optimization==2?"-O2":options.optimization==1?"-O1":"-O0");
+            arg(y,flags,options.fast_float?"-ffast-math":"-ffp-contract=off");
+        }
+        arg(y,flags,option_path(y,build.msvc?"/I":"-I",join(y,y->executable_directory,"include")));
         build.keep_objects=options.keep_c;
         generated.source_ready=compile_source;
         generated.source_context=&build;
@@ -160,15 +192,24 @@ int y_compiler_cli(int argc,char**argv){
     if(!options.emit_only){
         YVec args=build.flags;
         for(size_t i=0;i<generated.objects.size;++i)arg(y,&args,generated.objects.data[i]);
-        if(!generated.direct)arg(y,&args,join(y,y->executable_directory,"liby1_native.a"));
+        if(!generated.direct)arg(y,&args,join(y,y->executable_directory,build.msvc?"y1_native.lib":"liby1_native.a"));
 #ifdef _WIN32
-        arg(y,&args,join(y,y->executable_directory,options.shared?"liby1_runtime.dll.a":"liby1_runtime.a"));arg(y,&args,"-lws2_32");arg(y,&args,"-lshell32");arg(y,&args,"-Wl,--stack,67108864");
+        if (build.msvc) {
+            arg(y,&args,join(y,y->executable_directory,options.shared?"y1_runtime.lib":"y1_runtime_static.lib"));
+            arg(y,&args,"ws2_32.lib");arg(y,&args,"shell32.lib");
+        } else {
+            arg(y,&args,join(y,y->executable_directory,options.shared?"liby1_runtime.dll.a":"liby1_runtime.a"));arg(y,&args,"-lws2_32");arg(y,&args,"-lshell32");arg(y,&args,"-Wl,--stack,67108864");
+        }
 #else
         if(options.shared){char*lib=y_alloc(y,strlen(y->executable_directory)+3);sprintf(lib,"-L%s",y->executable_directory);arg(y,&args,lib);arg(y,&args,"-ly1_runtime");arg(y,&args,"-Wl,-rpath,$ORIGIN");}else arg(y,&args,join(y,y->executable_directory,"liby1_runtime.a"));
         arg(y,&args,"-lm");arg(y,&args,"-ldl");arg(y,&args,"-pthread");
 #endif
-        arg(y,&args,"-o");arg(y,&args,options.output);
-        YVec invocation=command(y,args,&generated,options.output,true);
+        if (build.msvc) {
+            arg(y,&args,option_path(y,"/Fe",options.output));arg(y,&args,"/link");arg(y,&args,"/STACK:67108864");
+        } else {
+            arg(y,&args,"-o");arg(y,&args,options.output);
+        }
+        YVec invocation=command(y,args,&generated,options.output,true,build.msvc);
         if(generated.tool_directory){
             char*binary=join(y,generated.tool_directory,"program.exe");
             y_push(y,&generated.tool_files,binary);y_c_copy(y,binary,options.output,true);

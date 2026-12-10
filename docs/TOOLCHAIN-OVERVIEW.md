@@ -8,7 +8,7 @@ Y1 工具链有五个入口，运行 Y0/Y1 源码或生成 C11、QBE IL 和 nati
 | --- | --- | --- | --- |
 | `y1-g0` | C11 | 解释执行、`--check`、REPL | C11 toolchain 构建 g0 SDK。运行使用公共 runtime，默认静态链接 |
 | `y1-g0c` | C11，与 g0 共用 frontend | `--emit-c` 输出逐 module 的 C11 和 header，也可生成 native executable | GCC 或 Clang、公共 runtime。managed lowering 还使用 `liby1_native.a` |
-| `y1-g0x` | C11，复用 g0 frontend 和 C11 emitter | 用 TinyCC 在内存执行 Y1，或用 `--native` 生成 executable。可构建 g1c seed | g0 SDK、TinyCC SDK。直编产物随附 g0x support library 及所需 FFI 依赖 |
+| `y1-g0x` | C11，复用 g0 frontend 和 C11 emitter | 用 TinyCC 在内存执行 Y1，使用 `--native` 生成 executable，或使用 `--shared` 生成模块 DLL/SO | g0 SDK、TinyCC SDK。直编产物随附 g0x support library 及所需 FFI 依赖 |
 | `y1-g1` | Y1 | 解释执行、REPL。支持函数级 typed VM、循环执行计划和通用 AST evaluator | 可通过 g0 host 启动，也可由 g1c 编译成原生 executable |
 | `y1-g1c` | Y1，与 g1 共用 frontend | `--emit-il` 输出逐 module 的 QBE IL，`--native` 生成 executable | 可通过 g0 host 启动，也可原生自举。native 构建需要 QBE、assembler、linker 和目标平台的 `liby1_runtime.a` |
 
@@ -40,7 +40,7 @@ g1c 按依赖顺序做 frontend 检查和 IL lowering。每份 IL 写完后即�
 
 也可用 g0 或 g0x 直接托管 Y1 写的 g1c，取得第一份 QBE-native g1c。已有可信 native g1c 时，可用它重编自身和 g1。Windows、Linux 的自举各复现了 17 份字节一致的 compiler IL。串行与并行构建分别验证了 18 组一致的 interpreter IL、汇编和 object file，原生 interpreter 通过 REPL 测试。
 
-当前原生 g1c 由编译时 `$0` 定位 `runtime.il` 和标准库。可搬迁的 toolchain package、Y1 源码 formatter，以及公共 runtime 中语言逻辑的逐步迁移，属于完整工具链自举的后续工作。QBE、assembler、linker 和 OS/FFI adapter 可以保留。 [自举命令](../g1/README.md#g1c-自举验证)
+从 CI 包运行时，原生 g1 从可执行文件所在的包根目录查找标准库。g1c、QBE 和 GNU assembler 用于 CI 自举和测试。 [自举命令](../g1/README.md#g1c-自举验证)
 
 | 验证范围 | 命令 |
 | --- | --- |
@@ -53,6 +53,6 @@ g1c 按依赖顺序做 frontend 检查和 IL lowering。每份 IL 写完后即�
 
 ## 开发辅助
 
-`y1-g0` 和 `y1-g1` 无参数时进入 REPL。`y1-lsp` 复用 g0 frontend 为编辑器提供实时诊断，仓库提供 VS Code 和 Neovim 配置以及 Vim syntax。GitHub Actions 的 `toolchain` 工作流在 Windows amd64、Linux x64 和 Linux arm64 上构建 g0 SDK 以及 g0 托管的 g1 和 g1c。Windows amd64 和 Linux x64 还构建并验证 g0x、原生 g1 和原生 g1c。 [构建矩阵](BUILDING.md#产物与测试) · [语言服务器](LSP.md) · [诊断编号](DIAGNOSTICS.md) · [性能验证](../g1/PERFORMANCE.md)
+`y1-g0` 和 `y1-g1` 无参数时进入 REPL。`y1-lsp` 复用 g0 frontend 为编辑器提供实时诊断，仓库提供 VS Code 和 Neovim 配置以及 Vim syntax。GitHub Actions 的 `toolchain` 工作流在 Windows amd64、Linux x64 和 Linux arm64 上自举测试原生 g1c，并打包 g0、g0x 和自举的原生 g1。 [构建矩阵](BUILDING.md#产物与测试) · [语言服务器](LSP.md) · [诊断编号](DIAGNOSTICS.md) · [性能验证](../g1/PERFORMANCE.md)
 
 语言规则见 [NFR-Y0](../NFR-Y0.md)、[NFR-Y1](../NFR-Y1.md) 和 [AGENTS-y1](../AGENTS-y1.md)。各入口的详细支持范围见对应 README。

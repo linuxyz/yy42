@@ -5,12 +5,25 @@ import concurrent.futures
 import hashlib
 import json
 import os
+import platform
 import shutil
 import subprocess
 import tarfile
 
 ROOT = Path(__file__).resolve().parents[1]
 SHA256 = 'd587905d620dc5e1d2bfa7c2cc642b9b837aa89a3188c6e37b53d756cf66e320'
+
+
+def native_target():
+    machine = platform.machine().lower()
+    if os.name == 'nt' and machine in ('amd64', 'x86_64'):
+        return 'amd64_win'
+    if platform.system() == 'Linux':
+        if machine in ('aarch64', 'arm64'):
+            return 'arm64'
+        if machine in ('amd64', 'x86_64'):
+            return 'amd64_sysv'
+    raise SystemExit(f'Unsupported native QBE target: {platform.system()} {machine}')
 
 
 def main():
@@ -26,7 +39,7 @@ def main():
         with tarfile.open(args.archive, 'r:xz') as archive:
             archive.extractall(ROOT/'.tools', filter='data')
     compiler = os.environ.get('CC') or (r'C:\DevHome\.tools\llvm-mingw\bin\clang.exe' if os.name=='nt' else shutil.which('cc'))
-    (source/'config.h').write_text('#define Deftgt T_amd64_' + ('win' if os.name=='nt' else 'sysv') + '\n', encoding='ascii')
+    (source/'config.h').write_text('#define Deftgt T_' + native_target() + '\n', encoding='ascii')
     files = sorted(source.glob('*.c'))
     for architecture in ('amd64', 'arm64', 'rv64'):
         files += sorted((source/architecture).glob('*.c'))

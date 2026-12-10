@@ -21,6 +21,23 @@ Y1Status y1_context_set_args(Y1Context *ctx,Y1Strings args) {
     y1_free(ctx,(void *)ctx->args.data); ctx->args=(Y1Strings){copy,args.size}; return Y1_OK;
 }
 Y1Status y1_process_args(Y1Context *ctx,Y1Strings *out) {*out=ctx->args; return Y1_OK;}
+Y1Status y1_process_executable(Y1Context *ctx, Y1String *out) {
+#ifdef _WIN32
+    wchar_t path[32768];
+    DWORD length = GetModuleFileNameW(NULL, path, sizeof(path) / sizeof(*path));
+    if (length && length < sizeof(path) / sizeof(*path))
+        return y1_rt_narrow(ctx, path, out);
+#else
+    char path[4096];
+    ssize_t length = readlink("/proc/self/exe", path, sizeof(path));
+    if (length >= 0 && (size_t)length < sizeof(path)) {
+        Y1String text = {path, (size_t)length};
+        Y1Status status = y1_rt_validate(ctx, text);
+        return status ? status : y1_rt_copy(ctx, text, out);
+    }
+#endif
+    return y1_rt_error(ctx, Y1_ERROR_IO, "cannot resolve the process executable");
+}
 Y1Status y1_process_is_terminal(Y1Context *ctx,int32_t fd,bool *out) {
     if(fd<0||fd>2) return y1_rt_error(ctx,Y1_ERROR_ARGUMENT,"terminal stream must be 0, 1 or 2");
 #ifdef _WIN32

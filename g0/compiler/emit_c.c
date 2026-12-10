@@ -445,6 +445,8 @@ static void emit_operations(Graph*g,size_t unit){
 }
 
 #include "emit_direct.inc"
+#include "y1_plugin_vm.h"
+#include "emit_plugin.inc"
 
 void y_emit_c(Y*y,YNode*root,const char*directory,const YCOptions*options,YCOutput*output){
     Graph g={0};g.y=y;g.options=options;g.output=output;g.map_capacity=1024;g.map=y_alloc(y,g.map_capacity*sizeof(*g.map));
@@ -453,19 +455,36 @@ void y_emit_c(Y*y,YNode*root,const char*directory,const YCOptions*options,YCOutp
     mark(&g,root,4);
     for(size_t i=0;i<g.size;++i){Object*obj=&g.objects[i];if(obj->kind==CF){YFunction*f=obj->pointer;mark(&g,f->body,4);}else if(obj->kind==CP){YParam*p=obj->pointer;mark(&g,p->initial,1);}else if(obj->kind==CM){YModule*m=obj->pointer;mark(&g,m->tree,4);}}
     assign_units(&g);y_c_exports(y,output);
-    if(emit_direct_program(&g))return;
+    YCModule *entry_module = output->modules.data[0];
+    YVec plugin_types = {0};
+    size_t plugin_functions = 0;
+    if (options->plugin_module) {
+        if (output->resources.size)
+            y_fail(y, (YLoc){entry_module->file, 1, 1}, "[E1911] plugins cannot use relative C library mappings");
+        plugin_functions = check_plugin_exports(&g, entry_module, &plugin_types);
+    } else if (emit_direct_program(&g)) return;
     emit_program_header(&g);
     emit_modules(&g,emit_module);
     open_output(&g,output->main_file,true);
     print(&g,"#include \"_program.h\"\n");
     for(size_t i=0;i<output->modules.size;++i){print(&g,"#include ");text(&g,include_name(&g,output->main_file,((YCModule*)output->modules.data[i])->h_file));print(&g,"\n");}
-    print(&g,"void *y1_program_objects[%zu];\n",g.size);
+    if (options->plugin_module)
+        fputs("#include \"y1_plugin_vm.h\"\nvoid **y1_program_objects;\n", g.out);
+    else print(&g,"void *y1_program_objects[%zu];\n",g.size);
     emit_prototypes(&g,SIZE_MAX);
     emit_metadata(&g,SIZE_MAX,"y1_shared");
     emit_operations(&g,SIZE_MAX);
+    if (options->plugin_module) {
+        print(&g, "static void initialize_program(Y *y) {\n"
+                  "y->native_program=true;y->native_checks=%u;y->step_limit=UINT64_MAX;"
+                  "y->next_collection=128;y1_srand(y_runtime(y),1);"
+                  "y->executable_directory=\"\";y->stdlib=\"\";y->entry=", options->checks);
+        text(&g,y->entry); fputs(";\n",g.out);
+    } else {
     print(&g,"static int native_start(int argc,char**argv){Y*y=calloc(1,sizeof(*y));if(!y)return 1;int result=0;if(setjmp(y->failure)){fprintf(stderr,\"%%s:%%d:%%d: error: %%s\\n\",y->error_loc.file?y->error_loc.file:argv[0],y->error_loc.line,y->error_loc.column,y->error);result=1;goto done;}y->native_program=true;y->native_checks=%u;y->step_limit=UINT64_MAX;y->next_collection=128;y1_srand(y_runtime(y),1);y_binary_stdio();y->argc=argc-1;y->argv=argv+1;char*executable=y_executable_file(y,argv[0]);y->entry=",options->checks);
     text(&g,y->entry);print(&g,";y->executable_directory=y_string(y,executable,strlen(executable));char*slash=strrchr((char*)y->executable_directory,'/');char*back=strrchr((char*)y->executable_directory,'\\\\');if(back&&(!slash||back>slash))slash=back;if(slash)*slash=0;char*library_directory=y_alloc(y,strlen(executable)+5);sprintf(library_directory,\"%%s.lib\",executable);y->stdlib=library_directory;\n");
     print(&g,"Y1String*args=y_alloc(y,(size_t)y->argc*sizeof(*args));for(int i=0;i<y->argc;++i)args[i]=(Y1String){argv[i+1],strlen(argv[i+1])};y_runtime_check(y,y1_context_set_args(y_runtime(y),(Y1Strings){args,(size_t)y->argc}),(YLoc){0});\n");
+    }
     print(&g,"Y1_AOT_ABI_LINK();y1_shared__allocate(y);\n");
     for(size_t i=0;i<output->modules.size;++i)print(&g,"%s__allocate(y);\n",((YCModule*)output->modules.data[i])->symbol);
     print(&g,"y1_shared__initialize(y);\n");
@@ -475,8 +494,13 @@ void y_emit_c(Y*y,YNode*root,const char*directory,const YCOptions*options,YCOutp
     for(size_t i=0;i<y->builtins.size;++i)if(lookup(&g,y->builtins.data[i])!=SIZE_MAX){print(&g,"y_push(y,&y->builtins,");reference(&g,y->builtins.data[i],CF);print(&g,");\n");}
     field(&g,"y->","prelude",y->prelude,CE);field(&g,"y->","current",y->globals,CE);field(&g,"y->","globals",y->globals,CE);field(&g,"y->","boolean_type",y->boolean_type,CT);
     if(output->configuration&&*output->configuration){print(&g,"y_native_configuration(y,");text(&g,output->configuration);print(&g,");\n");}
+    if (options->plugin_module) {
+        print(&g, "y_native_link_all(y);%s__module_main(y);\n}\n", entry_module->symbol);
+        emit_plugin(&g, entry_module, plugin_functions, &plugin_types);
+    } else {
     print(&g,"y_native_link_all(y);%s__module_main(y);y_collect(y,true);done:y_destroy(y);free(y);return result;}\n",((YCModule*)output->modules.data[0])->symbol);
     if(options->embedded_entry)fputs("int y1_g0x_entry(int argc,char **argv){return native_start(argc,argv);}\n",g.out);
     else for(const char*const*p=c_main_lines;*p;++p)fputs(*p,g.out);
+    }
     finish_source(&g,output->main_file);
 }

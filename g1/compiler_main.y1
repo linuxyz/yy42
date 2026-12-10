@@ -131,14 +131,14 @@ fn build(const str[] arguments,const str compiler_directory){
     bool scoped=count==6&&arguments[0]=="--emit-il"&&arguments[4]=="--unit";
     if(!(count==4&&arguments[0]=="--emit-il"||native||list_units||scoped)){
         diagnostics.fail("y1-g1c",0,0,"command line",
-            "usage: y1-g1c --list-units INPUT | --emit-il INPUT -o DIRECTORY [--unit FILE] [--trace] | --native INPUT -o EXE --qbe QBE --cc CC --target amd64_win|amd64_sysv --runtime-lib ARCHIVE [--jobs N] [--trace]","E1901");
+            "usage: y1-g1c --list-units INPUT | --emit-il INPUT -o DIRECTORY [--unit FILE] [--trace] | --native INPUT -o EXE --qbe QBE --cc CC --target amd64_win|amd64_sysv|arm64 --runtime-lib ARCHIVE [--jobs N] [--trace]","E1901");
     }
     if(!list_units){option(arguments,2,"-o");}
     if(native){
         option(arguments,4,"--qbe");option(arguments,6,"--cc");
         option(arguments,8,"--target");option(arguments,10,"--runtime-lib");
-        if(arguments[9]!="amd64_win"&&arguments[9]!="amd64_sysv"){
-            diagnostics.fail("y1-g1c",0,0,"command line","unsupported target '"+arguments[9]+"'; use amd64_win or amd64_sysv","E1901");
+        if(arguments[9]!="amd64_win"&&arguments[9]!="amd64_sysv"&&arguments[9]!="arm64"){
+            diagnostics.fail("y1-g1c",0,0,"command line","unsupported target '"+arguments[9]+"'; use amd64_win, amd64_sysv or arm64","E1901");
         }
         if(fs.exists(fs.absolute(arguments[3]))){
             diagnostics.fail("y1-g1c",0,0,"output","native output already exists: "+fs.absolute(arguments[3])+"; select another -o path","E1903");
@@ -149,6 +149,7 @@ fn build(const str[] arguments,const str compiler_directory){
         }
     }
     str standard_library=fs.join(compiler_directory,"bootstrap/lib");
+    if(!fs.isdir(standard_library)){standard_library=fs.join(compiler_directory,"lib");}
     if(!fs.isdir(standard_library)){standard_library=fs.join(compiler_directory,"../build/g0/lib");}
     str output=list_units?"":fs.absolute(arguments[3])+(native?".g1-build":"");
     if(!list_units&&fs.exists(output)){
@@ -217,4 +218,6 @@ fn build(const str[] arguments,const str compiler_directory){
     }
 }
 
-build(process.args(),fs.parent($0));
+str bin_directory=fs.parent(process.executable());
+str compiler_directory=fs.isfile(fs.join(bin_directory,"compiler/runtime.il"))?bin_directory:fs.parent($0);
+build(process.args(),compiler_directory);

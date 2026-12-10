@@ -1,6 +1,6 @@
 # g0x
 
-`y1-g0x` runs Y0/Y1 programs using TinyCC. It reuses the g0 lexer, parser, semantic checker, module loader and C11 emitter. `libtcc` compiles each generated C module and the generated entry point. The driver relocates the result in memory for script execution or links it to a native executable.
+`y1-g0x` runs Y0/Y1 programs using TinyCC. It reuses the g0 lexer, parser, semantic checker, module loader and C11 emitter. `libtcc` compiles each generated C module and the generated entry point. The driver can relocate the result in memory, link a native executable, or build a binary module.
 
 ## Build
 
@@ -35,3 +35,17 @@ Use the same commands without `.exe` on Linux. Arguments after the entry path in
 The typed C path supports calls across modules with rank-one fixed arrays, dynamic arrays and views. Elements use native scalar storage, plain `struct` layouts, or references to the supported classes without destructors. A view observes changes to the source array's length. Typed `str` values use pointers to length-prefixed UTF-16 data, with UTF-8 conversion at the runtime I/O boundary.
 
 Nested arrays, arrays carrying types with unsupported lifetime behavior, and 128/256-bit integer element lowering use the managed AOT path. The g0 executable provides the persistent REPL.
+
+## Build a binary module
+
+```powershell
+y1-g0x.exe --shared --module ext/sample -o y1_sample.dll sample.y1
+```
+
+```sh
+./y1-g0x --shared --module ext/sample -o liby1_sample.so sample.y1
+```
+
+Keep the copied support library and FFI dependencies alongside the module. A native host loads the module and calls `y1_plugin_query` from the ABI in [y1_plugin.h](../g0/include/y1_plugin.h). Querying the descriptor is independent of initialization. Initialize a state before invoking a function, serialize callbacks into the library, and clean up after using the state.
+
+The descriptor exposes the entry module's public functions by name and normalized overload signature. ABI v1 supports scalars, contiguous fixed arrays and array views as arguments, and state-owned handles for named Y1 records. A writable array must be supplied for a mutable array argument. The type table includes records reachable from exported function signatures and their public declarations. For a struct with a Y1 `sizeof` layout, the table also gives field offsets, size, alignment, and anonymous slots for private fields. Class objects and managed struct values stay inside the module. Hosts pass their handles back to the same state and release handles through the module callback.

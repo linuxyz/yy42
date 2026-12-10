@@ -25,13 +25,6 @@ jobs:
       fail-fast: false
       matrix:
         platform:
-          - name: Windows amd64
-            runner: windows-2022
-            artifact: windows-amd64
-            cc: C:/yy42-ci/msys64/ucrt64/bin/gcc.exe
-            generator: MinGW Makefiles
-            suffix: .exe
-            ffi_headers: bundled
           - name: Linux x64 (amd64)
             runner: ubuntu-24.04
             artifact: linux-x64
@@ -61,29 +54,10 @@ jobs:
           python-version: "3.13"
 
       - name: Install Linux dependencies
-        if: runner.os == 'Linux'
         shell: bash
         run: |
           sudo apt-get update
           sudo apt-get install --yes --no-install-recommends build-essential cmake libffi-dev
-
-      - name: Install Windows UCRT64 toolchain
-        if: runner.os == 'Windows'
-        uses: msys2/setup-msys2@v2
-        with:
-          msystem: UCRT64
-          location: C:\yy42-ci
-          update: true
-          install: >-
-            mingw-w64-ucrt-x86_64-gcc
-            mingw-w64-ucrt-x86_64-make
-            mingw-w64-ucrt-x86_64-libffi
-
-      - name: Configure native Windows tools
-        if: runner.os == 'Windows'
-        run: |
-          'C:/yy42-ci/msys64/ucrt64/bin' | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
-          'CMAKE_PREFIX_PATH=C:/yy42-ci/msys64/ucrt64' | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
 
       - name: Create report directory
         run: New-Item -ItemType Directory -Force build/reports | Out-Null
@@ -169,18 +143,6 @@ jobs:
           ctest --test-dir build/cmake --output-on-failure --parallel 2
           --output-junit "${{ github.workspace }}/build/reports/ctest.xml"
 
-      - name: Include Windows compiler runtime dependencies
-        if: runner.os == 'Windows' && success()
-        env:
-          OUTPUT_DIR: ${{ matrix.linkage == 'static' && 'build/g0' || 'build/cmake/g0' }}
-        run: |
-          foreach ($dll in @('libffi-8.dll', 'libgcc_s_seh-1.dll', 'libwinpthread-1.dll')) {
-            $source = Join-Path 'C:/yy42-ci/msys64/ucrt64/bin' $dll
-            if (Test-Path -LiteralPath $source) {
-              Copy-Item -LiteralPath $source -Destination $env:OUTPUT_DIR
-            }
-          }
-
       # test_g1.py stages both g1 launchers and validates the copied g0 host.
       - name: Build hosted g1 and g1c and test g1
         if: matrix.linkage == 'static'
@@ -188,12 +150,8 @@ jobs:
           python tools/test_g1.py --host build/g0/y1-g0${{ matrix.platform.suffix }}
           --build-dir build/g1 --jobs 2 --report build/reports/g1-hosted.json
 
-      - name: Archive hosted g1 and g1c
-        if: matrix.linkage == 'static'
-        run: tar -czf build/y1-g1-${{ matrix.platform.artifact }}.tar.gz -C build g1
-
       - name: Check out pinned TinyCC source
-        if: matrix.linkage == 'static' && runner.arch == 'X64'
+        if: matrix.linkage == 'static'
         uses: actions/checkout@v6
         with:
           repository: TinyCC/tinycc
@@ -201,13 +159,8 @@ jobs:
           path: build/tinycc-src
           persist-credentials: false
 
-      - name: Build TinyCC on Windows
-        if: matrix.linkage == 'static' && runner.arch == 'X64' && runner.os == 'Windows'
-        working-directory: build/tinycc-src/win32
-        run: .\build-tcc.bat
-
       - name: Build TinyCC on Linux
-        if: matrix.linkage == 'static' && runner.arch == 'X64' && runner.os == 'Linux'
+        if: matrix.linkage == 'static'
         working-directory: build/tinycc-src
         shell: bash
         run: |
@@ -216,87 +169,141 @@ jobs:
           make install
 
       - name: Build g0x
-        if: matrix.linkage == 'static' && runner.arch == 'X64'
-        run: >-
-          python tools/build_g0x.py
-          --tinycc ${{ runner.os == 'Windows' && 'build/tinycc-src/win32' || 'build/tinycc' }}
+        if: matrix.linkage == 'static'
+        run: python tools/build_g0x.py --tinycc build/tinycc
 
       - name: Test g0x memory and native execution
-        if: matrix.linkage == 'static' && runner.arch == 'X64'
+        if: matrix.linkage == 'static'
         run: python tools/test_g0x.py
 
-      - name: Archive g0x
-        if: matrix.linkage == 'static' && runner.arch == 'X64'
-        run: tar -czf build/y1-g0x-${{ matrix.platform.artifact }}.tar.gz -C build g0x
-
       - name: Download the QBE 1.3 source archive
-        if: matrix.linkage == 'static' && runner.arch == 'X64'
+        if: matrix.linkage == 'static'
         run: |
           New-Item -ItemType Directory -Force .tools | Out-Null
           curl --fail --location --retry 3 --output .tools/qbe-1.3.tar.xz https://c9x.me/compile/release/qbe-1.3.tar.xz
 
       - name: Verify and build QBE
-        if: matrix.linkage == 'static' && runner.arch == 'X64'
+        if: matrix.linkage == 'static'
         env:
           CC: ${{ matrix.platform.cc }}
         run: python tools/build_qbe.py
 
       - name: Bootstrap native g1c and g1 with QBE
-        if: matrix.linkage == 'static' && runner.arch == 'X64'
+        if: matrix.linkage == 'static'
         run: >-
-          python tools/bootstrap_g1c.py --interpreter --cc "${{ matrix.platform.cc }}"
-
-      - name: Archive native g1c and g1
-        if: matrix.linkage == 'static' && runner.arch == 'X64'
-        run: >-
-          tar --exclude='*.g1-build'
-          -czf build/y1-g1-native-${{ matrix.platform.artifact }}.tar.gz -C build g1-self-host
+          python tools/bootstrap_g1c.py --interpreter --bin-dir build/native-g1 --cc "${{ matrix.platform.cc }}"
 
       - name: Verify generated sources are committed
         run: git diff --exit-code
 
-      - name: Archive Linux outputs with executable permissions
-        if: runner.os == 'Linux' && success()
+      - name: Package the Linux toolchain
+        if: matrix.linkage == 'static'
         shell: bash
-        env:
-          OUTPUT_DIR: ${{ matrix.linkage == 'static' && 'build/g0' || 'build/cmake/g0' }}
-        run: >-
-          tar --exclude='*.o' --exclude='runtime-tests'
-          -czf build/y1-g0-${{ matrix.platform.artifact }}-${{ matrix.linkage }}.tar.gz
-          -C "$OUTPUT_DIR" .
+        run: |
+          python tools/package_toolchain.py --g0 build/g0 --g0x build/g0x --native-g1 build/native-g1 \
+            --tinycc-source build/tinycc-src --ffi-license /usr/share/doc/libffi8/copyright \
+            --output build/package
+          tar -czf build/toolchain-${{ matrix.platform.artifact }}.tar.gz -C build/package .
 
-      - name: Upload reports and build outputs
-        if: always()
+      - name: Upload the Linux toolchain
+        if: matrix.linkage == 'static'
         uses: actions/upload-artifact@v6
         with:
-          name: y1-g0-${{ matrix.platform.artifact }}-${{ matrix.linkage }}
+          name: toolchain-${{ matrix.platform.artifact }}
+          path: build/toolchain-${{ matrix.platform.artifact }}.tar.gz
+          if-no-files-found: error
           retention-days: 14
-          if-no-files-found: warn
-          path: |
-            build/reports/
-            build/y1-g0-${{ matrix.platform.artifact }}-${{ matrix.linkage }}.tar.gz
-            build/y1-g0x-${{ matrix.platform.artifact }}.tar.gz
-            build/y1-g1-${{ matrix.platform.artifact }}.tar.gz
-            build/y1-g1-native-${{ matrix.platform.artifact }}.tar.gz
-            build/g1-self-host/attempt-*/bootstrap.json
-            build/g1-self-host/attempt-*/*.log
-            build/g0/y1-g0*
-            build/g0/y1-lsp${{ matrix.platform.suffix }}
-            build/g0/*.dll
-            build/g0/*.so
-            build/g0/*.a
-            build/g0/lib/
-            build/g0/include/
-            build/g0/generation.json
-            build/g0/compile-settings.json
-            build/g0/compiler.path
-            build/g0/builtins/
-            build/cmake/g0/
-            build/cmake/*.a
-            build/cmake/Testing/Temporary/
-            build/cmake/CMakeFiles/CMakeConfigureLog.yaml
-            g0/include/y1_runtime.h
-            g0/include/y1_std.h
-            g0/include/y1_math.def
-            g0/include/y1_core_api.inc
-            g0/include/y1_std_api.inc
+
+  windows-msvc:
+    name: Windows amd64 / MSVC
+    runs-on: windows-2022
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+
+      - name: Install libffi and QBE build tools
+        uses: msys2/setup-msys2@v2
+        with:
+          msystem: UCRT64
+          location: C:\yy42-ci
+          install: >-
+            mingw-w64-ucrt-x86_64-libffi
+            mingw-w64-ucrt-x86_64-gcc
+
+      - name: Check out pinned TinyCC source
+        uses: actions/checkout@v6
+        with:
+          repository: TinyCC/tinycc
+          ref: 79ba990875c3c316f8cd06672896063e38f40887
+          path: build/tinycc-msvc
+          persist-credentials: false
+
+      - name: Find Visual Studio
+        shell: pwsh
+        run: |
+          $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio/Installer/vswhere.exe'
+          $vs = & $vswhere -latest -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+          if (-not $vs) { throw 'MSVC x64 tools not found' }
+          "YY42_VS=$vs" >> $env:GITHUB_ENV
+          New-Item -ItemType Directory -Force build/reports | Out-Null
+
+      - name: Build and test g0, g0c and g0x with MSVC
+        shell: cmd
+        run: |
+          call "%YY42_VS%\VC\Auxiliary\Build\vcvars64.bat" || exit /b 1
+          pushd build\tinycc-msvc\win32
+          call build-tcc.bat -c cl || exit /b 1
+          popd
+          cmake -S . -B build/msvc -G "NMake Makefiles" -DCMAKE_BUILD_TYPE=Release -DYY42_MSVC_TINYCC_DIR="%CD%/build/tinycc-msvc/win32" -DYY42_LIBFFI_SOURCE=C:/yy42-ci/msys64/ucrt64/bin/libffi-8.dll || exit /b 1
+          cmake --build build/msvc || exit /b 1
+          ctest --test-dir build/msvc --output-on-failure --parallel 2 --output-junit "%CD%/build/reports/msvc-ctest.xml" || exit /b 1
+          python tools/test_compiler.py build/msvc/g0/y1-g0c.exe --modes 2 --jobs 2 --report build/reports/msvc-native.json || exit /b 1
+          git diff --exit-code
+
+      - name: Download the QBE 1.3 source archive
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force .tools | Out-Null
+          curl.exe --fail --location --retry 3 --output .tools/qbe-1.3.tar.xz https://c9x.me/compile/release/qbe-1.3.tar.xz
+
+      - name: Build QBE
+        env:
+          CC: C:/yy42-ci/msys64/ucrt64/bin/gcc.exe
+        run: python tools/build_qbe.py
+
+      - name: Test hosted g1 with the MSVC build
+        run: >-
+          python tools/test_g1.py --host build/msvc/g0/y1-g0.exe --build-dir build/g1
+          --jobs 2 --report build/reports/g1-hosted.json
+
+      - name: Bootstrap native g1c and g1 with the MSVC runtime
+        shell: cmd
+        run: |
+          call "%YY42_VS%\VC\Auxiliary\Build\vcvars64.bat" || exit /b 1
+          python tools/bootstrap_g1c.py --host build/msvc/g0/y1-g0.exe --runtime build/msvc/g0/y1_runtime_static.lib --msvc-assembler C:/yy42-ci/msys64/ucrt64/bin/as.exe --interpreter --bin-dir build/native-g1 || exit /b 1
+
+      - name: Package the Windows toolchain
+        shell: pwsh
+        run: >-
+          python tools/package_toolchain.py --g0 build/msvc/g0 --g0x build/msvc/g0 --native-g1 build/native-g1
+          --windows-dll-dir C:/yy42-ci/msys64/ucrt64/bin --tinycc-source build/tinycc-msvc
+          --ffi-license C:/yy42-ci/msys64/ucrt64/share/licenses/libffi/LICENSE
+          --output build/package
+
+      - name: Archive the Windows toolchain
+        shell: pwsh
+        run: tar -czf build/toolchain-windows-amd64.tar.gz -C build/package .
+
+      - name: Upload the Windows toolchain
+        uses: actions/upload-artifact@v6
+        with:
+          name: toolchain-windows-amd64
+          path: build/toolchain-windows-amd64.tar.gz
+          if-no-files-found: error
+          retention-days: 14

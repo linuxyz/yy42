@@ -7,7 +7,11 @@
 #endif
 struct Y1Allocation {
     Y1Allocation *previous, *next;
+#if defined(_MSC_VER) && !defined(__clang__)
+    _Alignas(16) unsigned char alignment[16];
+#else
     max_align_t alignment;
+#endif
     unsigned char bytes[];
 };
 static void *allocate(void *user, size_t n) { (void)user; return malloc(n); }

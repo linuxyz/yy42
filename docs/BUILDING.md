@@ -35,6 +35,20 @@ cmake --build build/cmake-w64devkit --parallel 2
 ctest --test-dir build/cmake-w64devkit --output-on-failure -j 2
 ```
 
+### Visual Studio 2022 / MSVC x64
+
+在 Visual Studio 的 **x64 Native Tools Command Prompt** 中运行以下命令。
+先在 TinyCC 固定版本的 `win32` 目录中执行 `build-tcc.bat -c cl`，并准备 x64 版 `libffi-8.dll`。TinyCC 版本见 [g0x 构建说明](../g0x/README.md)。
+
+```bat
+cmake -S . -B build/msvc -G "NMake Makefiles" -DCMAKE_BUILD_TYPE=Release -DYY42_MSVC_TINYCC_DIR=C:/path/to/tinycc/win32 -DYY42_LIBFFI_SOURCE=C:/path/to/libffi-8.dll
+cmake --build build/msvc
+ctest --test-dir build/msvc --output-on-failure
+build\msvc\g0\y1-g0c.exe -O2 examples/algorithms/classic/quick_sort.y1 -o build/quick-msvc.exe
+```
+
+`build/msvc/g0/` 包含 `y1-g0.exe`、`y1-g0c.exe` 和 `y1-g0x.exe`。省略 `YY42_MSVC_TINYCC_DIR` 时，只构建 g0、g0c 和原有 CMake 目标。g0c 从开发者命令行调用 `cl.exe`，并使用同目录的 MSVC SDK。g0x 的宿主和支持 DLL 由 MSVC 构建，脚本和生成的程序仍由 TinyCC 编译。
+
 ## Linux
 
 在项目根目录运行，默认查找 `cc`、`gcc` 或 `clang`，输出 `build/g0/y1-g0`：
@@ -83,22 +97,21 @@ Windows 构建从编译器目录查找 libffi DLL，并可使用本机 LLVM-MinG
 
 ## 产物与测试
 
-GitHub Actions 的 `toolchain` 工作流位于 [`.github/workflows/toolchain.yml`](../.github/workflows/toolchain.yml)，在 push、pull request 和手动触发时运行六组构建。
+GitHub Actions 的 `toolchain` 工作流位于 [`.github/workflows/toolchain.yml`](../.github/workflows/toolchain.yml)，在 push、pull request 和手动触发时运行五组构建。
 
 | 平台 | 构建入口 | 解释器运行库链接 | libffi 头文件 |
 | --- | --- | --- | --- |
-| Windows amd64 / MSYS2 UCRT64 GCC | `tools/build.py` | static | bundled |
-| Windows amd64 / MSYS2 UCRT64 GCC | CMake + CTest | shared | system |
+| Windows amd64 / Visual Studio 2022 MSVC | CMake + CTest | static | bundled |
 | Linux x64 / Ubuntu GCC | `tools/build.py` | static | bundled |
 | Linux x64 / Ubuntu GCC | CMake + CTest | shared | system |
 | Linux arm64 / Ubuntu GCC | `tools/build.py` | static | system |
 | Linux arm64 / Ubuntu GCC | CMake + CTest | shared | system |
 
-Windows runner 通过 `setup-msys2` 安装工具链。Linux x64 使用 `ubuntu-24.04`，Linux arm64 使用原生 `ubuntu-24.04-arm`。Python 构建执行独立运行库静态和动态链接检查，并运行语言与算法样例、Y0/Y1 边界、宽整数、REPL、进程、源编码、LSP、内建接口同步及 g0 托管的 g1 回归。CMake 构建执行完整 CTest 集合。所有组使用 Python 3.13，失败不取消其他组。 [GitHub-hosted runners](https://docs.github.com/en/actions/reference/runners/github-hosted-runners)
+Windows 使用 MSVC 编译宿主和运行库，并用 MSVC 链接 QBE 自举产物。MSYS2 提供 libffi、QBE 构建工具和用于汇编 QBE 输出的 GNU assembler。Linux x64 使用 `ubuntu-24.04`，Linux arm64 使用原生 `ubuntu-24.04-arm`。CMake 构建执行完整 CTest；Linux 的额外 shared 构建用于测试。
 
-三种静态构建都打包 g0 托管的 g1 和 g1c。Windows amd64 和 Linux x64 还构建 g0x，验证 TinyCC 内存执行和原生执行，并使用 QBE 自举原生 g1c 和 g1。自举检查两代 g1c 生成的 IL 一致，并验证原生 g1 的 REPL。工作流保存这三类构建包和自举日志。当前原生 g1c 仍通过编译时的源路径查找运行所需的源码文件，见[工具链总览](TOOLCHAIN-OVERVIEW.md#自举与验证)。
+各平台都测试 g0x，并使用 QBE 自举原生 g1c 和 g1。自举检查两代 g1c 生成的 IL 一致，用第二代 g1c 构建并运行一个独立程序，并验证原生 g1 的 REPL。
 
-Actions 为每组保存独立的测试报告与构建产物，保留 14 天。产物包含解释器、公共运行库、标准模块及相关构建信息；Windows 还附带工具链中存在的 libffi、GCC 和线程运行 DLL。Linux 另外保存保留可执行权限的 tar.gz 包。Linux 产物在 Ubuntu 24.04 上构建，依赖目标系统兼容的 glibc 和 libffi。它们是 CI 构建产物，未执行发布步骤。
+Actions 每个平台上传一个 `toolchain-<平台>.tar.gz`，保留 14 天。解包根目录包含 `y1-g0`、`y1-g0x`、`y1-g1`、运行资源和 `license/` 下的 TinyCC/libtcc 与 libffi 许可证。Windows 可执行文件使用 `.exe` 后缀。g0c、g1c、QBE、GNU `as`、原生编译用静态运行库、测试程序和报告留在 CI 工作区。
 
 每个构建目录保存自己的执行文件、运行库、标准模块、编译选项和 `generation.json`。`integer_driver`、`builtin_registry_test` 和 `y1_native_fixture` 是测试产物。构建使用 `-std=c11 -pedantic-errors`；`--debug` 开启调试信息。
 

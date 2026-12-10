@@ -48,6 +48,11 @@ YVec y_c_stage(Y*y,YVec arguments,YCOutput*out,bool link){
     for(size_t i=0;i<arguments.size;++i){const char*arg=arguments.data[i],*name=NULL;
         if(link&&i&&!strcmp(arguments.data[i-1],"-o"))arg="program.exe";
         else if(i&& !strncmp(arg,"-I",2)&&relative(y->executable_directory,arg+2))arg="-I_sdk/include";
+        else if(i&& !strncmp(arg,"/I",2)&&relative(y->executable_directory,arg+2))arg="/I_sdk/include";
+        else if(link&&i&&!strncmp(arg,"/Fe",3))arg="/Feprogram.exe";
+        else if(i&&!strncmp(arg,"/Fo",3)&&(name=relative(out->directory,arg+3))) {
+            char *flag=y_alloc(y,strlen(name)+4);sprintf(flag,"/Fo%s",name);arg=flag;
+        }
         else if(i&&(name=relative(out->directory,arg)))arg=name;
         else if(i&&(name=relative(y->executable_directory,arg))){const char*target=join(y,"_sdk",name);copy(y,out,arg,target);arg=target;}
         y_push(y,&result,(void*)arg);

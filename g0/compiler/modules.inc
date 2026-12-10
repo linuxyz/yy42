@@ -27,7 +27,7 @@ static void collect_modules(Graph*g,YNode*root,const char*directory){
     YModule*entry=y_alloc(y,sizeof(*entry));entry->file=y->entry;entry->scope=y->globals;entry->tree=root;entry->phase=2;
     for(size_t i=0;i<=count;++i){YModule*source=i?y->modules.data[i-1]:entry;if(!source->tree)continue;
         YCModule*m=y_alloc(y,sizeof(*m));m->file=source->file;m->scope=source->scope;m->root=source->tree;m->module=source;
-        m->logical=module_logical(y,parent,m->file,stdlib);char*escaped=y_c_escape(y,m->logical);
+        m->logical=!i&&g->options->plugin_module?g->options->plugin_module:module_logical(y,parent,m->file,stdlib);char*escaped=y_c_escape(y,m->logical);
         m->symbol=output_name(y,"y1_m",escaped,"");/* replace the joining slash with an identifier separator */
         ((char*)m->symbol)[4]='_';
         char*stem=module_output_stem(y,out->directory,m->logical);size_t size=strlen(stem)+3;char*c=y_alloc(y,size),*h=y_alloc(y,size);snprintf(c,size,"%s.c",stem);snprintf(h,size,"%s.h",stem);m->c_file=c;m->h_file=h;
@@ -64,7 +64,9 @@ static void finish_source(Graph *g,const char *source){
 }
 static void emit_program_header(Graph*g){
     const char*file=output_name(g->y,g->output->directory,"_program",".h");open_output(g,file,false);
-    print(g,"/* Private generated-program ABI; use a matching Y1 SDK. */\n#ifndef Y1_GENERATED_PROGRAM_H\n#define Y1_GENERATED_PROGRAM_H\n#include \"y1_aot.h\"\n#include \"platform.h\"\n#ifdef _WIN32\n#include <shellapi.h>\n#endif\nextern void *y1_program_objects[];\n#define o y1_program_objects\n");
+    print(g,"/* Private generated-program ABI; use a matching Y1 SDK. */\n#ifndef Y1_GENERATED_PROGRAM_H\n#define Y1_GENERATED_PROGRAM_H\n#include \"y1_aot.h\"\n#include \"platform.h\"\n#ifdef _WIN32\n#include <shellapi.h>\n#endif\n");
+    print(g,g->options->plugin_module?"extern void **y1_program_objects;\n":"extern void *y1_program_objects[];\n");
+    print(g,"#define o y1_program_objects\n");
     print(g,"#if Y1_AOT_ABI != %d\n#error generated program requires a matching Y1 SDK\n#endif\n",Y1_AOT_ABI);
     raw_leaf_prototypes(g);
     print(g,"#define scalar_type(...) false\n#define scalar_tree(...) false\n#define scalar_cell(...) ((YCell*)NULL)\n#define scalar_element(...) ((YCell*)NULL)\n#define scalar_eval(...) INT64_C(0)\n#define scalar_read(...) INT64_C(0)\n#define scalar_store(...) ((void)0)\n#define scalar_operation(...) INT64_C(0)\n#define scalar_opcode(...) 0\n");

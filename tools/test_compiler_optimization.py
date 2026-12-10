@@ -78,9 +78,11 @@ void test_unwind(Y*y){{
                 # Rebuild the changed translation unit before replaying the link.
                 link = manifest['command']
                 objects = manifest['objects']
-                main_object = next(path for path in objects if Path(path).name == '_main.c.o')
+                msvc = '/std:c11' in link
+                main_object = next(path for path in objects if Path(path).name == ('_main.c.obj' if msvc else '_main.c.o'))
                 compile_flags = link[:link.index(objects[0])]
-                subprocess.run([*compile_flags, '-c', str(main), '-o', main_object],
+                compile_args = ['/c', str(main), '/Fo'+main_object] if msvc else ['-c', str(main), '-o', main_object]
+                subprocess.run([*compile_flags, *compile_args],
                                check=True, capture_output=True, timeout=120)
                 subprocess.run(link, check=True, capture_output=True, timeout=120)
                 ran = subprocess.run([str(program)], capture_output=True, text=True, encoding='utf-8', timeout=30)

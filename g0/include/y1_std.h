@@ -88,6 +88,7 @@ Y1_API Y1Status y1_process_args(Y1Context *,Y1Strings *); /* borrowed until set_
 Y1_API Y1Status y1_process_is_terminal(Y1Context *,int32_t,bool *);
 Y1_API Y1Status y1_process_pid(Y1Context *,uint64_t *);
 Y1_API Y1Status y1_process_env(Y1Context *,Y1String,Y1String *,bool *);
+Y1_API Y1Status y1_process_executable(Y1Context *,Y1String *);
 Y1_API Y1Status y1_process_run_bytes(Y1Context *,Y1Strings,Y1Bytes,Y1String directory,Y1ProcessResult *);
 Y1_API Y1Status y1_process_run(Y1Context *,Y1Strings,Y1String input,Y1String directory,Y1ProcessResult *);
 /* Child stdin is closed. Completion writes the index in the supplied list.

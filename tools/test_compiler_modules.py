@@ -143,10 +143,20 @@ void test_exports(Y*y){{
     text=text.replace('y_collect(y,true);done:','test_exports(y);y_collect(y,true);done:')
     startup.write_text(text.replace('#include "_program.h"','#include "_program.h"\nvoid test_exports(Y*);'),encoding='utf-8')
     cc=Path((sdk/'compiler.path').read_text(encoding='utf-8').strip());objects=[]
+    msvc=os.name=='nt' and cc.name.lower() in ('cl','cl.exe')
     for i,path in enumerate([*map(Path,data['sources']),probe]):
-        obj=work/f'unit-{i}.o';run([cc,'-std=c11','-pedantic-errors','-w','-O1','-I'+str(sdk/'include'),'-c',path,'-o',obj]);objects.append(obj)
+        obj=work/(f'unit-{i}.obj' if msvc else f'unit-{i}.o')
+        if msvc:
+            run([cc,'/nologo','/std:c11','/utf-8','/MD','/w','/O1','/I'+str(sdk/'include'),'/c',path,'/Fo'+str(obj)])
+        else:
+            run([cc,'-std=c11','-pedantic-errors','-w','-O1','-I'+str(sdk/'include'),'-c',path,'-o',obj])
+        objects.append(obj)
     program=work/('separate.exe' if os.name=='nt' else 'separate')
-    run([cc,*objects,sdk/'liby1_native.a',sdk/'liby1_runtime.a',*(['-lws2_32','-lshell32','-Wl,--stack,67108864'] if os.name=='nt' else ['-lm','-ldl','-pthread']),'-o',program])
+    if msvc:
+        run([cc,'/nologo','/MD',*objects,sdk/'y1_native.lib',sdk/'y1_runtime_static.lib',
+             'ws2_32.lib','shell32.lib','/Fe'+str(program),'/link','/STACK:67108864'])
+    else:
+        run([cc,*objects,sdk/'liby1_native.a',sdk/'liby1_runtime.a',*(['-lws2_32','-lshell32','-Wl,--stack,67108864'] if os.name=='nt' else ['-lm','-ldl','-pthread']),'-o',program])
     result=run([program]);check('independent object compilation, linking and usable public exports',result.stdout=='AULRNZ\n' and not result.stderr)
     # Source modules are not needed by either generated executable.
     for name in files:(source/name).unlink();(clone/name).unlink()

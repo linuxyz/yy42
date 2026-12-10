@@ -1288,6 +1288,15 @@
   },
   {
     "module": "sys/process",
+    "name": "executable",
+    "signature": "fn executable() str;",
+    "effects": 131,
+    "id": "sys_process_executable",
+    "runtime_symbol": "y1_process_executable",
+    "runtime_adapter": "CWD"
+  },
+  {
+    "module": "sys/process",
     "name": "pid",
     "signature": "fn pid() u64;",
     "effects": 129,

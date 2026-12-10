@@ -86,6 +86,7 @@ EXPORTS
     y1_ord_str
     y1_process_args
     y1_process_env
+    y1_process_executable
     y1_process_is_terminal
     y1_process_pid
     y1_process_run

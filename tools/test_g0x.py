@@ -5,6 +5,7 @@ import os
 from pathlib import Path
 import shutil
 import subprocess
+import sys
 from uuid import uuid4
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -30,6 +31,41 @@ def main():
     path = scratch / f'g0x-{uuid4().hex}'
     path.mkdir()
     try:
+        plugin = path / ('y1_sample.dll' if os.name == 'nt' else 'liby1_sample.so')
+        plugin_source = path / 'plugin.y1'
+        plugin_source.write_text('''i32 counter = 10;
+struct Point { i32 x; i64 _private = 40; const i32 y = 2; };
+struct _Hidden { i32 value; };
+struct Unused { i32 value; };
+class Counter {
+    struct Nested { i32 value; };
+    struct UnusedNested { i32 value; };
+    struct _HiddenNested { i32 value; };
+    i32 value;
+    Nested nested;
+    i32 _private = 40;
+    fn read() i32 { return value; }
+    fn read(i32 offset) i32 { return value + offset; }
+    fn _secret() i32 { return value; }
+    ~Counter() {}
+};
+fn point(i32 x) Point { return Point{x:x}; }
+fn sum(const Point p) i64 { return p.x + p.y + p._private; }
+fn change(Point p) { p.x = 7; }
+fn makeCounter() Counter { return new Counter(value:3); }
+fn readCounter(Counter c) i32 { return c.read(); }
+fn locateNil() Counter { return nil; }
+fn isNil(Counter c) bool { return c == nil; }
+fn add(i32 n) i32 { counter += n; return counter; }
+fn add(i64 n) i64 { return n + 100; }
+fn fill(const f64[] xs, f64[] ys) {
+    for (i32 i = 0; i < xs.len; i += 1) { ys[i] = xs[i] * 2.0; }
+}
+fn fail() { assert(false, "plugin error"); }
+''', encoding='utf-8')
+        require(run(args.g0x, '--shared', '--module', 'ext/sample', '-o', plugin, plugin_source), 0, b'')
+        require(run(sys.executable, ROOT / 'tools/test_g0x_plugin.py', plugin), 0, b'')
+
         entry = path / 'entry.y1'
         binary = path / f'program{SUFFIX}'
         (path / 'helper.y1').write_text('''fn sum(const i32[] values) i32 {

@@ -5,7 +5,14 @@
 #include <stddef.h>
 
 typedef struct { size_t live, peak, allocations; } AllocationCount;
-typedef union { max_align_t alignment; size_t bytes; } CountHeader;
+typedef union {
+#if defined(_MSC_VER) && !defined(__clang__)
+    _Alignas(16) unsigned char alignment[16];
+#else
+    max_align_t alignment;
+#endif
+    size_t bytes;
+} CountHeader;
 static void *count_allocate(void *user, size_t bytes) {
     AllocationCount *count=user;CountHeader *header=malloc(sizeof(*header)+bytes);
     if(!header)return NULL;header->bytes=bytes;

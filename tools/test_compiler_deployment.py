@@ -45,7 +45,8 @@ def main():
 
     def run(command,status=0,**kw):
         result=subprocess.run(list(map(str,command)),capture_output=True,text=True,encoding='utf-8',timeout=180,**kw)
-        if result.returncode!=status:raise AssertionError(dict(command=list(map(str,command)),exit=result.returncode,stdout=result.stdout,stderr=result.stderr))
+        expected=status if isinstance(status,tuple) else (status,)
+        if result.returncode not in expected:raise AssertionError(dict(command=list(map(str,command)),exit=result.returncode,stdout=result.stdout,stderr=result.stderr))
         return result
 
     def write(path,text):path.write_text('// coding: utf-8\n'+text,encoding='utf-8')
@@ -61,8 +62,9 @@ def main():
     ordered_build=json.loads(Path(str(ordered_program)+'.build.json').read_text(encoding='utf-8'))
     expected_sources=['leaf.c','branch.c','entry.c','_main.c']
     check('C11 units emitted in dependency order', [Path(path).name for path in ordered_build['sources']]==expected_sources)
+    object_suffix='.obj' if '/std:c11' in ordered_build['command'] else '.o'
     check('final link uses one object per C11 unit',
-          [Path(path).name for path in ordered_build['objects']]==[path+'.o' for path in expected_sources]
+          [Path(path).name for path in ordered_build['objects']]==[path+object_suffix for path in expected_sources]
           and all(Path(path).is_file() and path in ordered_build['command'] for path in ordered_build['objects'])
           and all(path not in ordered_build['command'] for path in ordered_build['sources']))
     check('dependency build order preserves import execution order',run([ordered_program]).stdout=='ELB!')
@@ -87,7 +89,7 @@ def main():
     detached=work/'sdk-\u6d4b';detached.mkdir()
     for name in [compiler.name,'compiler.path']:
         shutil.copy2(sdk/name,detached/name)
-    for pattern in ['*.a','*.dll','*.so']:
+    for pattern in ['*.a','*.lib','*.dll','*.so']:
         for path in sdk.glob(pattern):shutil.copy2(path,detached/path.name)
     shutil.copytree(sdk/'include',detached/'include');shutil.copytree(sdk/'builtins',detached/'builtins')
     library=detached/'lib';(library/'deps').mkdir(parents=True)
@@ -109,13 +111,20 @@ out($0);out("\\n");
     run([cc,'-O2','--keep-c',ffi_source,'-o',program])
     data=json.loads(Path(str(program)+'.build.json').read_text(encoding='utf-8'))
     check('C compiler uses a response file',len(data['invocation'])==2 and data['invocation'][1].startswith('@') and Path(data['invocation'][1][1:]).is_file())
-    check('strict floating point disables contraction','-ffp-contract=off' in data['command'])
+    msvc='/std:c11' in data['command']
+    check('strict floating point disables contraction',('/fp:strict' if msvc else '-ffp-contract=off') in data['command'])
     check('relative FFI resource deployed',len(data['runtime_resources'])==1 and (Path(str(program)+'.lib')/data['runtime_resources'][0]['name']).is_file())
     header=detached/'include/y1_aot.h';original_header=header.read_text(encoding='utf-8')
     header.write_text(original_header.replace('#define Y1_AOT_ABI '+str(data['aot_abi']),'#define Y1_AOT_ABI '+str(data['aot_abi']+1)),encoding='utf-8')
     try:
-        mismatch=run([data['command'][0],'-std=c11','-pedantic-errors','-w','-fsyntax-only','-I'+str(detached/'include'),*data['sources']],1)
-        check('mismatched SDK ABI rejected','generated program requires a matching Y1 SDK' in mismatch.stderr)
+        if msvc:
+            # cl reads path arguments in the active code page, so reuse the driver's ASCII staging area.
+            staging=Path(data['working_directory'])
+            shutil.copy2(header, staging/'_sdk/include/y1_aot.h')
+            mismatch=run([data['command'][0],'/nologo','/std:c11','/Zs','/I_sdk/include','_main.c'],(1,2),cwd=staging)
+        else:
+            mismatch=run([data['command'][0],'-std=c11','-pedantic-errors','-w','-fsyntax-only','-I'+str(detached/'include'),*data['sources']],1)
+        check('mismatched SDK ABI rejected','generated program requires a matching Y1 SDK' in mismatch.stdout+mismatch.stderr)
     finally:header.write_text(original_header,encoding='utf-8')
     if os.name=='nt':
         runtime=detached/'y1_runtime.dll';original=hashlib.sha256(runtime.read_bytes()).hexdigest()

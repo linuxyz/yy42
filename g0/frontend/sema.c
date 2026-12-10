@@ -62,6 +62,9 @@ static bool public_type(YType*t,int depth) {
     for(YEnv*e=t->scope?t->scope->parent:NULL;e;e=e->parent)for(size_t i=0;i<e->bindings.size;++i){YBinding*b=e->bindings.data[i];if(b->is_type&&b->type==t){named=true;if(b->name[0]!='_'&&(!e->owner||public_type(e->owner,depth+1)))return true;}}
     return !named;
 }
+bool y_type_exported(YType *type) {
+    return public_type(type, 0);
+}
 bool y_function_exported(YFunction*f) {
     if(!f->name||f->name[0]=='_'||!public_type(f->owner,0))return false;
     for(size_t i=0;i<f->params.size;++i)if(!public_type(((YParam*)f->params.data[i])->type,0))return false;

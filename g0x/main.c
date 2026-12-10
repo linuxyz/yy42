@@ -12,12 +12,15 @@
 #ifdef _WIN32
 #define SUPPORT_LIBRARY "y1_g0x_support.dll"
 #define NATIVE_FILE "program.exe"
+#define PLUGIN_FILE "module.dll"
 #else
 #define SUPPORT_LIBRARY "liby1_g0x_support.so"
 #define NATIVE_FILE "program"
+#define PLUGIN_FILE "module.so"
 #endif
 
 typedef int (*ProgramEntry)(int, char **);
+typedef enum { RUN, EXECUTABLE, PLUGIN } OutputMode;
 
 typedef struct {
     Y *y;
@@ -101,7 +104,7 @@ static void publish_binary(Y *y, const char *source, const char *target) {
                (unsigned long)GetLastError());
 #else
     FILE *input = y_open_file(y, (YText){(char *)source, strlen(source)}, "rb");
-    if (!input) y_fail(y, (YLoc){source, 1, 1}, "cannot read TinyCC executable");
+    if (!input) y_fail(y, (YLoc){source, 1, 1}, "cannot read TinyCC native output");
     FILE *output = y_open_file(y, (YText){(char *)target, strlen(target)}, "wbx");
     if (!output) {
         fclose(input);
@@ -147,11 +150,28 @@ static void install_support(Y *y, const char *directory, const char *name, bool 
     y_c_copy(y, source, target, true);
 }
 
+static bool module_name(const char *name) {
+    bool component = false;
+    for (; *name; ++name) {
+        unsigned char c = (unsigned char)*name;
+        if (c == '/') {
+            if (!component) return false;
+            component = false;
+        } else {
+            if (!((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') ||
+                  (c >= '0' && c <= '9') || c == '_' || c == '-')) return false;
+            component = true;
+        }
+    }
+    return component;
+}
+
 static int compile(Build *build, int argc, char **argv) {
     Y *y = build->y;
     const char *output = NULL;
     const char *entry = NULL;
-    bool native = false;
+    const char *module = NULL;
+    OutputMode mode = RUN;
     int script_index = 0;
     y_init(y);
     y->executable_directory = parent(y, y_executable_file(y, argv[0]));
@@ -160,14 +180,17 @@ static int compile(Build *build, int argc, char **argv) {
         const char *arg = argv[i];
         if (!strcmp(arg, "--help")) {
             puts("y1-g0x [--run] [--stdlib PATH] ENTRY [ARGS...]\n"
-                 "y1-g0x --native -o EXECUTABLE [--stdlib PATH] ENTRY");
+                 "y1-g0x --native -o EXECUTABLE [--stdlib PATH] ENTRY\n"
+                 "y1-g0x --shared --module NAME -o LIBRARY [--stdlib PATH] ENTRY");
             return 0;
         }
-        if (!strcmp(arg, "--native")) native = true;
-        else if (!strcmp(arg, "--run")) native = false;
-        else if (!strcmp(arg, "-o") || !strcmp(arg, "--stdlib")) {
+        if (!strcmp(arg, "--native")) mode = EXECUTABLE;
+        else if (!strcmp(arg, "--shared")) mode = PLUGIN;
+        else if (!strcmp(arg, "--run")) mode = RUN;
+        else if (!strcmp(arg, "-o") || !strcmp(arg, "--stdlib") || !strcmp(arg, "--module")) {
             if (++i == argc) y_fail(y, (YLoc){0}, "[E1901] missing value for %s", arg);
             if (!strcmp(arg, "-o")) output = argv[i];
+            else if (!strcmp(arg, "--module")) module = argv[i];
             else y->stdlib = argv[i];
         } else if (arg[0] == '-') {
             y_fail(y, (YLoc){0}, "[E1901] unknown option: %s", arg);
@@ -177,10 +200,15 @@ static int compile(Build *build, int argc, char **argv) {
             break;
         }
     }
+    bool native = mode != RUN;
     if (!entry) y_fail(y, (YLoc){0}, "[E1901] an entry file is required; use --help");
     if (native && (!output || script_index + 1 != argc))
-        y_fail(y, (YLoc){0}, "[E1901] --native requires -o EXECUTABLE and one entry file");
-    if (!native && output) y_fail(y, (YLoc){0}, "[E1901] -o requires --native");
+        y_fail(y, (YLoc){0}, "[E1901] %s requires -o %s and one entry file",
+               mode == PLUGIN ? "--shared" : "--native", mode == PLUGIN ? "LIBRARY" : "EXECUTABLE");
+    if (mode == PLUGIN && (!module || !module_name(module)))
+        y_fail(y, (YLoc){0}, "[E1901] --shared requires --module with a logical import name");
+    if (mode != PLUGIN && module) y_fail(y, (YLoc){0}, "[E1901] --module requires --shared");
+    if (!native && output) y_fail(y, (YLoc){0}, "[E1901] -o requires --native or --shared");
     if (output && exists(y, output)) y_fail(y, (YLoc){output, 1, 1}, "[E1903] output already exists");
 
     YNode *root = y_check_file(y, entry);
@@ -189,7 +217,8 @@ static int compile(Build *build, int argc, char **argv) {
     if (!build->tcc) y_fail(y, (YLoc){0}, "cannot create TinyCC compilation context");
     tcc_set_error_func(build->tcc, NULL, diagnostics);
     tcc_set_lib_path(build->tcc, join(y, y->executable_directory, "tinycc"));
-    tcc_check(build, tcc_set_output_type(build->tcc, native ? TCC_OUTPUT_EXE : TCC_OUTPUT_MEMORY), "setup");
+    int output_type = mode == PLUGIN ? TCC_OUTPUT_DLL : native ? TCC_OUTPUT_EXE : TCC_OUTPUT_MEMORY;
+    tcc_check(build, tcc_set_output_type(build->tcc, output_type), "setup");
     tcc_check(build, tcc_add_include_path(build->tcc, join(y, y->executable_directory, "include")), "include setup");
 #ifdef _WIN32
     /* The bundled TinyCC headers predate this Windows UTF-16 conversion flag. */
@@ -198,8 +227,10 @@ static int compile(Build *build, int argc, char **argv) {
     tcc_check(build, tcc_add_library(build->tcc, "shell32"), "shell32 setup");
 #else
     if (native) tcc_check(build, tcc_set_options(build->tcc, "-Wl,-rpath=$ORIGIN"), "rpath setup");
+    if (mode == PLUGIN) tcc_check(build, tcc_set_options(build->tcc, "-Wl,-Bsymbolic"), "plugin linking setup");
 #endif
-    YCOptions options = {.checks = Y_CHECK_ALL, .embedded_entry = !native, .entry = entry};
+    YCOptions options = {.checks = Y_CHECK_ALL, .embedded_entry = !native, .entry = entry,
+                         .plugin_module = module};
     build->generated.source_ready = compile_source;
     build->generated.source_context = build;
     y_emit_c(y, root, build->workspace, &options, &build->generated);
@@ -217,9 +248,13 @@ static int compile(Build *build, int argc, char **argv) {
         return 0;
     }
 
-    const char *binary = join(y, build->workspace, NATIVE_FILE);
+    const char *binary = join(y, build->workspace, mode == PLUGIN ? PLUGIN_FILE : NATIVE_FILE);
     y_push(y, &build->generated.files, (void *)binary);
-    tcc_check(build, tcc_output_file(build->tcc, binary), "executable linking");
+#ifdef _WIN32
+    if (mode == PLUGIN)
+        y_push(y, &build->generated.files, join(y, build->workspace, "module.def"));
+#endif
+    tcc_check(build, tcc_output_file(build->tcc, binary), "native linking");
     const char *directory = parent(y, output);
     install_support(y, directory, SUPPORT_LIBRARY, true);
 #ifdef _WIN32

@@ -452,6 +452,7 @@ bool y_readonly_location(YCell *);
 bool y_same_receiver_position(YCell *, YCell *);
 YCell *y_const_location(Y *, YCell *, bool, YLoc);
 bool y_function_exported(YFunction *);
+bool y_type_exported(YType *);
 void y_append(Y *, YAggregate *, YValue);
 void y_write(Y *, YCell *, YValue, YLoc);
 void y_invalidate(Y *, YValue);

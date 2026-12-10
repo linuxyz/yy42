@@ -6,6 +6,7 @@ typedef struct {
     unsigned checks;
     bool fast_float, emit_only, keep_c, shared, embedded_entry;
     const char *cc,*output,*entry,*stdlib;
+    const char *plugin_module;
 } YCOptions;
 typedef struct {
     const char *name,*symbol,*signature;
@@ -37,6 +38,9 @@ typedef struct YCOutput {
 char *y_c_escape(Y *,const char *);
 char *y_c_relative(Y *,const char *,const char *);
 void y_c_exports(Y *,YCOutput *);
+const char *y_c_type_signature(Y *,YCOutput *,YType *);
+const char *y_c_record_name(Y *,YType *);
+const char *y_c_function_signature(Y *,YCOutput *,YFunction *);
 void y_c_libraries(Y *,YCOutput *);
 void y_c_copy(Y *,const char *,const char *,bool);
 void y_c_clean(Y *,YVec,const char *);
