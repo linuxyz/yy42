@@ -1,4 +1,4 @@
-name: C11 g0
+name: toolchain
 
 on:
   push:
@@ -20,7 +20,7 @@ jobs:
   build-and-test:
     name: ${{ matrix.platform.name }} / ${{ matrix.linkage }}
     runs-on: ${{ matrix.platform.runner }}
-    timeout-minutes: 30
+    timeout-minutes: ${{ matrix.linkage == 'static' && 60 || 30 }}
     strategy:
       fail-fast: false
       matrix:
@@ -139,12 +139,6 @@ jobs:
         if: matrix.linkage == 'static'
         run: python tools/test_lsp.py --server build/g0/y1-lsp${{ matrix.platform.suffix }}
 
-      - name: Test g1 interpreter hosted by g0
-        if: matrix.linkage == 'static'
-        run: >-
-          python tools/test_g1.py --host build/g0/y1-g0${{ matrix.platform.suffix }}
-          --jobs 2 --report build/reports/g1-hosted.json
-
       - name: Test process interfaces
         if: matrix.linkage == 'static'
         run: python tools/test_process.py
@@ -175,9 +169,6 @@ jobs:
           ctest --test-dir build/cmake --output-on-failure --parallel 2
           --output-junit "${{ github.workspace }}/build/reports/ctest.xml"
 
-      - name: Verify generated sources are committed
-        run: git diff --exit-code
-
       - name: Include Windows compiler runtime dependencies
         if: runner.os == 'Windows' && success()
         env:
@@ -189,6 +180,80 @@ jobs:
               Copy-Item -LiteralPath $source -Destination $env:OUTPUT_DIR
             }
           }
+
+      # test_g1.py stages both g1 launchers and validates the copied g0 host.
+      - name: Build hosted g1 and g1c and test g1
+        if: matrix.linkage == 'static'
+        run: >-
+          python tools/test_g1.py --host build/g0/y1-g0${{ matrix.platform.suffix }}
+          --build-dir build/g1 --jobs 2 --report build/reports/g1-hosted.json
+
+      - name: Archive hosted g1 and g1c
+        if: matrix.linkage == 'static'
+        run: tar -czf build/y1-g1-${{ matrix.platform.artifact }}.tar.gz -C build g1
+
+      - name: Check out pinned TinyCC source
+        if: matrix.linkage == 'static' && runner.arch == 'X64'
+        uses: actions/checkout@v6
+        with:
+          repository: TinyCC/tinycc
+          ref: 79ba990875c3c316f8cd06672896063e38f40887
+          path: build/tinycc-src
+          persist-credentials: false
+
+      - name: Build TinyCC on Windows
+        if: matrix.linkage == 'static' && runner.arch == 'X64' && runner.os == 'Windows'
+        working-directory: build/tinycc-src/win32
+        run: .\build-tcc.bat
+
+      - name: Build TinyCC on Linux
+        if: matrix.linkage == 'static' && runner.arch == 'X64' && runner.os == 'Linux'
+        working-directory: build/tinycc-src
+        shell: bash
+        run: |
+          ./configure --prefix="$GITHUB_WORKSPACE/build/tinycc" --enable-static
+          make -j2
+          make install
+
+      - name: Build g0x
+        if: matrix.linkage == 'static' && runner.arch == 'X64'
+        run: >-
+          python tools/build_g0x.py
+          --tinycc ${{ runner.os == 'Windows' && 'build/tinycc-src/win32' || 'build/tinycc' }}
+
+      - name: Test g0x memory and native execution
+        if: matrix.linkage == 'static' && runner.arch == 'X64'
+        run: python tools/test_g0x.py
+
+      - name: Archive g0x
+        if: matrix.linkage == 'static' && runner.arch == 'X64'
+        run: tar -czf build/y1-g0x-${{ matrix.platform.artifact }}.tar.gz -C build g0x
+
+      - name: Download the QBE 1.3 source archive
+        if: matrix.linkage == 'static' && runner.arch == 'X64'
+        run: |
+          New-Item -ItemType Directory -Force .tools | Out-Null
+          curl --fail --location --retry 3 --output .tools/qbe-1.3.tar.xz https://c9x.me/compile/release/qbe-1.3.tar.xz
+
+      - name: Verify and build QBE
+        if: matrix.linkage == 'static' && runner.arch == 'X64'
+        env:
+          CC: ${{ matrix.platform.cc }}
+        run: python tools/build_qbe.py
+
+      - name: Bootstrap native g1c and g1 with QBE
+        if: matrix.linkage == 'static' && runner.arch == 'X64'
+        run: >-
+          python tools/bootstrap_g1c.py --interpreter --cc "${{ matrix.platform.cc }}"
+
+      - name: Archive native g1c and g1
+        if: matrix.linkage == 'static' && runner.arch == 'X64'
+        run: >-
+          tar --exclude='*.g1-build'
+          -czf build/y1-g1-native-${{ matrix.platform.artifact }}.tar.gz -C build g1-self-host
+
+      - name: Verify generated sources are committed
+        run: git diff --exit-code
 
       - name: Archive Linux outputs with executable permissions
         if: runner.os == 'Linux' && success()
@@ -202,7 +267,7 @@ jobs:
 
       - name: Upload reports and build outputs
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: y1-g0-${{ matrix.platform.artifact }}-${{ matrix.linkage }}
           retention-days: 14
@@ -210,6 +275,11 @@ jobs:
           path: |
             build/reports/
             build/y1-g0-${{ matrix.platform.artifact }}-${{ matrix.linkage }}.tar.gz
+            build/y1-g0x-${{ matrix.platform.artifact }}.tar.gz
+            build/y1-g1-${{ matrix.platform.artifact }}.tar.gz
+            build/y1-g1-native-${{ matrix.platform.artifact }}.tar.gz
+            build/g1-self-host/attempt-*/bootstrap.json
+            build/g1-self-host/attempt-*/*.log
             build/g0/y1-g0*
             build/g0/y1-lsp${{ matrix.platform.suffix }}
             build/g0/*.dll

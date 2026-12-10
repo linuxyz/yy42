@@ -52,17 +52,23 @@ static void raw_leaf_name(Graph *g, YFunction *function, size_t id) {
     if (symbol) print(g, "%s__typed", symbol);
     else print(g, "nr_leaf_%zu", id);
 }
+static bool raw_binding(YNode *n) {
+    if (!n || n->kind != YN_NAME || !n->binding) return false;
+    YBinding *binding = n->binding;
+    /* Foreach aliases live in the traversal frame and may share array storage. */
+    return !binding->each_local && !binding->scope->owner && n->name[0] != '$';
+}
 static bool raw_expression(YNode*n){
     if(!n)return true;
     if(!raw_type(n->type)||n->rhs_field)return false;
     switch(n->kind){
     case YN_LITERAL:return n->literal_value!=NULL;
-    case YN_NAME:return n->binding && !((YBinding*)n->binding)->scope->owner && n->name[0]!='$';
+    case YN_NAME:return raw_binding(n);
     case YN_INDEX:
-        if(!n->a || n->a->kind!=YN_NAME || !n->a->binding || n->a->type->kind!=Y_ARRAY || n->op || n->body.size!=n->a->type->rank)return false;
+        if(!raw_binding(n->a) || n->a->type->kind!=Y_ARRAY || n->op || n->body.size!=n->a->type->rank)return false;
         for(size_t i=0;i<n->body.size;++i)if(!raw_expression(n->body.data[i])||((YNode*)n->body.data[i])->type->kind!=Y_INT)return false;
         return true;
-    case YN_MEMBER:return n->a && n->a->kind==YN_NAME && n->a->type->kind==Y_ARRAY && !strcmp(n->name,"len");
+    case YN_MEMBER:return raw_binding(n->a) && n->a->type->kind==Y_ARRAY && !strcmp(n->name,"len");
     case YN_UNARY:return !n->function && raw_expression(n->a);
     case YN_BINARY:return !n->function && raw_expression(n->a)&&raw_expression(n->b);
     case YN_CONDITIONAL:return raw_expression(n->a)&&raw_expression(n->b)&&raw_expression(n->c);
@@ -78,7 +84,7 @@ static bool raw_expression(YNode*n){
             YNode *argument = n->body.data[i];
             if (n->argument_fields && n->argument_fields[i]) return false;
             if (n->function && raw_array_parameter(n->function->params.data[i])) {
-                if (argument->kind != YN_NAME || argument->copy_arg || !argument->binding ||
+                if (!raw_binding(argument) || argument->copy_arg ||
                     !argument->type || argument->type->kind != Y_ARRAY) return false;
             } else if (!raw_expression(argument)) return false;
         }

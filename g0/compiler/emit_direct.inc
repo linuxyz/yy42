@@ -1531,6 +1531,15 @@ static void direct_module(Graph *g, size_t unit, YVec imports) {
 
 static bool emit_direct_program(Graph *g) {
     if (g->output->resources.size) return false;
+    /* Direct method definitions are private to their C translation unit. */
+    for (size_t i = 0; i < g->size; ++i) {
+        Object *object = &g->objects[i];
+        if (object->kind != CN || object->unit == SIZE_MAX) continue;
+        YNode *node = object->pointer;
+        if (node->function && node->function->owner &&
+            file_unit(g, node->function->loc.file) != object->unit)
+            return false;
+    }
     for (size_t m = 0; m < g->output->modules.size; ++m) {
         YCModule *module = g->output->modules.data[m];
         if (!direct_statements(module->root)) return false;

@@ -83,7 +83,7 @@ Windows 构建从编译器目录查找 libffi DLL，并可使用本机 LLVM-MinG
 
 ## 产物与测试
 
-GitHub Actions 工作流位于 [`.github/workflows/g0.yml`](../.github/workflows/g0.yml)，在 push、pull request 和手动触发时运行六组构建。
+GitHub Actions 的 `toolchain` 工作流位于 [`.github/workflows/toolchain.yml`](../.github/workflows/toolchain.yml)，在 push、pull request 和手动触发时运行六组构建。
 
 | 平台 | 构建入口 | 解释器运行库链接 | libffi 头文件 |
 | --- | --- | --- | --- |
@@ -95,6 +95,8 @@ GitHub Actions 工作流位于 [`.github/workflows/g0.yml`](../.github/workflows
 | Linux arm64 / Ubuntu GCC | CMake + CTest | shared | system |
 
 Windows runner 通过 `setup-msys2` 安装工具链。Linux x64 使用 `ubuntu-24.04`，Linux arm64 使用原生 `ubuntu-24.04-arm`。Python 构建执行独立运行库静态和动态链接检查，并运行语言与算法样例、Y0/Y1 边界、宽整数、REPL、进程、源编码、LSP、内建接口同步及 g0 托管的 g1 回归。CMake 构建执行完整 CTest 集合。所有组使用 Python 3.13，失败不取消其他组。 [GitHub-hosted runners](https://docs.github.com/en/actions/reference/runners/github-hosted-runners)
+
+三种静态构建都打包 g0 托管的 g1 和 g1c。Windows amd64 和 Linux x64 还构建 g0x，验证 TinyCC 内存执行和原生执行，并使用 QBE 自举原生 g1c 和 g1。自举检查两代 g1c 生成的 IL 一致，并验证原生 g1 的 REPL。工作流保存这三类构建包和自举日志。当前原生 g1c 仍通过编译时的源路径查找运行所需的源码文件，见[工具链总览](TOOLCHAIN-OVERVIEW.md#自举与验证)。
 
 Actions 为每组保存独立的测试报告与构建产物，保留 14 天。产物包含解释器、公共运行库、标准模块及相关构建信息；Windows 还附带工具链中存在的 libffi、GCC 和线程运行 DLL。Linux 另外保存保留可执行权限的 tar.gz 包。Linux 产物在 Ubuntu 24.04 上构建，依赖目标系统兼容的 glibc 和 libffi。它们是 CI 构建产物，未执行发布步骤。
 

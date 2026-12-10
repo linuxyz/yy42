@@ -81,7 +81,7 @@ Windows 构建从编译器目录查找 libffi DLL，并可使用本机 LLVM-MinG
 
 ## 产物与测试
 
-GitHub Actions 工作流位于 [`.github/workflows/g0.yml`](../../../../.github/workflows/g0.yml)，在 push、pull request 和手动触发时运行四组构建：
+GitHub Actions 工作流位于 [`.github/workflows/toolchain.yml`](../../../../.github/workflows/toolchain.yml)，在 push、pull request 和手动触发时运行四组构建：
 
 | 平台 | 构建入口 | 解释器运行库链接 | libffi 头文件 |
 | --- | --- | --- | --- |

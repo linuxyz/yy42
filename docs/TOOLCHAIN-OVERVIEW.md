@@ -53,6 +53,6 @@ g1c 按依赖顺序做 frontend 检查和 IL lowering。每份 IL 写完后即�
 
 ## 开发辅助
 
-`y1-g0` 和 `y1-g1` 无参数时进入 REPL。`y1-lsp` 复用 g0 frontend 为编辑器提供实时诊断，仓库提供 VS Code 和 Neovim 配置以及 Vim syntax。GitHub Actions 矩阵配置了 Windows amd64、Linux x64 和 Linux arm64 的 g0、g0c、LSP 及公共运行库构建和测试，也在三种目标上配置了 g0 托管的 g1 回归。 [构建矩阵](BUILDING.md#产物与测试) · [语言服务器](LSP.md) · [诊断编号](DIAGNOSTICS.md) · [性能验证](../g1/PERFORMANCE.md)
+`y1-g0` 和 `y1-g1` 无参数时进入 REPL。`y1-lsp` 复用 g0 frontend 为编辑器提供实时诊断，仓库提供 VS Code 和 Neovim 配置以及 Vim syntax。GitHub Actions 的 `toolchain` 工作流在 Windows amd64、Linux x64 和 Linux arm64 上构建 g0 SDK 以及 g0 托管的 g1 和 g1c。Windows amd64 和 Linux x64 还构建并验证 g0x、原生 g1 和原生 g1c。 [构建矩阵](BUILDING.md#产物与测试) · [语言服务器](LSP.md) · [诊断编号](DIAGNOSTICS.md) · [性能验证](../g1/PERFORMANCE.md)
 
 语言规则见 [NFR-Y0](../NFR-Y0.md)、[NFR-Y1](../NFR-Y1.md) 和 [AGENTS-y1](../AGENTS-y1.md)。各入口的详细支持范围见对应 README。

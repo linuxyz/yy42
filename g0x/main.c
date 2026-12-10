@@ -93,6 +93,13 @@ static bool exists(Y *y, const char *path) {
 }
 
 static void publish_binary(Y *y, const char *source, const char *target) {
+#ifdef _WIN32
+    /* Older Windows C runtimes do not support exclusive fopen mode. */
+    if (!CopyFileW(y_wide(y, (YText){(char *)source, strlen(source)}),
+                   y_wide(y, (YText){(char *)target, strlen(target)}), TRUE))
+        y_fail(y, (YLoc){target, 1, 1}, "[E1903] cannot create native output (Windows error %lu)",
+               (unsigned long)GetLastError());
+#else
     FILE *input = y_open_file(y, (YText){(char *)source, strlen(source)}, "rb");
     if (!input) y_fail(y, (YLoc){source, 1, 1}, "cannot read TinyCC executable");
     FILE *output = y_open_file(y, (YText){(char *)target, strlen(target)}, "wbx");
@@ -109,17 +116,12 @@ static void publish_binary(Y *y, const char *source, const char *target) {
     failed |= ferror(input) != 0;
     fclose(input);
     failed |= fclose(output) != 0;
-#ifndef _WIN32
     if (!failed) failed = chmod(target, 0755) != 0;
-#endif
     if (failed) {
-#ifdef _WIN32
-        _wremove(y_wide(y, (YText){(char *)target, strlen(target)}));
-#else
         remove(target);
-#endif
         y_fail(y, (YLoc){target, 1, 1}, "cannot finish native output");
     }
+#endif
 }
 
 static void install_support(Y *y, const char *directory, const char *name, bool required) {
